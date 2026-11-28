@@ -133,6 +133,22 @@ def test_a_bad_file_first_does_not_block_a_good_one(tmp_path: Path, no_embedding
     assert result.items[1].status == "ready"
 
 
+def test_a_file_with_no_chunks_is_counted_as_failed(tmp_path: Path, no_embedding: None) -> None:
+    """A header-only CSV parses without error but produces no chunks.
+
+    StoreStep already records "no chunk produced"; the batch count must agree with
+    that row instead of calling it ready, and must not write the failure twice.
+    """
+    path = _write(tmp_path, "header_only.csv", b"Event,Date\n")
+    fake = FakeDocumentWriter()
+    result = run_batch([("empty-body", path)], writer=fake)
+    assert result.done == 0
+    assert result.failed == 1
+    assert result.items[0].status == "failed"
+    assert result.items[0].error == "no chunk produced"
+    assert fake.failures == [("empty-body", "no chunk produced")]
+
+
 def test_errors_are_short_sentences_not_stack_traces(tmp_path: Path, no_embedding: None) -> None:
     good = text_pdf(str(tmp_path / "good.pdf"))
     fake = FakeDocumentWriter()

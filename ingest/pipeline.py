@@ -71,7 +71,7 @@ def run_batch(
     items: list[BatchItem] = []
     for document_id, path in jobs:
         try:
-            run(Context(document_id=document_id, path=path), writer=active_writer)
+            finished = run(Context(document_id=document_id, path=path), writer=active_writer)
         except ParserError as exc:
             log.warning("file failed document=%s type=%s", document_id, type(exc).__name__)
             items.append(BatchItem(document_id, "failed", str(exc)))
@@ -83,7 +83,11 @@ def run_batch(
             active_writer.mark_failed(document_id, "the file could not be read")
             items.append(BatchItem(document_id, "failed", "the file could not be read"))
         else:
-            items.append(BatchItem(document_id, "ready"))
+            if finished.chunks:
+                items.append(BatchItem(document_id, "ready"))
+            else:
+                # StoreStep already wrote "no chunk produced"; count it, never write twice.
+                items.append(BatchItem(document_id, "failed", "no chunk produced"))
     done = sum(1 for item in items if item.status == "ready")
     failed = len(items) - done
     if batch_id is not None:

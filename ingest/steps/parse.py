@@ -1,8 +1,9 @@
-"""Read the PDF page by page. Keep the real page number and count the pictures on each page.
+"""Read a supported file: PDF page by page, or DOCX section by section.
 
-Two passes: the first reads every line and counts on how many pages it appears, the second drops
-the lines that only decorate the deck (running footers and bare page numbers) and builds the pages.
-`number` is always the position in the file, never the number printed on the slide.
+For a PDF, two passes: the first reads every line and counts on how many pages it appears, the
+second drops the lines that only decorate the deck (running footers and bare page numbers) and
+builds the pages. `number` is always the position in the file, never the number printed on the
+slide. A DOCX is read by `parse_docx`, which keeps the section heading path.
 """
 
 from __future__ import annotations
@@ -10,11 +11,14 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
+from collections.abc import Sequence
+from pathlib import Path
 
 import pymupdf
 
 from config import MAX_REPEATED_LINE_WORDS, MIN_PAGES_FOR_REPEAT_RULE
-from models.chunk import Context, Page
+from models.chunk import Context, Page, Section
+from steps.parse_docx import parse_docx
 
 PAGE_NUMBER = re.compile(
     r"^\s*(?:page\s*)?[-\u2013\u2014/ ]*(\d{1,4})\s*(?:/\s*\d{1,4})?\s*$",
@@ -28,6 +32,10 @@ class NoReadableTextError(Exception):
 
 class PdfParseError(Exception):
     """The file cannot be read as a PDF, or it is encrypted."""
+
+
+class UnsupportedFileTypeError(Exception):
+    """The worker only reads PDF and DOCX today."""
 
 
 def _norm(line: str) -> str:
@@ -118,9 +126,19 @@ def parse(path: str) -> list[Page]:
     return pages
 
 
+def parse_any(path: str) -> Sequence[Page | Section]:
+    """Dispatch by suffix: PDF pages, DOCX sections, or a clear unsupported-type error."""
+    suffix = Path(path).suffix.lower()
+    if suffix == ".pdf":
+        return parse(path)
+    if suffix == ".docx":
+        return parse_docx(path)
+    raise UnsupportedFileTypeError(f"unsupported file type: {suffix or '(none)'}")
+
+
 class ParseStep:
     name = "parse"
 
     def run(self, ctx: Context) -> Context:
-        ctx.pages = parse(ctx.path)
+        ctx.pages = list(parse_any(ctx.path))
         return ctx

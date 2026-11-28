@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 from ai.embedder import EmbeddingError
-from models.chunk import Chunk, Context, Page
+from models.chunk import Chunk, Context, Page, Section
 from pipeline import default_steps, run
 from repositories.documents import (
     FakeDocumentWriter,
@@ -101,7 +101,7 @@ def test_page_warnings_ignores_a_short_page_without_a_picture() -> None:
 
 def test_store_writes_ready_with_chunks_and_warnings(tmp_path: Path) -> None:
     ctx = Context(document_id="doc-1", path=mixed_pdf(str(tmp_path / "mixed.pdf")))
-    ctx.pages = parse(ctx.path)
+    ctx.pages = list[Page | Section](parse(ctx.path))
     ctx.chunks = chunk(ctx.document_id, ctx.pages)
     fake = FakeDocumentWriter()
     StoreStep(fake).run(ctx)
@@ -169,9 +169,47 @@ def test_contract_fails_when_a_field_has_no_column() -> None:
 def test_the_runner_passes_its_writer_to_the_store_step() -> None:
     fake = FakeDocumentWriter()
     ctx = Context(document_id="d9", path="x.pdf")
-    ctx.chunks = [Chunk("d9", 1, 0, "text", [0.1], "google:m", "v1")]
+    ctx.chunks = [
+        Chunk(
+            document_id="d9",
+            page=1,
+            chunk_index=0,
+            text="text",
+            embedding=[0.1],
+            embedding_model="google:m",
+            pipeline_version="v1",
+        )
+    ]
     run(ctx, default_steps(fake)[-1:], writer=fake)
     assert fake.calls == ["mark_processing", "save_result"]
+
+
+def test_save_result_sends_the_section(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SUPABASE_URL", "https://example.test")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "test-secret")
+    calls: list[tuple[str, str, dict[str, Any], dict[str, str]]] = []
+
+    def transport(
+        method: str, url: str, payload: dict[str, Any], headers: dict[str, str]
+    ) -> tuple[int, dict[str, Any]]:
+        calls.append((method, url, payload, headers))
+        return 204, {}
+
+    writer = SupabaseDocumentWriter(transport=transport)
+    chunk = Chunk(
+        document_id="doc-1",
+        page=None,
+        chunk_index=0,
+        text="body",
+        section="1. Budget rules > 1.1 Approval flow",
+        embedding=[0.1],
+        embedding_model="google:gemini-embedding-001",
+        pipeline_version="v1",
+    )
+    writer.save_result("doc-1", [chunk], [])
+    sent: dict[str, Any] = calls[0][2]["p_chunks"][0]
+    assert sent["section"] == "1. Budget rules > 1.1 Approval flow"
+    assert sent["page"] is None
 
 
 def test_a_non_json_error_page_becomes_a_repository_error(

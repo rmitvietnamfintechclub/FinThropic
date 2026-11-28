@@ -113,6 +113,8 @@ def chunk(document_id: str, units: Sequence[Page | Section]) -> list[Chunk]:
                     chunk_index=position,
                     text=body,
                     section=unit.heading_path if isinstance(unit, Section) else None,
+                    sheet=unit.sheet if isinstance(unit, Section) else None,
+                    row=unit.row if isinstance(unit, Section) else None,
                 )
             )
             position += 1

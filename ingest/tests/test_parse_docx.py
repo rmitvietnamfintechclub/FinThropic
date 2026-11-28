@@ -89,8 +89,8 @@ def test_dispatch_reads_a_pdf(tmp_path: Path) -> None:
 
 
 def test_unsupported_suffix_raises() -> None:
-    with pytest.raises(UnsupportedFileTypeError, match=r"unsupported file type: \.xlsx"):
-        parse_any("x.xlsx")
+    with pytest.raises(UnsupportedFileTypeError, match=r"unsupported file type: \.doc"):
+        parse_any("x.doc")
 
 
 def test_chunks_carry_the_heading_path(tmp_path: Path) -> None:

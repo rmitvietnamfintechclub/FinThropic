@@ -212,6 +212,35 @@ def test_save_result_sends_the_section(monkeypatch: pytest.MonkeyPatch) -> None:
     assert sent["page"] is None
 
 
+def test_save_result_sends_sheet_and_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SUPABASE_URL", "https://example.test")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "test-secret")
+    calls: list[tuple[str, str, dict[str, Any], dict[str, str]]] = []
+
+    def transport(
+        method: str, url: str, payload: dict[str, Any], headers: dict[str, str]
+    ) -> tuple[int, dict[str, Any]]:
+        calls.append((method, url, payload, headers))
+        return 204, {}
+
+    writer = SupabaseDocumentWriter(transport=transport)
+    chunk = Chunk(
+        document_id="doc-1",
+        page=None,
+        chunk_index=0,
+        text="row",
+        sheet="Budget",
+        row=2,
+        embedding=[0.1],
+        embedding_model="google:gemini-embedding-001",
+        pipeline_version="v1",
+    )
+    writer.save_result("doc-1", [chunk], [])
+    sent: dict[str, Any] = calls[0][2]["p_chunks"][0]
+    assert sent["sheet"] == "Budget"
+    assert sent["row"] == 2
+
+
 def test_a_non_json_error_page_becomes_a_repository_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

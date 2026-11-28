@@ -13,6 +13,8 @@ people, amounts or sponsors, because this repository is public.
 | `headings.docx` | 3 sections | A DOCX with a header, Heading 1 / Heading 2 / Heading 1, a Caption paragraph and a 2×3 table, a Vietnamese paragraph and one small picture. | Status `ready`; 3 chunks with the heading path in `section`; the table caption and rows become text; the header is ignored. (PBI-007.1) |
 | `budget.xlsx` | 2 sheets | A workbook with visible Budget and Events sheets, a hidden Notes sheet, 25 data rows (so the 20-row groups split), a merged cell, a formula and a Vietnamese row. | Status `ready`; blocks carry the sheet name and first row; Notes is skipped; the formula is kept as text; the merged note appears once. (PBI-007.2) |
 | `events.csv` | 1 sheet | UTF-8 with BOM, comma separated, with Vietnamese text. | Status `ready`; blocks carry `sheet=None` and the first row; Vietnamese survives. (PBI-007.2) |
+| `corrupt.docx` | — | 40 bytes of plain text with a `.docx` suffix. | Status `failed`, reason `the file is not a valid DOCX`; the batch continues. (PBI-007.3) |
+| `protected.xlsx` | — | The OLE container signature followed by zeros: what a password-protected OOXML file looks like. | Status `failed`, reason `the file is password protected`; the batch continues. (PBI-007.3) |
 
 Each file is under 500 KB. Check a file in any PDF viewer: if you can highlight the text on a page, that page
 has a text layer; if you cannot, it is a picture only.

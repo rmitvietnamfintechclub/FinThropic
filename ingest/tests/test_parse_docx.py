@@ -88,9 +88,11 @@ def test_dispatch_reads_a_pdf(tmp_path: Path) -> None:
     assert [unit.number for unit in units] == [1, 2, 3, 4, 5]
 
 
-def test_unsupported_suffix_raises() -> None:
+def test_unsupported_suffix_raises(tmp_path: Path) -> None:
+    path = tmp_path / "x.doc"
+    path.write_bytes(b"legacy")
     with pytest.raises(UnsupportedFileTypeError, match=r"unsupported file type: \.doc"):
-        parse_any("x.doc")
+        parse_any(str(path))
 
 
 def test_chunks_carry_the_heading_path(tmp_path: Path) -> None:

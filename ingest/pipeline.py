@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 
 from ai.embedder import EmbeddingError
 from models.chunk import Context
-from repositories.documents import DocumentWriter, SupabaseDocumentWriter
+from repositories.documents import DocumentWriter, RepositoryError, SupabaseDocumentWriter
 from steps.base import Step
 from steps.chunk import ChunkStep
 from steps.embed import EmbedStep
 from steps.enrich import EnrichStep
-from steps.parse import NoReadableTextError, ParseStep
+from steps.parse import ParserError, ParseStep
 from steps.store import StoreStep
 
 log = logging.getLogger("ingest")
@@ -40,7 +41,51 @@ def run(
                 ctx.document_id,
                 (time.perf_counter() - started) * 1000,
             )
-    except (NoReadableTextError, EmbeddingError) as exc:
+    except (ParserError, EmbeddingError) as exc:
         active_writer.mark_failed(ctx.document_id, str(exc))
         raise
     return ctx
+
+
+@dataclass
+class BatchItem:
+    document_id: str
+    status: str
+    error: str | None = None
+
+
+@dataclass
+class BatchResult:
+    done: int
+    failed: int
+    items: list[BatchItem]
+
+
+def run_batch(
+    jobs: Iterable[tuple[str, str]],
+    writer: DocumentWriter | None = None,
+    batch_id: str | None = None,
+) -> BatchResult:
+    """Run every job; one bad file becomes failed and the next one still runs."""
+    active_writer = writer or SupabaseDocumentWriter()
+    items: list[BatchItem] = []
+    for document_id, path in jobs:
+        try:
+            run(Context(document_id=document_id, path=path), writer=active_writer)
+        except ParserError as exc:
+            log.warning("file failed document=%s type=%s", document_id, type(exc).__name__)
+            items.append(BatchItem(document_id, "failed", str(exc)))
+        except (EmbeddingError, RepositoryError) as exc:
+            log.warning("pipeline failed document=%s type=%s", document_id, type(exc).__name__)
+            items.append(BatchItem(document_id, "failed", str(exc)))
+        except Exception:  # noqa: BLE001 - one bad file must never stop the batch
+            log.exception("unexpected failure document=%s", document_id)
+            active_writer.mark_failed(document_id, "the file could not be read")
+            items.append(BatchItem(document_id, "failed", "the file could not be read"))
+        else:
+            items.append(BatchItem(document_id, "ready"))
+    done = sum(1 for item in items if item.status == "ready")
+    failed = len(items) - done
+    if batch_id is not None:
+        active_writer.record_batch_progress(batch_id, done, failed)
+    return BatchResult(done=done, failed=failed, items=items)

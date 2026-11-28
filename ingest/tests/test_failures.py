@@ -1,0 +1,187 @@
+"""Tests for issue #77: one broken file becomes failed and the batch continues."""
+
+from __future__ import annotations
+
+import zipfile
+from pathlib import Path
+
+import pytest
+
+import pipeline
+import steps.parse as parse_module
+from models.chunk import Context
+from pipeline import run_batch
+from repositories.documents import FakeDocumentWriter
+from steps.parse import (
+    CorruptFile,
+    PasswordProtected,
+    UnsupportedFileTypeError,
+    parse_any,
+)
+from tests.pdf_factory import text_pdf
+
+FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "public"
+_OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+
+class _NoEmbedStep:
+    name = "embed"
+
+    def run(self, ctx: Context) -> Context:
+        for chunk in ctx.chunks:
+            chunk.embedding = [0.0]
+        return ctx
+
+
+@pytest.fixture
+def no_embedding(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pipeline, "EmbedStep", _NoEmbedStep)
+
+
+def _write(tmp_path: Path, name: str, data: bytes) -> str:
+    path = tmp_path / name
+    path.write_bytes(data)
+    return str(path)
+
+
+def _zip_not_docx(tmp_path: Path) -> str:
+    path = tmp_path / "zip.docx"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("hello.txt", "not an office file")
+    return str(path)
+
+
+def test_a_garbage_docx_is_a_corrupt_file(tmp_path: Path) -> None:
+    path = _write(tmp_path, "garbage.docx", b"not a docx at all")
+    with pytest.raises(CorruptFile, match="not a valid DOCX"):
+        parse_any(path)
+
+
+def test_an_ole_docx_is_password_protected(tmp_path: Path) -> None:
+    path = _write(tmp_path, "protected.docx", _OLE + b"\x00" * 2048)
+    with pytest.raises(PasswordProtected, match="password protected"):
+        parse_any(path)
+
+
+def test_an_ole_xlsx_is_password_protected(tmp_path: Path) -> None:
+    path = _write(tmp_path, "protected.xlsx", _OLE + b"\x00" * 2048)
+    with pytest.raises(PasswordProtected, match="password protected"):
+        parse_any(path)
+
+
+def test_a_garbage_xlsx_is_a_corrupt_file(tmp_path: Path) -> None:
+    path = _write(tmp_path, "garbage.xlsx", b"not a workbook")
+    with pytest.raises(CorruptFile, match="not a valid XLSX"):
+        parse_any(path)
+
+
+def test_a_zip_that_is_not_a_docx_does_not_leak_key_error(tmp_path: Path) -> None:
+    path = _zip_not_docx(tmp_path)
+    with pytest.raises(CorruptFile, match="not a valid DOCX"):
+        parse_any(path)
+
+
+def test_an_empty_csv_is_a_corrupt_file(tmp_path: Path) -> None:
+    path = _write(tmp_path, "empty.csv", b"")
+    with pytest.raises(CorruptFile, match="the file is empty"):
+        parse_any(path)
+
+
+def test_a_csv_that_is_not_utf8_is_a_corrupt_file(tmp_path: Path) -> None:
+    path = _write(tmp_path, "bad.csv", b"Event,Date\n\xff\xfe broken\n")
+    with pytest.raises(CorruptFile, match="not valid UTF-8"):
+        parse_any(path)
+
+
+def test_a_legacy_doc_is_unsupported(tmp_path: Path) -> None:
+    path = _write(tmp_path, "legacy.doc", _OLE + b" legacy word")
+    with pytest.raises(UnsupportedFileTypeError, match=r"unsupported file type: \.doc"):
+        parse_any(path)
+
+
+def test_batch_continues_past_a_bad_file(tmp_path: Path, no_embedding: None) -> None:
+    good = text_pdf(str(tmp_path / "good.pdf"))
+    fake = FakeDocumentWriter()
+    result = run_batch(
+        [
+            ("good", good),
+            ("corrupt", str(FIXTURES / "corrupt.docx")),
+            ("protected", str(FIXTURES / "protected.xlsx")),
+        ],
+        writer=fake,
+    )
+    assert result.done == 1
+    assert result.failed == 2
+    assert [item.status for item in result.items] == ["ready", "failed", "failed"]
+    assert fake.calls.count("save_result") == 1
+    assert fake.failures == [
+        ("corrupt", "the file is not a valid DOCX"),
+        ("protected", "the file is password protected"),
+    ]
+    assert fake.saved[0][0] == "good"
+    assert fake.saved[0][1]
+
+
+def test_a_bad_file_first_does_not_block_a_good_one(tmp_path: Path, no_embedding: None) -> None:
+    good = text_pdf(str(tmp_path / "good.pdf"))
+    fake = FakeDocumentWriter()
+    result = run_batch(
+        [("corrupt", str(FIXTURES / "corrupt.docx")), ("good", good)],
+        writer=fake,
+    )
+    assert result.done == 1
+    assert result.items[1].status == "ready"
+
+
+def test_errors_are_short_sentences_not_stack_traces(tmp_path: Path, no_embedding: None) -> None:
+    good = text_pdf(str(tmp_path / "good.pdf"))
+    fake = FakeDocumentWriter()
+    result = run_batch(
+        [
+            ("good", good),
+            ("corrupt", str(FIXTURES / "corrupt.docx")),
+            ("protected", str(FIXTURES / "protected.xlsx")),
+        ],
+        writer=fake,
+    )
+    errors: list[str] = []
+    for item in result.items:
+        if item.error is not None:
+            errors.append(item.error)
+    assert errors
+    for error in errors:
+        assert len(error.splitlines()) == 1
+        assert "Traceback" not in error
+        assert "Error:" not in error
+        assert "\\" not in error
+        assert len(error) <= 80
+
+
+def test_unexpected_failure_still_counts_as_failed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def explode(path: str) -> list[object]:
+        raise ValueError("boom")
+
+    monkeypatch.setattr(parse_module, "parse_any", explode)
+    fake = FakeDocumentWriter()
+    result = run_batch([("doc", str(tmp_path / "x.pdf"))], writer=fake)
+    assert result.done == 0
+    assert result.failed == 1
+    assert result.items[0].error == "the file could not be read"
+    assert fake.failures == [("doc", "the file could not be read")]
+
+
+def test_batch_counts_are_recorded(tmp_path: Path, no_embedding: None) -> None:
+    good = text_pdf(str(tmp_path / "good.pdf"))
+    fake = FakeDocumentWriter()
+    run_batch(
+        [
+            ("good", good),
+            ("corrupt", str(FIXTURES / "corrupt.docx")),
+            ("protected", str(FIXTURES / "protected.xlsx")),
+        ],
+        writer=fake,
+        batch_id="b1",
+    )
+    assert fake.batch_progress == [("b1", 1, 2)]

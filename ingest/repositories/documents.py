@@ -29,6 +29,8 @@ class DocumentWriter(Protocol):
         error: str | None = None,
     ) -> None: ...
 
+    def record_batch_progress(self, batch_id: str, done: int, failed: int) -> None: ...
+
 
 class SupabaseDocumentWriter:
     """One httpx POST to the PostgREST RPC endpoint; the function does the transaction."""
@@ -76,6 +78,14 @@ class SupabaseDocumentWriter:
             "p_chunks": payload_chunks,
         }
         self._request("POST", "/rest/v1/rpc/replace_document_chunks", body)
+
+    def record_batch_progress(self, batch_id: str, done: int, failed: int) -> None:
+        self._request(
+            "PATCH",
+            f"/rest/v1/upload_batches?id=eq.{batch_id}",
+            {"done_count": done, "failed_count": failed},
+            prefer="return=minimal",
+        )
 
     def _patch_document(self, document_id: str, fields: dict[str, Any]) -> None:
         self._request(
@@ -154,6 +164,9 @@ class NullDocumentWriter:
     ) -> None:
         pass
 
+    def record_batch_progress(self, batch_id: str, done: int, failed: int) -> None:
+        pass
+
 
 class FakeDocumentWriter:
     """Records calls for unit tests; no network, no database."""
@@ -162,6 +175,7 @@ class FakeDocumentWriter:
         self.calls: list[str] = []
         self.saved: list[tuple[str, list[Chunk], list[str], str, str | None]] = []
         self.failures: list[tuple[str, str]] = []
+        self.batch_progress: list[tuple[str, int, int]] = []
 
     def mark_processing(self, document_id: str) -> None:
         self.calls.append("mark_processing")
@@ -180,3 +194,7 @@ class FakeDocumentWriter:
     ) -> None:
         self.calls.append("save_result")
         self.saved.append((document_id, chunks, warnings, status, error))
+
+    def record_batch_progress(self, batch_id: str, done: int, failed: int) -> None:
+        self.calls.append("record_batch_progress")
+        self.batch_progress.append((batch_id, done, failed))

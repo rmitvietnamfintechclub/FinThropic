@@ -121,7 +121,7 @@ def test_dispatch_reads_xlsx_and_csv(tmp_path: Path) -> None:
     assert len(xlsx_units) == 2
     assert len(csv_units) == 1
     with pytest.raises(UnsupportedFileTypeError, match=r"unsupported file type: \.doc"):
-        parse_any("x.doc")
+        parse_any(_write_bytes(tmp_path, b"legacy", "x.doc"))
 
 
 def test_contract_still_passes() -> None:

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import Any
+
 from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph
@@ -30,8 +33,21 @@ def _drawings(paragraph: Paragraph) -> int:
     return len(paragraph._p.findall(f".//{_WORD}drawing"))
 
 
-def _table_lines(table: Table) -> list[str]:
-    return [" | ".join(cell.text.strip() for cell in row.cells) for row in table.rows]
+def _table_lines(table: Table) -> tuple[list[str], int]:
+    lines: list[str] = []
+    images = 0
+    for row in table.rows:
+        cells: list[str] = []
+        previous_tc: object | None = None
+        for cell in row.cells:
+            if previous_tc is not None and cell._tc is previous_tc:
+                continue
+            previous_tc = cell._tc
+            cells.append(cell.text.strip())
+            for paragraph in cell.paragraphs:
+                images += _drawings(paragraph)
+        lines.append(" | ".join(cells))
+    return lines, images
 
 
 def parse_docx(path: str) -> list[Section]:
@@ -40,10 +56,9 @@ def parse_docx(path: str) -> list[Section]:
     stack: list[tuple[int, str]] = []
     lines: list[str] = []
     images = 0
-    caption = ""
 
     def flush() -> None:
-        nonlocal lines, images, caption
+        nonlocal lines, images
         text = "\n".join(line for line in lines if line.strip())
         if text:
             path_text = " > ".join(title for _, title in stack) or None
@@ -55,30 +70,40 @@ def parse_docx(path: str) -> list[Section]:
                     image_count=images,
                 )
             )
-        lines, images, caption = [], 0, ""
+        lines, images = [], 0
 
-    for child in document.element.body.iterchildren():
-        tag = child.tag.split("}")[-1]
-        if tag == "p":
-            paragraph = Paragraph(child, document)
-            level = _heading_level(paragraph)
-            if level is not None:
-                flush()
-                while stack and stack[-1][0] >= level:
-                    stack.pop()
-                stack.append((level, paragraph.text.strip()))
-                lines.append(paragraph.text.strip())
-                continue
-            if _style_name(paragraph) == "Caption":
-                caption = paragraph.text.strip()
-                continue
-            if paragraph.text.strip():
-                lines.append(paragraph.text.strip())
-            images += _drawings(paragraph)
-        elif tag == "tbl":
-            if caption:
-                lines.append(caption)
-                caption = ""
-            lines.extend(_table_lines(Table(child, document)))
+    def walk(children: Iterable[Any]) -> None:
+        nonlocal images
+        for child in children:
+            tag = child.tag.split("}")[-1]
+            if tag == "p":
+                paragraph = Paragraph(child, document)
+                level = _heading_level(paragraph)
+                if level is not None:
+                    flush()
+                    while stack and stack[-1][0] >= level:
+                        stack.pop()
+                    stack.append((level, paragraph.text.strip()))
+                    lines.append(paragraph.text.strip())
+                    images += _drawings(paragraph)
+                    continue
+                if _style_name(paragraph) == "Caption":
+                    if paragraph.text.strip():
+                        lines.append(paragraph.text.strip())
+                    images += _drawings(paragraph)
+                    continue
+                if paragraph.text.strip():
+                    lines.append(paragraph.text.strip())
+                images += _drawings(paragraph)
+            elif tag == "tbl":
+                table_lines, table_images = _table_lines(Table(child, document))
+                lines.extend(table_lines)
+                images += table_images
+            elif tag == "sdt":
+                content = child.find(f"{_WORD}sdtContent")
+                if content is not None:
+                    walk(content.iterchildren())
+
+    walk(document.element.body.iterchildren())
     flush()
     return sections

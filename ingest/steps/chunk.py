@@ -74,11 +74,17 @@ def _absorb_short_pieces(pieces: list[str]) -> list[str]:
 
 
 def _merge_near_empty(units: Sequence[Page | Section]) -> list[Page | Section]:
-    """Fold one nearly empty unit into its neighbour; never a chain of them."""
+    """Fold a nearly empty page into its neighbour; sections never fold into another."""
     merged: list[Page | Section] = []
     absorbed = False
     for unit in units:
-        if merged and not absorbed and len(unit.text.split()) < NEAR_EMPTY_WORDS:
+        if (
+            merged
+            and not absorbed
+            and isinstance(unit, Page)
+            and isinstance(merged[-1], Page)
+            and len(unit.text.split()) < NEAR_EMPTY_WORDS
+        ):
             previous = merged[-1]
             joined = f"{previous.text}\n{unit.text}".strip()
             if estimate_tokens(joined) <= CHUNK_TARGET_TOKENS:

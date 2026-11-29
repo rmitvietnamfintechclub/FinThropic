@@ -58,6 +58,15 @@ def table_docx() -> BytesIO:
     return _save(document)
 
 
+def caption_below_table_docx() -> BytesIO:
+    document = Document()
+    document.add_paragraph("Before the table.")
+    _table(document)
+    document.add_paragraph("Table 1: Spending by month").style = document.styles["Caption"]
+    document.add_paragraph("After the table.")
+    return _save(document)
+
+
 def header_docx() -> BytesIO:
     document = Document()
     document.sections[0].header.paragraphs[0].text = "Finthropic Club — internal"

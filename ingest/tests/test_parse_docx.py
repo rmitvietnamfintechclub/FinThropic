@@ -12,6 +12,7 @@ from steps.chunk import chunk
 from steps.parse import UnsupportedFileTypeError, parse_any
 from steps.parse_docx import parse_docx
 from tests.docx_factory import (
+    caption_below_table_docx,
     empty_docx,
     header_docx,
     images_docx,
@@ -57,6 +58,14 @@ def test_table_caption_is_kept(tmp_path: Path) -> None:
     section = parse_docx(_write(tmp_path, table_docx()))[0]
     lines = section.text.splitlines()
     assert lines.index("Table 1: Spending by month") + 1 == lines.index("Month | Owner | Amount")
+    assert section.text.count("Table 1: Spending by month") == 1
+
+
+def test_caption_below_a_table_is_kept(tmp_path: Path) -> None:
+    section = parse_docx(_write(tmp_path, caption_below_table_docx()))[0]
+    lines = section.text.splitlines()
+    assert "Table 1: Spending by month" in lines
+    assert lines.index("Table 1: Spending by month") > lines.index("March | Linh | 1500")
 
 
 def test_header_text_is_ignored(tmp_path: Path) -> None:

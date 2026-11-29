@@ -11,6 +11,7 @@ from io import BytesIO
 
 from docx import Document
 from docx.document import Document as DocumentObject
+from docx.oxml import OxmlElement
 from docx.shared import Inches
 
 # A 1x1 PNG, so a picture can be added without a Pillow dependency.
@@ -55,6 +56,53 @@ def table_docx() -> BytesIO:
     document.add_paragraph("Table 1: Spending by month").style = document.styles["Caption"]
     _table(document)
     document.add_paragraph("After the table.")
+    return _save(document)
+
+
+def caption_below_table_docx() -> BytesIO:
+    document = Document()
+    document.add_paragraph("Before the table.")
+    _table(document)
+    document.add_paragraph("Table 1: Spending by month").style = document.styles["Caption"]
+    document.add_paragraph("After the table.")
+    return _save(document)
+
+
+def content_control_docx() -> BytesIO:
+    document = Document()
+    paragraph = document.add_paragraph("Inside the content control.")
+    parent = paragraph._p.getparent()
+    assert parent is not None
+    index = parent.index(paragraph._p)
+    parent.remove(paragraph._p)
+    sdt = OxmlElement("w:sdt")
+    content = OxmlElement("w:sdtContent")
+    sdt.append(content)
+    content.append(paragraph._p)
+    parent.insert(index, sdt)
+    return _save(document)
+
+
+def merged_header_docx() -> BytesIO:
+    document = Document()
+    document.add_paragraph("Before.")
+    table = document.add_table(rows=2, cols=2)
+    merged = table.cell(0, 0).merge(table.cell(0, 1))
+    merged.text = "Merged title"
+    table.cell(1, 0).text = "March"
+    table.cell(1, 1).text = "1500"
+    return _save(document)
+
+
+def images_in_heading_and_table_docx() -> BytesIO:
+    document = Document()
+    heading = document.add_heading("A", level=1)
+    heading.add_run().add_picture(BytesIO(_PNG), width=Inches(1))
+    document.add_paragraph("Text under A.")
+    table = document.add_table(rows=1, cols=1)
+    table.cell(0, 0).paragraphs[0].add_run().add_picture(BytesIO(_PNG), width=Inches(1))
+    document.add_heading("B", level=1)
+    document.add_paragraph("Text under B.")
     return _save(document)
 
 

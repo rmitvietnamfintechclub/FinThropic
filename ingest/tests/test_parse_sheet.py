@@ -18,6 +18,7 @@ from tests.sheet_factory import (
     formula_xlsx,
     hidden_sheet_xlsx,
     long_cell_xlsx,
+    long_rows_xlsx,
     many_rows_xlsx,
     merged_xlsx,
     two_sheets_xlsx,
@@ -54,6 +55,14 @@ def test_header_is_repeated_in_every_block(tmp_path: Path) -> None:
 def test_block_records_the_first_row_of_its_group(tmp_path: Path) -> None:
     blocks = parse_sheet(_write(tmp_path, many_rows_xlsx(), "rows.xlsx"))
     assert [block.row for block in blocks] == [2, 22, 42]
+
+
+def test_long_rows_are_split_into_blocks_with_header_and_true_rows(tmp_path: Path) -> None:
+    blocks = parse_sheet(_write(tmp_path, long_rows_xlsx(), "long-rows.xlsx"))
+    assert len(blocks) > 1
+    assert all("Item | Owner | Note" in block.text for block in blocks)
+    assert all(block.text.startswith(f"[Budget, rows {block.row}-") for block in blocks)
+    assert len({block.row for block in blocks}) > 1
 
 
 def test_hidden_sheet_is_skipped(tmp_path: Path) -> None:
@@ -104,6 +113,14 @@ def test_csv_has_no_sheet_but_has_rows(tmp_path: Path) -> None:
     blocks = parse_sheet(_write_bytes(tmp_path, csv_comma_bom(), "nosheet.csv"))
     assert blocks[0].sheet is None
     assert blocks[0].row == 2
+    assert blocks[0].text.startswith("[CSV, rows 2-3]")
+
+
+def test_empty_cells_keep_their_position(tmp_path: Path) -> None:
+    blocks = parse_sheet(_write_bytes(tmp_path, b"Name,Q1,Q2\n,100,200\n", "empty-cell.csv"))
+    lines = blocks[0].text.splitlines()
+    assert " | 100 | 200" in lines
+    assert not any(line.startswith("100") for line in lines)
 
 
 def test_chunks_carry_sheet_and_row(tmp_path: Path) -> None:

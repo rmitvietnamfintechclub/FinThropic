@@ -82,7 +82,7 @@ def _precheck(path: str) -> None:
     if Path(path).suffix.lower() in _OOXML_SUFFIXES:
         with open(path, "rb") as handle:
             if handle.read(8) == _OLE_MAGIC:
-                raise PasswordProtected("the file is password protected")
+                raise PasswordProtected("the file is password protected or in an old Office format")
 
 
 def read_raw_pages(path: str) -> list[tuple[int, list[str], int]]:

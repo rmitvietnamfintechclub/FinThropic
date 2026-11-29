@@ -73,14 +73,22 @@ def run_batch(
         try:
             finished = run(Context(document_id=document_id, path=path), writer=active_writer)
         except ParserError as exc:
-            log.warning("file failed document=%s type=%s", document_id, type(exc).__name__)
+            log.warning(
+                "file failed document=%s type=%s",
+                document_id,
+                type(exc).__name__,
+                exc_info=exc,
+            )
             items.append(BatchItem(document_id, "failed", str(exc)))
         except (EmbeddingError, RepositoryError) as exc:
             log.warning("pipeline failed document=%s type=%s", document_id, type(exc).__name__)
             items.append(BatchItem(document_id, "failed", str(exc)))
         except Exception:  # noqa: BLE001 - one bad file must never stop the batch
             log.exception("unexpected failure document=%s", document_id)
-            active_writer.mark_failed(document_id, "the file could not be read")
+            try:
+                active_writer.mark_failed(document_id, "the file could not be read")
+            except Exception:  # noqa: BLE001 - a failed status write must not stop the batch
+                log.exception("could not mark failed document=%s", document_id)
             items.append(BatchItem(document_id, "failed", "the file could not be read"))
         else:
             if finished.chunks:
@@ -91,5 +99,8 @@ def run_batch(
     done = sum(1 for item in items if item.status == "ready")
     failed = len(items) - done
     if batch_id is not None:
-        active_writer.record_batch_progress(batch_id, done, failed)
+        try:
+            active_writer.record_batch_progress(batch_id, done, failed)
+        except Exception:  # noqa: BLE001 - the counts are still returned to the caller
+            log.exception("could not record batch progress batch=%s", batch_id)
     return BatchResult(done=done, failed=failed, items=items)

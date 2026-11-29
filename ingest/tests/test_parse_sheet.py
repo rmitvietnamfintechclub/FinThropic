@@ -63,6 +63,10 @@ def test_long_rows_are_split_into_blocks_with_header_and_true_rows(tmp_path: Pat
     assert all("Item | Owner | Note" in block.text for block in blocks)
     assert all(block.text.startswith(f"[Budget, rows {block.row}-") for block in blocks)
     assert len({block.row for block in blocks}) > 1
+    chunks = chunk("doc", blocks)
+    assert len(chunks) == len(blocks)
+    assert all("Item | Owner | Note" in item.text for item in chunks)
+    assert len({item.row for item in chunks}) > 1
 
 
 def test_hidden_sheet_is_skipped(tmp_path: Path) -> None:

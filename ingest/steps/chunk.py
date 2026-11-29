@@ -2,18 +2,22 @@
 
 The budget is approximate: `estimate_tokens` divides the character count by `CHARS_PER_TOKEN`, so
 500 tokens means about 2,000 characters, not an exact tokenizer count. A chunk always comes from
-one page or one section. A nearly empty divider slide folds into the previous page, so its text is
-cited with the previous page number (the deliberate trade against "one chunk never spans two
-pages"). A short trailing piece is appended to the chunk before it, so that chunk can exceed the
-budget by the leftover (a few tokens), which is cheaper than dropping the text.
+one page or one section; a nearly empty divider stays its own chunk, so its text keeps its own page
+number. Pieces of one long unit overlap by up to `CHUNK_OVERLAP_RATIO` of the target, so a chunk can
+exceed the budget by that overlap. A short trailing piece is appended to the chunk before it, so
+that chunk can exceed the budget by the leftover too, which is cheaper than dropping the text.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
 
-from config import CHARS_PER_TOKEN, CHUNK_TARGET_TOKENS, MIN_CHUNK_TOKENS, NEAR_EMPTY_WORDS
+from config import (
+    CHARS_PER_TOKEN,
+    CHUNK_OVERLAP_RATIO,
+    CHUNK_TARGET_TOKENS,
+    MIN_CHUNK_TOKENS,
+)
 from models.chunk import Chunk, Context, Page, Section
 
 
@@ -73,39 +77,53 @@ def _absorb_short_pieces(pieces: list[str]) -> list[str]:
     return merged
 
 
-def _merge_near_empty(units: Sequence[Page | Section]) -> list[Page | Section]:
-    """Fold one nearly empty unit into its neighbour; never a chain of them."""
-    merged: list[Page | Section] = []
-    absorbed = False
-    for unit in units:
-        if merged and not absorbed and len(unit.text.split()) < NEAR_EMPTY_WORDS:
-            previous = merged[-1]
-            joined = f"{previous.text}\n{unit.text}".strip()
-            if estimate_tokens(joined) <= CHUNK_TARGET_TOKENS:
-                merged[-1] = replace(
-                    previous,
-                    text=joined,
-                    image_count=previous.image_count + unit.image_count,
-                )
-                absorbed = True
-                continue
-        merged.append(replace(unit))
-        absorbed = False
-    return merged
+def _overlap_chars() -> int:
+    return int(CHUNK_TARGET_TOKENS * CHUNK_OVERLAP_RATIO) * CHARS_PER_TOKEN
+
+
+def _tail_for_overlap(text: str, limit: int) -> str:
+    """Whole words from the end of `text`, with the trailing space kept.
+
+    Cutting only the front leaves a half word at the end, and prepending it glues
+    two words together ("w419w420"); the trailing space is what keeps the join clean.
+    """
+    if limit <= 0 or not text:
+        return ""
+    window = text[-limit:]
+    start = window.find(" ")
+    end = window.rfind(" ")
+    if start == -1 or end <= start:
+        return ""  # a single word longer than the budget: no overlap
+    return window[start + 1 : end + 1]
+
+
+def _with_overlap(pieces: list[str], limit: int) -> list[str]:
+    """Prefix each piece with the tail of the one before it. Inside one unit only."""
+    if limit <= 0 or len(pieces) < 2:
+        return pieces
+    out = [pieces[0]]
+    for piece in pieces[1:]:
+        out.append(f"{_tail_for_overlap(out[-1], limit)}{piece}")
+    return out
 
 
 def chunk(document_id: str, units: Sequence[Page | Section]) -> list[Chunk]:
     """Cut the units into chunks, one unit at a time, numbered across the document."""
     chunks: list[Chunk] = []
     position = 0
-    for unit in _merge_near_empty(units):
+    for unit in units:
         text = unit.text.strip()
         if not text:
             continue
-        for piece in _absorb_short_pieces(_split_to_budget(text, CHUNK_TARGET_TOKENS)):
+        pieces = _split_to_budget(text, CHUNK_TARGET_TOKENS)
+        pieces = _with_overlap(pieces, _overlap_chars())
+        pieces = _absorb_short_pieces(pieces)
+        label = text.splitlines()[0] if isinstance(unit, Section) and unit.sheet else None
+        for index, piece in enumerate(pieces):
             body = piece.strip()
             if not body:
                 continue
+            body = f"{label}\n{body}" if label and index > 0 else body
             chunks.append(
                 Chunk(
                     document_id=document_id,

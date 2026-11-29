@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from config import CHUNK_TARGET_TOKENS
+from config import CHUNK_OVERLAP_RATIO, CHUNK_TARGET_TOKENS
 from models.chunk import Context, Page, Section
 from steps.chunk import ChunkStep, chunk, estimate_tokens
 from steps.parse import parse
@@ -56,8 +56,9 @@ def test_dense_single_paragraph_loses_no_words() -> None:
     pages = [Page(number=1, text=sentences)]
     chunks = chunk("doc-1", pages)
     assert len(chunks) > 1
-    assert all(estimate_tokens(c.text) <= CHUNK_TARGET_TOKENS for c in chunks)
-    assert len(" ".join(c.text for c in chunks).split()) == len(sentences.split())
+    overlap_tokens = int(CHUNK_TARGET_TOKENS * CHUNK_OVERLAP_RATIO)
+    assert all(estimate_tokens(c.text) <= CHUNK_TARGET_TOKENS + overlap_tokens for c in chunks)
+    assert set(" ".join(c.text for c in chunks).split()) == set(sentences.split())
 
 
 def test_short_tail_is_absorbed() -> None:
@@ -89,11 +90,10 @@ def test_absorption_never_crosses_a_page() -> None:
     assert [c.page for c in chunks if "Total: 5m" in c.text] == [2]
 
 
-def test_near_empty_divider_folds_into_previous_page(tmp_path: Path) -> None:
+def test_near_empty_divider_is_its_own_chunk(tmp_path: Path) -> None:
     chunks = chunk("doc-1", parse(near_empty_pdf(str(tmp_path / "near-empty.pdf"))))
-    assert len(chunks) == 1
-    assert chunks[0].page == 1
-    assert "Thank you" in chunks[0].text
+    assert [c.page for c in chunks] == [1, 2]
+    assert "Thank you" in chunks[1].text
 
 
 def test_small_but_real_slide_does_not_merge() -> None:

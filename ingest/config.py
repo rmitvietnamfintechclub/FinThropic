@@ -7,6 +7,7 @@ PIPELINE_VERSION = "v1"  # bump when parsing, chunking or embedding changes
 EMBEDDING_BATCH_SIZE = 100  # texts per request, keeps the free-key quota simple
 EMBEDDING_MAX_ATTEMPTS = 3  # retries only 429/5xx; a bad request fails at once
 CHUNK_TARGET_TOKENS = 500
+CHUNK_OVERLAP_RATIO = 0.1  # share of the target repeated from the previous piece
 CHARS_PER_TOKEN = 4  # approximation: the tokenizer is not a dependency, 500 tokens is ~2,000 chars
 MIN_CHUNK_TOKENS = 5  # a smaller leftover piece is dropped when the page split into several
 NEAR_EMPTY_WORDS = 8  # a page below this word count is a divider, so it folds into its neighbour

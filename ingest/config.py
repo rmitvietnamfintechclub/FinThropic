@@ -15,6 +15,7 @@ SHEET_ROWS_PER_CHUNK = 20  # data rows per spreadsheet block; the header repeats
 SHEET_CELL_CHARS = 1000  # cap one spreadsheet cell so it cannot flood a chunk
 MAX_REPEATED_LINE_WORDS = 12  # longer lines repeated on most pages are body text, not a footer
 MIN_PAGES_FOR_REPEAT_RULE = 3  # below this "more than half of the pages" says nothing
+ENRICH_CHUNKS = True  # prefix the embedded text with the title and heading path
 
 
 def require_env(name: str) -> str:

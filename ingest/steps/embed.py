@@ -17,7 +17,9 @@ class EmbedStep:
         if not ctx.chunks:
             return ctx
         embedder = self._embedder or build_embedder()
-        vectors = embedder.embed([chunk.text for chunk in ctx.chunks], TASK_DOCUMENT)
+        vectors = embedder.embed(
+            ctx.embed_texts or [chunk.text for chunk in ctx.chunks], TASK_DOCUMENT
+        )
         for chunk, vector in zip(ctx.chunks, vectors, strict=True):
             chunk.embedding = vector
             chunk.embedding_model = embedder.model

@@ -47,3 +47,7 @@ class Context:
     pages: list[Page | Section] = field(default_factory=list)
     chunks: list[Chunk] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # the two new fields go at the END on purpose: every caller uses keywords today,
+    # and this keeps a hypothetical positional caller from binding pages to title
+    title: str | None = None  # documents.name when the worker knows it
+    embed_texts: list[str] = field(default_factory=list)  # what the embedder reads

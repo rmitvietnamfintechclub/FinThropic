@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from config import CHUNK_TARGET_TOKENS
-from models.chunk import Context, Page
+from models.chunk import Context, Page, Section
 from steps.chunk import ChunkStep, chunk, estimate_tokens
 from steps.parse import parse
 from tests.chunk_questions import QUESTIONS
@@ -30,7 +30,9 @@ def test_chunk_text_stays_inside_its_page(tmp_path: Path) -> None:
     pages = parse(text_pdf(str(tmp_path / "inside.pdf")))
     chunks = chunk("doc-1", pages)
     by_number = {page.number: page.text for page in pages}
-    assert all(c.text in by_number[c.page] for c in chunks)
+    for item in chunks:
+        assert item.page is not None
+        assert item.text in by_number[item.page]
 
 
 def test_document_id_propagates(tmp_path: Path) -> None:
@@ -103,6 +105,18 @@ def test_small_but_real_slide_does_not_merge() -> None:
     assert [c.page for c in chunks] == [1, 2]
 
 
+def test_a_short_section_does_not_merge_into_the_previous_one() -> None:
+    chunks = chunk(
+        "doc-1",
+        [
+            Section(number=1, heading_path="1. Budget", text="word " * 40),
+            Section(number=2, heading_path="2. Deadline", text="31 March 2027."),
+        ],
+    )
+    assert [c.section for c in chunks] == ["1. Budget", "2. Deadline"]
+    assert not any("Deadline" in c.text for c in chunks if c.section == "1. Budget")
+
+
 def test_empty_page_produces_no_chunk() -> None:
     pages = [Page(number=1, text="Only slide here."), Page(number=2, text="")]
     chunks = chunk("doc-1", pages)
@@ -111,7 +125,7 @@ def test_empty_page_produces_no_chunk() -> None:
 
 def test_step_sets_chunks_on_the_context(tmp_path: Path) -> None:
     ctx = Context(document_id="doc-1", path=text_pdf(str(tmp_path / "context.pdf")))
-    ctx.pages = parse(ctx.path)
+    ctx.pages = list[Page | Section](parse(ctx.path))
     out = ChunkStep().run(ctx)
     assert out.chunks
     assert all(c.document_id == "doc-1" for c in out.chunks)

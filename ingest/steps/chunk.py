@@ -1,17 +1,20 @@
-"""Cut page text into chunks that keep document id, page and position.
+"""Cut page or section text into chunks that keep document id, location and position.
 
 The budget is approximate: `estimate_tokens` divides the character count by `CHARS_PER_TOKEN`, so
 500 tokens means about 2,000 characters, not an exact tokenizer count. A chunk always comes from
-one page. A nearly empty divider slide folds into the previous page, so its text is cited with the
-previous page number (the deliberate trade against "one chunk never spans two pages"). A short
-trailing piece is appended to the chunk before it, so that chunk can exceed the budget by the
-leftover (a few tokens), which is cheaper than dropping the text.
+one page or one section. A nearly empty divider slide folds into the previous page, so its text is
+cited with the previous page number (the deliberate trade against "one chunk never spans two
+pages"). A short trailing piece is appended to the chunk before it, so that chunk can exceed the
+budget by the leftover (a few tokens), which is cheaper than dropping the text.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import replace
+
 from config import CHARS_PER_TOKEN, CHUNK_TARGET_TOKENS, MIN_CHUNK_TOKENS, NEAR_EMPTY_WORDS
-from models.chunk import Chunk, Context, Page
+from models.chunk import Chunk, Context, Page, Section
 
 
 def estimate_tokens(text: str) -> int:
@@ -70,33 +73,39 @@ def _absorb_short_pieces(pieces: list[str]) -> list[str]:
     return merged
 
 
-def _merge_near_empty(pages: list[Page]) -> list[Page]:
-    """Fold one nearly empty slide into its neighbour; never a chain of them."""
-    merged: list[Page] = []
+def _merge_near_empty(units: Sequence[Page | Section]) -> list[Page | Section]:
+    """Fold a nearly empty page into its neighbour; sections never fold into another."""
+    merged: list[Page | Section] = []
     absorbed = False
-    for page in pages:
-        if merged and not absorbed and len(page.text.split()) < NEAR_EMPTY_WORDS:
+    for unit in units:
+        if (
+            merged
+            and not absorbed
+            and isinstance(unit, Page)
+            and isinstance(merged[-1], Page)
+            and len(unit.text.split()) < NEAR_EMPTY_WORDS
+        ):
             previous = merged[-1]
-            joined = f"{previous.text}\n{page.text}".strip()
+            joined = f"{previous.text}\n{unit.text}".strip()
             if estimate_tokens(joined) <= CHUNK_TARGET_TOKENS:
-                merged[-1] = Page(
-                    number=previous.number,
+                merged[-1] = replace(
+                    previous,
                     text=joined,
-                    image_count=previous.image_count + page.image_count,
+                    image_count=previous.image_count + unit.image_count,
                 )
                 absorbed = True
                 continue
-        merged.append(Page(number=page.number, text=page.text, image_count=page.image_count))
+        merged.append(replace(unit))
         absorbed = False
     return merged
 
 
-def chunk(document_id: str, pages: list[Page]) -> list[Chunk]:
-    """Cut the pages into chunks, one page at a time, numbered across the document."""
+def chunk(document_id: str, units: Sequence[Page | Section]) -> list[Chunk]:
+    """Cut the units into chunks, one unit at a time, numbered across the document."""
     chunks: list[Chunk] = []
     position = 0
-    for page in _merge_near_empty(pages):
-        text = page.text.strip()
+    for unit in _merge_near_empty(units):
+        text = unit.text.strip()
         if not text:
             continue
         for piece in _absorb_short_pieces(_split_to_budget(text, CHUNK_TARGET_TOKENS)):
@@ -104,7 +113,13 @@ def chunk(document_id: str, pages: list[Page]) -> list[Chunk]:
             if not body:
                 continue
             chunks.append(
-                Chunk(document_id=document_id, page=page.number, chunk_index=position, text=body)
+                Chunk(
+                    document_id=document_id,
+                    page=unit.number if isinstance(unit, Page) else None,
+                    chunk_index=position,
+                    text=body,
+                    section=unit.heading_path if isinstance(unit, Section) else None,
+                )
             )
             position += 1
     return chunks

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from config import LOW_TEXT_WORDS
-from models.chunk import Context, Page
+from models.chunk import Context, Page, Section
 from repositories.documents import DocumentWriter, SupabaseDocumentWriter
 
 
-def page_warnings(pages: list[Page]) -> list[str]:
-    """A page with a picture and fewer than LOW_TEXT_WORDS words gets a warning."""
+def page_warnings(pages: Sequence[Page | Section]) -> list[str]:
+    """A page or section with a picture and fewer than LOW_TEXT_WORDS words gets a warning."""
     return [
         f"page {page.number}: picture, little text"
         for page in pages

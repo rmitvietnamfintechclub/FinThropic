@@ -13,11 +13,22 @@ class Page:
 
 
 @dataclass
+class Section:
+    """One heading and everything under it, for files that have no pages (DOCX)."""
+
+    number: int  # 1-based reading order
+    text: str
+    heading_path: str | None = None
+    image_count: int = 0
+
+
+@dataclass
 class Chunk:
     document_id: str
-    page: int
+    page: int | None  # PDF only
     chunk_index: int
     text: str
+    section: str | None = None  # DOCX: the heading path, for the citation
     embedding: list[float] | None = None
     embedding_model: str | None = None
     pipeline_version: str | None = None
@@ -29,6 +40,6 @@ class Context:
 
     document_id: str
     path: str
-    pages: list[Page] = field(default_factory=list)
+    pages: list[Page | Section] = field(default_factory=list)
     chunks: list[Chunk] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)

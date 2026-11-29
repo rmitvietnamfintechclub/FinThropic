@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(11);
+select plan(12);
 
 -- Test data, inserted as the database owner -------------------------------
 insert into auth.users (id, email)
@@ -79,6 +79,7 @@ select lives_ok(
       jsonb_build_object(
         'chunk_index', 1,
         'page', 1,
+        'section', '1. Budget rules > 1.1 Approval flow',
         'text', 'good chunk',
         'embedding', (select jsonb_agg(0) from generate_series(1, 768)),
         'embedding_model', 'test-model',
@@ -110,6 +111,12 @@ select is(
    where document_id = '00000000-0000-0000-0000-0000000000d1'),
   1,
   'the new chunk is stored');
+
+select is(
+  (select section from public.chunks
+   where document_id = '00000000-0000-0000-0000-0000000000d1'),
+  '1. Budget rules > 1.1 Approval flow',
+  'the section heading path is stored');
 
 -- Permissions: only service_role may execute the function.
 select is(

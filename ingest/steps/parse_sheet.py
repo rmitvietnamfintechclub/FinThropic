@@ -10,7 +10,13 @@ from typing import Any
 
 from openpyxl import load_workbook
 
-from config import SHEET_CELL_CHARS, SHEET_ROWS_PER_CHUNK
+from config import (
+    CHARS_PER_TOKEN,
+    CHUNK_OVERLAP_RATIO,
+    CHUNK_TARGET_TOKENS,
+    SHEET_CELL_CHARS,
+    SHEET_ROWS_PER_CHUNK,
+)
 from models.chunk import Section
 
 _CSV_SNIFF_DELIMITERS = ",;\t"
@@ -22,7 +28,12 @@ def _cell(value: Any) -> str:
 
 
 def _row_line(cells: Sequence[str]) -> str:
-    return " | ".join(cells).strip(" |")
+    return " | ".join(cells).rstrip()
+
+
+def _tokens(text: str) -> int:
+    """Mirror steps.chunk.estimate_tokens without importing the chunker."""
+    return -(-len(text) // CHARS_PER_TOKEN)
 
 
 def _header_and_rows(rows: Iterable[tuple[int, Sequence[Any]]], sheet: str | None) -> list[Section]:
@@ -30,18 +41,40 @@ def _header_and_rows(rows: Iterable[tuple[int, Sequence[Any]]], sheet: str | Non
     if not filled:
         return []
     header_line = _row_line([_cell(value) for value in filled[0][1]])
-    blocks: list[Section] = []
     body = filled[1:]
-    for start in range(0, len(body), SHEET_ROWS_PER_CHUNK):
-        group = body[start : start + SHEET_ROWS_PER_CHUNK]
+
+    def block_text(group: list[tuple[int, Sequence[Any]]]) -> str:
         first_row = group[0][0]
         last_row = group[-1][0]
-        lines = [header_line] + [_row_line([_cell(value) for value in row]) for _, row in group]
-        label = f"[{sheet or 'rows'}, rows {first_row}-{last_row}]"
+        label = f"[{sheet or 'CSV'}, rows {first_row}-{last_row}]"
+        lines = [label, header_line]
+        lines.extend(_row_line([_cell(value) for value in row]) for _, row in group)
+        return "\n".join(lines)
+
+    # Keep blocks under the chunk budget, with the overlap headroom left spare. Do not import
+    # steps.chunk from the parser: this one-line formula mirrors it.
+    budget = CHUNK_TARGET_TOKENS - int(CHUNK_TARGET_TOKENS * CHUNK_OVERLAP_RATIO)
+    groups: list[list[tuple[int, Sequence[Any]]]] = []
+    current: list[tuple[int, Sequence[Any]]] = []
+    for item in body:
+        candidate = [*current, item]
+        if current and (
+            len(candidate) > SHEET_ROWS_PER_CHUNK or _tokens(block_text(candidate)) > budget
+        ):
+            groups.append(current)
+            current = [item]
+        else:
+            current = candidate
+    if current:
+        groups.append(current)
+
+    blocks: list[Section] = []
+    for group in groups:
+        first_row = group[0][0]
         blocks.append(
             Section(
                 number=len(blocks) + 1,
-                text="\n".join([label, *lines]),
+                text=block_text(group),
                 sheet=sheet,
                 row=first_row,
             )

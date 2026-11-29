@@ -105,6 +105,42 @@ def test_small_but_real_slide_does_not_merge() -> None:
     assert [c.page for c in chunks] == [1, 2]
 
 
+def test_a_short_section_does_not_merge_into_the_previous_one() -> None:
+    chunks = chunk(
+        "doc-1",
+        [
+            Section(number=1, heading_path="1. Budget", text="word " * 40),
+            Section(number=2, heading_path="2. Deadline", text="31 March 2027."),
+        ],
+    )
+    assert [c.section for c in chunks] == ["1. Budget", "2. Deadline"]
+    assert not any("Deadline" in c.text for c in chunks if c.section == "1. Budget")
+
+
+def test_a_short_sheet_block_does_not_fold_into_the_previous_one() -> None:
+    chunks = chunk(
+        "doc-1",
+        [
+            Section(
+                number=1,
+                heading_path="Budget",
+                text="[Budget, rows 2-2]\nItem | 10",
+                sheet="Budget",
+                row=2,
+            ),
+            Section(
+                number=2,
+                heading_path="Fees",
+                text="[Fees, rows 2-2]\nFee | 5",
+                sheet="Fees",
+                row=2,
+            ),
+        ],
+    )
+    assert len(chunks) == 2
+    assert chunks[1].sheet == "Fees"
+
+
 def test_empty_page_produces_no_chunk() -> None:
     pages = [Page(number=1, text="Only slide here."), Page(number=2, text="")]
     chunks = chunk("doc-1", pages)

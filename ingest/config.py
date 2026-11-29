@@ -3,7 +3,7 @@
 import os
 
 EMBEDDING_DIMENSIONS = 768
-PIPELINE_VERSION = "v1"  # bump when parsing, chunking or embedding changes
+PIPELINE_VERSION = "v2"  # S2 generation: new chunking and enriched embed input
 EMBEDDING_BATCH_SIZE = 100  # texts per request, keeps the free-key quota simple
 EMBEDDING_MAX_ATTEMPTS = 3  # retries only 429/5xx; a bad request fails at once
 CHUNK_TARGET_TOKENS = 500

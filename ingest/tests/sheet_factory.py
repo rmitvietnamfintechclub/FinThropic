@@ -41,6 +41,15 @@ def many_rows_xlsx(rows: int = 45) -> BytesIO:
     return _save(workbook)
 
 
+def long_rows_xlsx(rows: int = 20) -> BytesIO:
+    workbook = Workbook()
+    sheet = _first_sheet(workbook, "Budget")
+    sheet.append(["Item", "Owner", "Note"])
+    for index in range(1, rows + 1):
+        sheet.append([f"Item {index}", "Linh", "x" * 90])
+    return _save(workbook)
+
+
 def hidden_sheet_xlsx() -> BytesIO:
     workbook = Workbook()
     budget = _first_sheet(workbook, "Budget")

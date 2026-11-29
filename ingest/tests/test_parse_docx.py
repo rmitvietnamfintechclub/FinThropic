@@ -17,6 +17,8 @@ from tests.docx_factory import (
     empty_docx,
     header_docx,
     images_docx,
+    images_in_heading_and_table_docx,
+    merged_header_docx,
     table_docx,
     two_headings_docx,
     vietnamese_docx,
@@ -72,6 +74,16 @@ def test_caption_below_a_table_is_kept(tmp_path: Path) -> None:
 def test_a_paragraph_inside_a_content_control_is_read(tmp_path: Path) -> None:
     sections = parse_docx(_write(tmp_path, content_control_docx()))
     assert "Inside the content control." in "\n".join(section.text for section in sections)
+
+
+def test_a_merged_header_cell_appears_once(tmp_path: Path) -> None:
+    section = parse_docx(_write(tmp_path, merged_header_docx()))[0]
+    assert section.text.count("Merged title") == 1
+
+
+def test_images_in_a_heading_and_a_table_cell_are_counted(tmp_path: Path) -> None:
+    sections = parse_docx(_write(tmp_path, images_in_heading_and_table_docx()))
+    assert [section.image_count for section in sections] == [2, 0]
 
 
 def test_header_text_is_ignored(tmp_path: Path) -> None:

@@ -83,6 +83,29 @@ def content_control_docx() -> BytesIO:
     return _save(document)
 
 
+def merged_header_docx() -> BytesIO:
+    document = Document()
+    document.add_paragraph("Before.")
+    table = document.add_table(rows=2, cols=2)
+    merged = table.cell(0, 0).merge(table.cell(0, 1))
+    merged.text = "Merged title"
+    table.cell(1, 0).text = "March"
+    table.cell(1, 1).text = "1500"
+    return _save(document)
+
+
+def images_in_heading_and_table_docx() -> BytesIO:
+    document = Document()
+    heading = document.add_heading("A", level=1)
+    heading.add_run().add_picture(BytesIO(_PNG), width=Inches(1))
+    document.add_paragraph("Text under A.")
+    table = document.add_table(rows=1, cols=1)
+    table.cell(0, 0).paragraphs[0].add_run().add_picture(BytesIO(_PNG), width=Inches(1))
+    document.add_heading("B", level=1)
+    document.add_paragraph("Text under B.")
+    return _save(document)
+
+
 def header_docx() -> BytesIO:
     document = Document()
     document.sections[0].header.paragraphs[0].text = "Finthropic Club — internal"

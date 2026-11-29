@@ -33,8 +33,21 @@ def _drawings(paragraph: Paragraph) -> int:
     return len(paragraph._p.findall(f".//{_WORD}drawing"))
 
 
-def _table_lines(table: Table) -> list[str]:
-    return [" | ".join(cell.text.strip() for cell in row.cells) for row in table.rows]
+def _table_lines(table: Table) -> tuple[list[str], int]:
+    lines: list[str] = []
+    images = 0
+    for row in table.rows:
+        cells: list[str] = []
+        previous_tc: object | None = None
+        for cell in row.cells:
+            if previous_tc is not None and cell._tc is previous_tc:
+                continue
+            previous_tc = cell._tc
+            cells.append(cell.text.strip())
+            for paragraph in cell.paragraphs:
+                images += _drawings(paragraph)
+        lines.append(" | ".join(cells))
+    return lines, images
 
 
 def parse_docx(path: str) -> list[Section]:
@@ -83,7 +96,9 @@ def parse_docx(path: str) -> list[Section]:
                     lines.append(paragraph.text.strip())
                 images += _drawings(paragraph)
             elif tag == "tbl":
-                lines.extend(_table_lines(Table(child, document)))
+                table_lines, table_images = _table_lines(Table(child, document))
+                lines.extend(table_lines)
+                images += table_images
             elif tag == "sdt":
                 content = child.find(f"{_WORD}sdtContent")
                 if content is not None:

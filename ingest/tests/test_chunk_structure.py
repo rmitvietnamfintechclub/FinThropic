@@ -58,6 +58,14 @@ def test_pieces_of_one_section_overlap_at_the_words() -> None:
     assert not overlap.startswith(" ")
 
 
+def test_a_short_tail_is_absorbed_before_overlap() -> None:
+    source = " ".join(f"word{index:04d}" for index in range(222)) + "\n\nOK."
+    chunks = chunk("doc", [Page(number=1, text=source)])
+    assert len(chunks) == 1
+    assert chunks[0].text.endswith("OK.")
+    assert estimate_tokens(chunks[0].text) == 501
+
+
 def test_overlap_stops_at_the_section_edge() -> None:
     chunks = chunk(
         "doc",
@@ -121,6 +129,19 @@ def test_split_block_repeats_the_label() -> None:
     assert len(chunks) > 1
     assert all(item.text.startswith("[Budget, rows 2-21]") for item in chunks)
     assert all(item.sheet == "Budget" for item in chunks)
+    assert all(item.row == 2 for item in chunks)
+    assert header not in chunks[1].text
+
+
+def test_split_csv_block_repeats_the_label() -> None:
+    header = "Date,Amount,Note"
+    rows = "\n".join(f"2026-11-{day:02d},1000,row {day} " + "x" * 90 for day in range(1, 21))
+    label = "[CSV, rows 2-21]"
+    block = Section(number=1, text=f"{label}\n{header}\n{rows}", sheet=None, row=2)
+    chunks = chunk("doc", [block])
+    assert len(chunks) > 1
+    assert all(item.text.startswith(label) for item in chunks)
+    assert all(item.sheet is None for item in chunks)
     assert all(item.row == 2 for item in chunks)
     assert header not in chunks[1].text
 

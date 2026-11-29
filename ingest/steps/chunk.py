@@ -116,9 +116,9 @@ def chunk(document_id: str, units: Sequence[Page | Section]) -> list[Chunk]:
         if not text:
             continue
         pieces = _split_to_budget(text, CHUNK_TARGET_TOKENS)
-        pieces = _with_overlap(pieces, _overlap_chars())
         pieces = _absorb_short_pieces(pieces)
-        label = text.splitlines()[0] if isinstance(unit, Section) and unit.sheet else None
+        pieces = _with_overlap(pieces, _overlap_chars())
+        label = text.splitlines()[0] if isinstance(unit, Section) and unit.row is not None else None
         for index, piece in enumerate(pieces):
             body = piece.strip()
             if not body:

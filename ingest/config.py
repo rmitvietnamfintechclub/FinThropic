@@ -10,7 +10,6 @@ CHUNK_TARGET_TOKENS = 500
 CHUNK_OVERLAP_RATIO = 0.1  # share of the target repeated from the previous piece
 CHARS_PER_TOKEN = 4  # approximation: the tokenizer is not a dependency, 500 tokens is ~2,000 chars
 MIN_CHUNK_TOKENS = 5  # a smaller leftover piece is dropped when the page split into several
-NEAR_EMPTY_WORDS = 8  # a page below this word count is a divider, so it folds into its neighbour
 LOW_TEXT_WORDS = 25  # a page with pictures and fewer words than this gets a warning
 SHEET_ROWS_PER_CHUNK = 20  # data rows per spreadsheet block; the header repeats in each
 SHEET_CELL_CHARS = 1000  # cap one spreadsheet cell so it cannot flood a chunk

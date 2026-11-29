@@ -11,6 +11,7 @@ from io import BytesIO
 
 from docx import Document
 from docx.document import Document as DocumentObject
+from docx.oxml import OxmlElement
 from docx.shared import Inches
 
 # A 1x1 PNG, so a picture can be added without a Pillow dependency.
@@ -64,6 +65,21 @@ def caption_below_table_docx() -> BytesIO:
     _table(document)
     document.add_paragraph("Table 1: Spending by month").style = document.styles["Caption"]
     document.add_paragraph("After the table.")
+    return _save(document)
+
+
+def content_control_docx() -> BytesIO:
+    document = Document()
+    paragraph = document.add_paragraph("Inside the content control.")
+    parent = paragraph._p.getparent()
+    assert parent is not None
+    index = parent.index(paragraph._p)
+    parent.remove(paragraph._p)
+    sdt = OxmlElement("w:sdt")
+    content = OxmlElement("w:sdtContent")
+    sdt.append(content)
+    content.append(paragraph._p)
+    parent.insert(index, sdt)
     return _save(document)
 
 

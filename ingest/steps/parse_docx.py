@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import Any
+
 from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph
@@ -56,27 +59,36 @@ def parse_docx(path: str) -> list[Section]:
             )
         lines, images = [], 0
 
-    for child in document.element.body.iterchildren():
-        tag = child.tag.split("}")[-1]
-        if tag == "p":
-            paragraph = Paragraph(child, document)
-            level = _heading_level(paragraph)
-            if level is not None:
-                flush()
-                while stack and stack[-1][0] >= level:
-                    stack.pop()
-                stack.append((level, paragraph.text.strip()))
-                lines.append(paragraph.text.strip())
-                continue
-            if _style_name(paragraph) == "Caption":
+    def walk(children: Iterable[Any]) -> None:
+        nonlocal images
+        for child in children:
+            tag = child.tag.split("}")[-1]
+            if tag == "p":
+                paragraph = Paragraph(child, document)
+                level = _heading_level(paragraph)
+                if level is not None:
+                    flush()
+                    while stack and stack[-1][0] >= level:
+                        stack.pop()
+                    stack.append((level, paragraph.text.strip()))
+                    lines.append(paragraph.text.strip())
+                    images += _drawings(paragraph)
+                    continue
+                if _style_name(paragraph) == "Caption":
+                    if paragraph.text.strip():
+                        lines.append(paragraph.text.strip())
+                    images += _drawings(paragraph)
+                    continue
                 if paragraph.text.strip():
                     lines.append(paragraph.text.strip())
                 images += _drawings(paragraph)
-                continue
-            if paragraph.text.strip():
-                lines.append(paragraph.text.strip())
-            images += _drawings(paragraph)
-        elif tag == "tbl":
-            lines.extend(_table_lines(Table(child, document)))
+            elif tag == "tbl":
+                lines.extend(_table_lines(Table(child, document)))
+            elif tag == "sdt":
+                content = child.find(f"{_WORD}sdtContent")
+                if content is not None:
+                    walk(content.iterchildren())
+
+    walk(document.element.body.iterchildren())
     flush()
     return sections

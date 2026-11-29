@@ -13,6 +13,7 @@ from steps.parse import UnsupportedFileTypeError, parse_any
 from steps.parse_docx import parse_docx
 from tests.docx_factory import (
     caption_below_table_docx,
+    content_control_docx,
     empty_docx,
     header_docx,
     images_docx,
@@ -66,6 +67,11 @@ def test_caption_below_a_table_is_kept(tmp_path: Path) -> None:
     lines = section.text.splitlines()
     assert "Table 1: Spending by month" in lines
     assert lines.index("Table 1: Spending by month") > lines.index("March | Linh | 1500")
+
+
+def test_a_paragraph_inside_a_content_control_is_read(tmp_path: Path) -> None:
+    sections = parse_docx(_write(tmp_path, content_control_docx()))
+    assert "Inside the content control." in "\n".join(section.text for section in sections)
 
 
 def test_header_text_is_ignored(tmp_path: Path) -> None:

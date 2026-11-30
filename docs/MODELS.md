@@ -48,3 +48,52 @@ Each document has an `access_level`, chosen by the admin who uploads it: `member
 | audit_logs | id, actor, action, target, metadata, time | actor has no foreign key so the log outlives the account (null means the system) |
 
 Indexes: `documents(status)`, `documents(content_hash)`, `messages(conversation_id, created_at)`, `conversations(user_id, updated_at desc)`, `audit_logs(time)`, GIN on `chunks.fts` and `chunks.fts_unaccent`. `chunks(document_id)` is served by the unique index on `(document_id, chunk_index)`. No vector index yet: PBI-020 decides by benchmark.
+
+## Shared shapes that are not tables
+
+Three shapes cross from one role to another without a database table. They follow the same rule as the tables: change the shape, its code and this section in one PR.
+
+### Parser output, for citations (ingest worker)
+
+Code: `ingest/models/chunk.py`. The parser turns a file into units, the chunker cuts units into chunks, and the store step writes chunks to `chunks`.
+
+| Shape | Fields |
+| --- | --- |
+| `Page` (PDF) | `number` (the real page index from 1, never the number printed on the slide), `text`, `image_count` |
+| `Section` (DOCX section or spreadsheet block) | `number` (reading order from 1), `text`, `heading_path` (DOCX), `sheet` (XLSX sheet name), `row` (first data row of the block), `header` (spreadsheet block: the label and header lines that `text` starts with; the chunker repeats them in every chunk), `image_count` |
+| `Chunk` (one row of `chunks`) | `document_id`, `chunk_index`, `text`, `page`, `section`, `sheet`, `row`, `embedding`, `embedding_model`, `pipeline_version` |
+
+Where a citation points, per file type:
+
+| File type | Filled | Empty |
+| --- | --- | --- |
+| PDF | `page` | `section`, `sheet`, `row` |
+| DOCX | `section` (heading path) | `page`, `sheet`, `row` |
+| XLSX | `sheet`, `row` (first data row of the block) | `page`, `section` |
+| CSV | `row` | `page`, `section`, `sheet` |
+
+The chunk text of a spreadsheet block starts with `[<sheet or CSV>, rows <first>-<last>]` and the header row, so the last row of the range is in the text. open: a `row_end` column, so a citation can show the range without reading the text (asked on #251).
+
+### Answering pipeline (chat module)
+
+Code: `web/src/server/modules/chat/rag/types.ts` (`RagContext`, `RagStep`) and `pipeline.ts`. Each step reads the context and returns it with its own fields added.
+
+| Direction | Fields |
+| --- | --- |
+| In | `question`; `history`: earlier turns of the same conversation, `{role: "user" or "assistant", text}`, loaded by the server (#147) |
+| Added on the way | `rewritten` (follow-up made standalone), `questionEmbedding`, `chunks`: `{chunkId, documentName, text, page, score}` where `score` is the cosine similarity (higher is closer, never the RRF score), `timings` per step |
+| Out | `answer`; `citations`: `{number, chunkId, documentName, page}`, where `number` is the `[n]` marker and points at `chunks[number - 1]`; `outcome`: `answered` or `not_available` (the fallback reply, never with citations) |
+
+The chat controller turns the result into `ChatAnswerDto` (`web/src/contracts/chat.dto.ts`). Tests replace the AI provider with the fakes in `web/src/server/ai/adapters/fake.ts` (`fakeEmbedder`, `fakeWordEmbedder`, `fakeLanguageModel`, `fakeReranker`). open: citations carry only `page` today; `section`, `sheet` and `row` come with #87. open: a fake for the whole pipeline, so the chat screens can be tested without the steps.
+
+### Evaluation files
+
+The question sets of PBI-012 live in `eval/`. Real questions, chunks, caches and results stay in `fixtures/private/eval/`, which git ignores; only the synthetic files in `web/src/server/eval/retrieval/example/` are committed. The 20 hold-out questions are never in the repository: only `eval/holdout.sha256` is (#96, #99).
+
+| File | One line or one object | Used by |
+| --- | --- | --- |
+| Questions, JSONL | `{id, question, gold}`; `gold` is `{documentName, page}`, or `null` for a question the documents cannot answer. Extra fields are allowed and ignored | the retrieval eval (`web/src/server/eval/retrieval/inputs.ts`) |
+| Chunks, JSONL | `{chunkId, documentName, page, text}` | the retrieval eval |
+| Retrieval results, JSON | `kind: "retrieval-smoke-eval"`, `commit` (full id), `dirty` (local changes), `createdAt` (ISO 8601 UTC), `embedder`, `model`, `inputs`, `embeddings` (cache numbers), `chunkCount`, `questionCount`, `ranking` (`answerableCount`, `recallAt`, `mrr`), `top1` (spread of top-1 similarity for answerable and no-answer questions, best cutoff), `questions` (per question: `id`, `gold`, `answerable`, `firstHitRank`, `top1Similarity`, `top`) | written to `fixtures/private/eval/results/retrieval-<first 12 characters of the commit>.json` unless `--out` is given |
+
+Questions are written for PBI-012 (#95) with `id`, `question`, `language`, `typed_without_diacritics`, `expected_answer` and `gold: {document, page | section | sheet + row}`. open: one question format for the tuning set and the runner. #95 uses snake_case and `document`, the runner reads camelCase `documentName` and only `page`; #100 extends `gold` to sections and rows. open: the full results file of #100 to #102 (`eval/results/<commit>.json` in #100, compared by `bun run eval:compare` in #102) and the metrics it adds (#101).

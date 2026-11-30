@@ -8,13 +8,17 @@ slide. A DOCX is read by `parse_docx`, which keeps the section heading path.
 
 from __future__ import annotations
 
+import csv
 import re
 import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
+from zipfile import BadZipFile
 
 import pymupdf
+from docx.opc.exceptions import PackageNotFoundError
+from openpyxl.utils.exceptions import InvalidFileException
 
 from config import MAX_REPEATED_LINE_WORDS, MIN_PAGES_FOR_REPEAT_RULE
 from models.chunk import Context, Page, Section
@@ -25,18 +29,32 @@ PAGE_NUMBER = re.compile(
     r"^\s*(?:page\s*)?[-\u2013\u2014/ ]*(\d{1,4})\s*(?:/\s*\d{1,4})?\s*$",
     re.IGNORECASE,
 )
+_OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_OOXML_SUFFIXES = {".docx", ".xlsx"}
 
 
-class NoReadableTextError(Exception):
+class ParserError(Exception):
+    """A file could not be parsed into pages or sections."""
+
+
+class NoReadableTextError(ParserError):
     """The PDF has no text layer at all: scanned images only."""
 
 
-class PdfParseError(Exception):
-    """The file cannot be read as a PDF, or it is encrypted."""
+class PdfParseError(ParserError):
+    """The file cannot be read as a PDF."""
 
 
-class UnsupportedFileTypeError(Exception):
-    """The worker only reads PDF and DOCX today."""
+class CorruptFile(ParserError):  # noqa: N818 - the name comes from the issue's taxonomy
+    """The file is not the document its suffix promises."""
+
+
+class PasswordProtected(ParserError):  # noqa: N818 - the name comes from the issue's taxonomy
+    """The file is encrypted and needs a password."""
+
+
+class UnsupportedFileTypeError(ParserError):
+    """The worker only reads PDF, DOCX, XLSX and CSV today."""
 
 
 def _norm(line: str) -> str:
@@ -57,6 +75,16 @@ def _edge_indexes(lines: list[str]) -> set[int]:
     return {filled[0]} if len(filled) == 1 else {filled[0], filled[-1]}
 
 
+def _precheck(path: str) -> None:
+    """Reject an empty or password-protected file before a library guesses."""
+    if Path(path).stat().st_size == 0:
+        raise CorruptFile("the file is empty")
+    if Path(path).suffix.lower() in _OOXML_SUFFIXES:
+        with open(path, "rb") as handle:
+            if handle.read(8) == _OLE_MAGIC:
+                raise PasswordProtected("the file is password protected or in an old Office format")
+
+
 def read_raw_pages(path: str) -> list[tuple[int, list[str], int]]:
     """The only place that touches PyMuPDF: one type ignore per untyped call."""
     try:
@@ -66,7 +94,7 @@ def read_raw_pages(path: str) -> list[tuple[int, list[str], int]]:
     raw: list[tuple[int, list[str], int]] = []
     with doc:
         if doc.needs_pass:
-            raise PdfParseError("encrypted pdf")
+            raise PasswordProtected("the file is password protected")
         for index in range(doc.page_count):
             page = doc.load_page(index)  # type: ignore[no-untyped-call]
             raw.append(
@@ -128,14 +156,28 @@ def parse(path: str) -> list[Page]:
 
 
 def parse_any(path: str) -> Sequence[Page | Section]:
-    """Dispatch by suffix: PDF pages, DOCX sections, spreadsheet blocks, or a clear error."""
+    """Dispatch by suffix, naming the reason: corrupt, protected, empty or unsupported."""
+    _precheck(path)
     suffix = Path(path).suffix.lower()
     if suffix == ".pdf":
         return parse(path)
     if suffix == ".docx":
-        return parse_docx(path)
-    if suffix in {".xlsx", ".csv"}:
-        return parse_sheet(path)
+        try:
+            return parse_docx(path)
+        except (PackageNotFoundError, KeyError, BadZipFile, ValueError) as exc:
+            raise CorruptFile("the file is not a valid DOCX") from exc
+    if suffix == ".xlsx":
+        try:
+            return parse_sheet(path)
+        except (BadZipFile, InvalidFileException, KeyError, ValueError) as exc:
+            raise CorruptFile("the file is not a valid XLSX") from exc
+    if suffix == ".csv":
+        try:
+            return parse_sheet(path)
+        except UnicodeDecodeError as exc:
+            raise CorruptFile("the CSV is not valid UTF-8") from exc
+        except csv.Error as exc:
+            raise CorruptFile("the CSV is malformed") from exc
     raise UnsupportedFileTypeError(f"unsupported file type: {suffix or '(none)'}")
 
 

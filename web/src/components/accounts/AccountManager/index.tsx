@@ -1,4 +1,4 @@
-// Package entry: view only. Owner: Frontend 2. PBI-015, PBI-023.
+// Package entry: view only. Owner: Frontend 3. PBI-015, PBI-023.
 // Admin screens to create and deactivate accounts.
 // Add useAccountManager.hook.ts (state and handlers), accountManager.service.ts (routes, via utils/http.ts)
 // and sub-components/ here when the first feature needs them. Never import another package.

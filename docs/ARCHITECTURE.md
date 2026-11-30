@@ -10,7 +10,7 @@ One Next.js app (frontend and backend together), one Supabase project, one Pytho
 | --- | --- | --- |
 | **Frontend** | `web/src/app/` (pages), `web/src/components/<group>/` (feature packages), `common/`, `hooks/`, `stores/`, `utils/`, `config/` | Frontend 1 (Markdown rendering, audit log screen, shared hooks), Frontend 2 (sign-in, privacy notice, shared UI), Frontend 3 (chat and citation screens, admin screens) |
 | **Backend** | `web/src/server/modules/` (six modules), `middlewares/`, `config/`, `supabase/` | Backend 1 (auth, accounts, middlewares, database), Backend 2 (documents, admin, CI), Backend 3 (audit, Row Level Security tests, deploy) |
-| **AI** | answering: `web/src/server/modules/chat/rag/` and `web/src/server/ai/`; indexing: `ingest/`; measuring: runner in `web/src/server/eval/`, data in `fixtures/private/eval/` (git-ignored) | AI/RAG 1 (chat module, gateway; AI/RAG 3 while AI/RAG 1 is away until 14/12), AI/RAG 2 (indexing, citations, access level in search), AI/RAG 3 (retrieval quality, reranking, follow-up rewrite, eval and benchmarks) |
+| **AI** | answering: `web/src/server/modules/chat/rag/` and `web/src/server/ai/`; indexing: `ingest/`; measuring: runner in `web/src/server/eval/`, real data in `fixtures/private/eval/` (git-ignored), shared outputs in `eval/` | AI/RAG 1 (chat module, gateway; AI/RAG 3 while AI/RAG 1 is away until 14/12), AI/RAG 2 (indexing, citations, access level in search), AI/RAG 3 (retrieval quality, reranking, follow-up rewrite, eval and benchmarks) |
 | **Shared** | `web/src/contracts/` (wire shapes), `.github/`, `docs/` | Project Leader |
 
 ## System: three tiers and one worker
@@ -103,7 +103,7 @@ finthropic/
 │   └── ISSUE_TEMPLATE/
 ├── docs/                       shared: architecture, standard, endpoints, models, runbook
 │   └── adr/                    shared: one file per decision
-├── eval/                       AI: hold-out hash only (holdout.sha256, #96); runner in web/src/server/eval/
+├── eval/                       AI: committed outputs with no private text: holdout.sha256, baseline.json, benchmarks/
 ├── fixtures/                   AI: synthetic test files (real club files stay out of git)
 │   └── private/                git-ignored
 ├── ingest/                     AI: indexing job in Python

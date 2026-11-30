@@ -71,9 +71,9 @@ describe("POST /api/chat", () => {
     ["a conversation id that is not a uuid", { question: "Hi", conversationId: "1 OR 1=1" }],
   ])("refuses %s with 400 and never calls the service", async (_name, body) => {
     const service = fakeService();
-    const response = await route(service)(post(body));
+    const response = await route(service)(post(body, { "x-request-id": "req-400" }));
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "invalid_request" });
+    expect(await response.json()).toEqual({ error: "invalid_request", requestId: "req-400" });
     expect(service.ask).not.toHaveBeenCalled();
   });
 

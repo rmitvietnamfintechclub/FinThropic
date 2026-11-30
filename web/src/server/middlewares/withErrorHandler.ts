@@ -47,7 +47,7 @@ export function withErrorHandler(handler: Handler): RouteHandler {
       if (isNextControlFlow(error)) throw error;
       if (error instanceof ZodError) {
         return withRequestId(
-          Response.json({ error: "invalid_request" }, { status: 400 }),
+          Response.json({ error: "invalid_request", requestId }, { status: 400 }),
           requestId,
         );
       }

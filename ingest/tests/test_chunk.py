@@ -10,7 +10,7 @@ from steps.chunk import ChunkStep, chunk
 from steps.parse import parse
 from tests.chunk_questions import QUESTIONS
 from tests.pdf_factory import near_empty_pdf, text_pdf
-from text_budget import estimate_tokens
+from text_budget import OVERLAP_TOKENS, estimate_tokens
 
 
 def test_one_chunk_per_page_and_positions_increase(tmp_path: Path) -> None:
@@ -57,8 +57,8 @@ def test_dense_single_paragraph_loses_no_words() -> None:
     pages = [Page(number=1, text=sentences)]
     chunks = chunk("doc-1", pages)
     assert len(chunks) > 1
-    assert all(estimate_tokens(c.text) <= CHUNK_TARGET_TOKENS for c in chunks)
-    assert len(" ".join(c.text for c in chunks).split()) == len(sentences.split())
+    assert all(estimate_tokens(c.text) <= CHUNK_TARGET_TOKENS + OVERLAP_TOKENS for c in chunks)
+    assert set(" ".join(c.text for c in chunks).split()) == set(sentences.split())
 
 
 def test_short_tail_is_absorbed() -> None:
@@ -90,11 +90,10 @@ def test_absorption_never_crosses_a_page() -> None:
     assert [c.page for c in chunks if "Total: 5m" in c.text] == [2]
 
 
-def test_near_empty_divider_folds_into_previous_page(tmp_path: Path) -> None:
+def test_near_empty_divider_is_its_own_chunk(tmp_path: Path) -> None:
     chunks = chunk("doc-1", parse(near_empty_pdf(str(tmp_path / "near-empty.pdf"))))
-    assert len(chunks) == 1
-    assert chunks[0].page == 1
-    assert "Thank you" in chunks[0].text
+    assert [c.page for c in chunks] == [1, 2]
+    assert "Thank you" in chunks[1].text
 
 
 def test_small_but_real_slide_does_not_merge() -> None:
@@ -151,9 +150,11 @@ def test_a_sheet_block_over_the_budget_repeats_its_header_in_every_chunk() -> No
     )
     assert len(chunks) > 1
     assert all(c.text.startswith(header + "\n") for c in chunks)
-    assert all(estimate_tokens(c.text) <= CHUNK_TARGET_TOKENS for c in chunks)
-    bodies = " ".join(c.text.removeprefix(header + "\n") for c in chunks)
-    assert bodies.split() == row.split()
+    assert all(estimate_tokens(c.text) <= CHUNK_TARGET_TOKENS + OVERLAP_TOKENS for c in chunks)
+    bodies = [c.text.removeprefix(header + "\n") for c in chunks]
+    assert bodies[0].startswith("Laptop | word")
+    assert set(" ".join(bodies).split()) == set(row.split())
+    assert all(header not in body for body in bodies)
     assert all(c.sheet == "Budget" and c.row == 2 for c in chunks)
 
 

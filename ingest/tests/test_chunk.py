@@ -6,10 +6,11 @@ from pathlib import Path
 
 from config import CHUNK_TARGET_TOKENS
 from models.chunk import Context, Page, Section
-from steps.chunk import ChunkStep, chunk, estimate_tokens
+from steps.chunk import ChunkStep, chunk
 from steps.parse import parse
 from tests.chunk_questions import QUESTIONS
 from tests.pdf_factory import near_empty_pdf, text_pdf
+from text_budget import estimate_tokens
 
 
 def test_one_chunk_per_page_and_positions_increase(tmp_path: Path) -> None:
@@ -139,6 +140,30 @@ def test_a_short_sheet_block_does_not_fold_into_the_previous_one() -> None:
     )
     assert len(chunks) == 2
     assert chunks[1].sheet == "Fees"
+
+
+def test_a_sheet_block_over_the_budget_repeats_its_header_in_every_chunk() -> None:
+    header = "[Budget, rows 2-2]\nItem | Note"
+    row = "Laptop | " + " ".join(["word"] * 900)
+    chunks = chunk(
+        "doc-1",
+        [Section(number=1, text=f"{header}\n{row}", sheet="Budget", row=2, header=header)],
+    )
+    assert len(chunks) > 1
+    assert all(c.text.startswith(header + "\n") for c in chunks)
+    assert all(estimate_tokens(c.text) <= CHUNK_TARGET_TOKENS for c in chunks)
+    bodies = " ".join(c.text.removeprefix(header + "\n") for c in chunks)
+    assert bodies.split() == row.split()
+    assert all(c.sheet == "Budget" and c.row == 2 for c in chunks)
+
+
+def test_a_header_is_not_repeated_when_the_block_fits() -> None:
+    header = "[Budget, rows 2-2]\nItem | Note"
+    chunks = chunk(
+        "doc-1",
+        [Section(number=1, text=f"{header}\nLaptop | 10", sheet="Budget", row=2, header=header)],
+    )
+    assert [c.text for c in chunks] == [f"{header}\nLaptop | 10"]
 
 
 def test_empty_page_produces_no_chunk() -> None:

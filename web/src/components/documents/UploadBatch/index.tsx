@@ -1,4 +1,4 @@
-// Package entry: view only. Owner: Frontend 2. PBI-021, PBI-023.
+// Package entry: view only. Owner: Frontend 3. PBI-021, PBI-023.
 // Admin batch upload with per-file status and retry.
 // Add useUploadBatch.hook.ts (state and handlers), uploadBatch.service.ts (routes, via utils/http.ts)
 // and sub-components/ here when the first feature needs them. Never import another package.

@@ -69,6 +69,21 @@ def test_long_rows_are_split_into_blocks_with_header_and_true_rows(tmp_path: Pat
     assert len({item.row for item in chunks}) > 1
 
 
+def test_a_row_wider_than_the_budget_keeps_its_header_in_every_chunk(tmp_path: Path) -> None:
+    """Issue #76: "repeat the header row in every chunk", also when one row alone is too large."""
+    cell = "a" * 900
+    wide_row = ",".join([cell] * 4)
+    data = f"Item,N1,N2,N3,N4\nfirst,{wide_row}\nsecond,{wide_row}\n".encode()
+    blocks = parse_sheet(_write_bytes(tmp_path, data, "wide.csv"))
+    chunks = chunk("doc", blocks)
+    assert len(chunks) > len(blocks)
+    for item in chunks:
+        label, header = item.text.splitlines()[:2]
+        assert label == f"[CSV, rows {item.row}-{item.row}]"
+        assert header == "Item | N1 | N2 | N3 | N4"
+    assert sum(item.text.count(cell) for item in chunks) == 8
+
+
 def test_hidden_sheet_is_skipped(tmp_path: Path) -> None:
     blocks = parse_sheet(_write(tmp_path, hidden_sheet_xlsx(), "hidden.xlsx"))
     assert all(block.sheet != "Notes" for block in blocks)

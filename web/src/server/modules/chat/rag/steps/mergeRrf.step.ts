@@ -4,7 +4,7 @@ import type { RagContext, RagStep } from "../types";
 /**
  * Merge the two result lists by rank (Reciprocal Rank Fusion).
  *
- * Owner: AI/RAG 1. PBI-009.
+ * Owner: AI/RAG 3. PBI-009.
  * Placeholder: passes the context through so the pipeline runs end to end. Replace it in the PBI above.
  */
 export const mergeRrfStep: RagStep = {

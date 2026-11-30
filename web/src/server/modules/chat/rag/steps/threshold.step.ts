@@ -6,7 +6,7 @@ import type { RagContext, RagStep } from "../types";
  * Relevance check on the top vector similarity, never the RRF score (a rank, not a relevance).
  * Nothing relevant means the fallback reply, and the runner stops so no later step calls the model.
  *
- * Owner: AI/RAG 1. PBI-004, PBI-020.
+ * Owner: AI/RAG 3. PBI-004, PBI-020.
  */
 export const thresholdStep: RagStep = {
   name: "threshold",

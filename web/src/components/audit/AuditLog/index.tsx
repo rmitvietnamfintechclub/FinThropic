@@ -1,4 +1,4 @@
-// Package entry: view only. Owner: Frontend 2. PBI-022.
+// Package entry: view only. Owner: Frontend 1. PBI-022.
 // Admin list of audit events.
 // Add useAuditLog.hook.ts (state and handlers), auditLog.service.ts (routes, via utils/http.ts)
 // and sub-components/ here when the first feature needs them. Never import another package.

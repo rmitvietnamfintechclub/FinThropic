@@ -1,29 +1,23 @@
 """Cut page or section text into chunks that keep document id, location and position.
 
-The budget is approximate: `estimate_tokens` divides the character count by `CHARS_PER_TOKEN`, so
-500 tokens means about 2,000 characters, not an exact tokenizer count. A chunk always comes from
-one page or one section; a nearly empty divider stays its own chunk, so its text keeps its own page
-number. Pieces of one long unit overlap by up to `CHUNK_OVERLAP_RATIO` of the target, so a chunk can
-exceed the budget by that overlap. A short trailing piece is appended to the chunk before it, so
-that chunk can exceed the budget by the leftover too, which is cheaper than dropping the text.
+The budget is approximate: `estimate_tokens` (from `text_budget.py`, shared with the parser) divides
+the character count by `CHARS_PER_TOKEN`, so 500 tokens means about 2,000 characters, not an exact
+tokenizer count. A chunk always comes from one page or one section; a nearly empty divider stays
+its own chunk, so its text keeps its own page number. Pieces of one long unit overlap by up to
+`OVERLAP_TOKENS`, so a chunk can exceed the budget by that overlap. A spreadsheet block that is
+still over the budget (one very wide row) is split with its label and header line repeated at the
+top of every piece; the overlap is taken from the rows, never from the header. A short trailing
+piece is appended to the chunk before it, so that chunk can exceed the budget by the leftover (a
+few tokens), which is cheaper than dropping the text.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
-from config import (
-    CHARS_PER_TOKEN,
-    CHUNK_OVERLAP_RATIO,
-    CHUNK_TARGET_TOKENS,
-    MIN_CHUNK_TOKENS,
-)
+from config import CHARS_PER_TOKEN, CHUNK_TARGET_TOKENS, MIN_CHUNK_TOKENS
 from models.chunk import Chunk, Context, Page, Section
-
-
-def estimate_tokens(text: str) -> int:
-    """Approximate the token count: the model tokenizer is deliberately not a dependency."""
-    return -(-len(text) // CHARS_PER_TOKEN)
+from text_budget import OVERLAP_TOKENS, estimate_tokens
 
 
 def _split_keep(text: str, separator: str) -> list[str]:
@@ -78,7 +72,7 @@ def _absorb_short_pieces(pieces: list[str]) -> list[str]:
 
 
 def _overlap_chars() -> int:
-    return int(CHUNK_TARGET_TOKENS * CHUNK_OVERLAP_RATIO) * CHARS_PER_TOKEN
+    return OVERLAP_TOKENS * CHARS_PER_TOKEN
 
 
 def _tail_for_overlap(text: str, limit: int) -> str:
@@ -107,6 +101,23 @@ def _with_overlap(pieces: list[str], limit: int) -> list[str]:
     return out
 
 
+def _pieces(text: str, header: str | None) -> list[str]:
+    """Split one unit to the budget, then overlap neighbours; absorb before overlap.
+
+    A spreadsheet block repeats its header in every piece. The header takes its share of the
+    budget, but never more than half of it: a header that long makes the pieces run over the
+    target instead of losing the header.
+    """
+    if not header or estimate_tokens(text) <= CHUNK_TARGET_TOKENS:
+        pieces = _absorb_short_pieces(_split_to_budget(text, CHUNK_TARGET_TOKENS))
+        return _with_overlap(pieces, _overlap_chars())
+    body = text.removeprefix(header).strip()
+    budget = max(CHUNK_TARGET_TOKENS - estimate_tokens(header + "\n"), CHUNK_TARGET_TOKENS // 2)
+    pieces = _absorb_short_pieces(_split_to_budget(body, budget))
+    pieces = _with_overlap(pieces, _overlap_chars())
+    return [f"{header}\n{piece.strip()}" for piece in pieces if piece.strip()]
+
+
 def chunk(document_id: str, units: Sequence[Page | Section]) -> list[Chunk]:
     """Cut the units into chunks, one unit at a time, numbered across the document."""
     chunks: list[Chunk] = []
@@ -115,15 +126,11 @@ def chunk(document_id: str, units: Sequence[Page | Section]) -> list[Chunk]:
         text = unit.text.strip()
         if not text:
             continue
-        pieces = _split_to_budget(text, CHUNK_TARGET_TOKENS)
-        pieces = _absorb_short_pieces(pieces)
-        pieces = _with_overlap(pieces, _overlap_chars())
-        label = text.splitlines()[0] if isinstance(unit, Section) and unit.row is not None else None
-        for index, piece in enumerate(pieces):
+        header = unit.header if isinstance(unit, Section) else None
+        for piece in _pieces(text, header):
             body = piece.strip()
             if not body:
                 continue
-            body = f"{label}\n{body}" if label and index > 0 else body
             chunks.append(
                 Chunk(
                     document_id=document_id,

@@ -8,9 +8,10 @@ import pytest
 
 import steps.chunk as chunk_module
 from models.chunk import Page, Section
-from steps.chunk import chunk, estimate_tokens
+from steps.chunk import chunk
 from steps.parse import parse
 from tests.pdf_factory import near_empty_pdf
+from text_budget import estimate_tokens
 
 
 def words(count: int, seed: str) -> str:
@@ -81,8 +82,8 @@ def test_overlap_stops_at_the_section_edge() -> None:
     assert not _shares_run(section_two[0].text, section_one[-1].text)
 
 
-def test_overlap_is_zero_when_the_ratio_is_zero(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(chunk_module, "CHUNK_OVERLAP_RATIO", 0.0)
+def test_no_overlap_when_the_overlap_is_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(chunk_module, "OVERLAP_TOKENS", 0)
     source = words(800, "w")
     chunks = chunk("doc", [Section(number=1, heading_path="Big", text=source)])
     assert len(chunks) == 2
@@ -120,30 +121,34 @@ def test_a_divider_page_is_its_own_chunk(tmp_path: Path) -> None:
     assert [item.page for item in chunks if "Thank you" in item.text] == [2]
 
 
-def test_split_block_repeats_the_label() -> None:
-    header = "Date,Amount,Note"
-    rows = "\n".join(f"2026-11-{day:02d},1000,row {day} " + "x" * 90 for day in range(1, 21))
-    text = f"[Budget, rows 2-21]\n{header}\n{rows}"
-    block = Section(number=1, heading_path="Budget", text=text, sheet="Budget", row=2)
+def test_split_block_repeats_the_label_and_header() -> None:
+    header = "[Budget, rows 2-21]\nDate | Amount | Note"
+    rows = "\n".join(f"2026-11-{day:02d} | 1000 | row {day} " + "x" * 90 for day in range(1, 21))
+    block = Section(
+        number=1,
+        heading_path="Budget",
+        text=f"{header}\n{rows}",
+        sheet="Budget",
+        row=2,
+        header=header,
+    )
     chunks = chunk("doc", [block])
     assert len(chunks) > 1
-    assert all(item.text.startswith("[Budget, rows 2-21]") for item in chunks)
+    assert all(item.text.startswith(header + "\n") for item in chunks)
+    assert all(item.text.count("Date | Amount | Note") == 1 for item in chunks)
     assert all(item.sheet == "Budget" for item in chunks)
     assert all(item.row == 2 for item in chunks)
-    assert header not in chunks[1].text
 
 
-def test_split_csv_block_repeats_the_label() -> None:
-    header = "Date,Amount,Note"
-    rows = "\n".join(f"2026-11-{day:02d},1000,row {day} " + "x" * 90 for day in range(1, 21))
-    label = "[CSV, rows 2-21]"
-    block = Section(number=1, text=f"{label}\n{header}\n{rows}", sheet=None, row=2)
+def test_split_csv_block_repeats_the_label_and_header() -> None:
+    header = "[CSV, rows 2-21]\nDate | Amount | Note"
+    rows = "\n".join(f"2026-11-{day:02d} | 1000 | row {day} " + "x" * 90 for day in range(1, 21))
+    block = Section(number=1, text=f"{header}\n{rows}", sheet=None, row=2, header=header)
     chunks = chunk("doc", [block])
     assert len(chunks) > 1
-    assert all(item.text.startswith(label) for item in chunks)
+    assert all(item.text.startswith(header + "\n") for item in chunks)
     assert all(item.sheet is None for item in chunks)
     assert all(item.row == 2 for item in chunks)
-    assert header not in chunks[1].text
 
 
 def test_no_words_are_lost_or_invented_when_a_section_splits() -> None:

@@ -34,12 +34,14 @@ describe("withErrorHandler", () => {
     expect(response.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it("returns 400 for invalid input", async () => {
+  it("returns 400 with the request id for invalid input", async () => {
     const handler = withErrorHandler(async () => {
       z.string().parse(1);
       return new Response();
     });
-    expect((await handler(request())).status).toBe(400);
+    const response = await handler(request({ "x-request-id": "r1" }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_request", requestId: "r1" });
   });
 
   it("returns 500 with the request id and no stack trace for an unknown error", async () => {

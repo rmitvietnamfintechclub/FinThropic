@@ -17,7 +17,7 @@ Do not work around a rule. If it is wrong, open an ADR.
 - **Wrappers:** every route uses `withErrorHandler`, plus `withAuth`, `withRole` and `withRateLimit` as needed. The server decides who the caller is and what level they have; never trust a role or level sent by the browser.
 - **Input:** validated with zod in the module's validator before the service runs. Unknown or wrong input is a 400.
 - **Output:** shaped by the module's DTO, typed from the contract in `src/contracts/<module>.dto.ts`. Never return a database row as it is.
-- **Errors:** JSON `{ "error": "<snake_case_code>", "requestId": "..." }`, never a stack trace. Codes used: 400 `invalid_request`, 401 not signed in, 403 not allowed (for example `consent_required`), 404 not found, 409 conflict (for example a document that cannot be retried), 429 rate limited, 500 `internal_error`, 501 `not_implemented`, 503 a dependency is down.
+- **Errors:** JSON `{ "error": "<snake_case_code>", "requestId": "..." }`, never a stack trace. Codes: 400 `invalid_request`, 401 `unauthenticated`, 403 `forbidden` (or a more specific code such as `consent_required`), 404 `not_found`, 409 `conflict` (for example a document that cannot be retried), 429 `rate_limited` with `Retry-After`, 500 `internal_error`, 501 `not_implemented`, 503 a dependency is down (`ai_unavailable`). The full list and the success, paging and null rules are in `docs/ENDPOINTS.md` (Shared conventions).
 - **Request id:** every response carries `x-request-id`; log it with every line about that request.
 - **Tests:** each endpoint has a permission test (who may call it, who may not) and a contract test on the frontend service.
 - **Docs:** add or change the row in `docs/ENDPOINTS.md` in the same PR.

@@ -6,7 +6,7 @@ import type { RagContext, RagStep } from "../types";
  * Embed the question with task type "query", the same model that embedded the chunks.
  * A provider failure or timeout surfaces as ProviderError (a service error), never as the fallback reply.
  *
- * Owner: AI/RAG 1. PBI-004.
+ * Owner: AI/RAG 3 while AI/RAG 1 is away until 14/12. PBI-004.
  */
 export function createEmbedQuestionStep(embedder: Embedder): RagStep {
   return {

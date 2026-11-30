@@ -88,7 +88,7 @@ The chat controller turns the result into `ChatAnswerDto` (`web/src/contracts/ch
 
 ### Evaluation files
 
-The question sets of PBI-012 live in `eval/`. Real questions, chunks, caches and results stay in `fixtures/private/eval/`, which git ignores; only the synthetic files in `web/src/server/eval/retrieval/example/` are committed. The 20 hold-out questions are never in the repository: only `eval/holdout.sha256` is (#96, #99).
+The question sets of PBI-012, with real chunks, caches and results, stay in `fixtures/private/eval/`, which git ignores; the runner is in `web/src/server/eval/`, and only the synthetic files in `web/src/server/eval/retrieval/example/` are committed. The 20 hold-out questions are never in the repository: only `eval/holdout.sha256` is (#96, #99).
 
 | File | One line or one object | Used by |
 | --- | --- | --- |

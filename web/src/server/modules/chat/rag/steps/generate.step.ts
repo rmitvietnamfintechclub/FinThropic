@@ -9,7 +9,7 @@ import type { RagContext, RagStep } from "../types";
  * Ask the model to answer only from the retrieved chunks, with numbered citations.
  * A provider failure or timeout surfaces as ProviderError (a service error), never as the fallback reply.
  *
- * Owner: AI/RAG 1. PBI-004.
+ * Owner: AI/RAG 3 while AI/RAG 1 is away until 14/12. PBI-004.
  */
 export function createGenerateStep(model: LanguageModel): RagStep {
   return {

@@ -27,8 +27,23 @@ export interface ChunkMatch {
   score: number;
 }
 
+/**
+ * One chunk found by keyword search. `keywordRank` (`ts_rank_cd`) orders the lexical list only;
+ * it is not a cosine similarity and must never be compared against the relevance threshold.
+ */
+export interface KeywordChunkMatch {
+  chunkId: string;
+  documentId: string;
+  documentName: string;
+  text: string;
+  page: number;
+  keywordRank: number;
+}
+
 /** Search queries. Give it the signed-in person's client, so Row Level Security picks the level. */
 export interface SearchRepository {
   /** Nearest chunks first; at most `limit` (1 to 50). */
   searchVector(embedding: number[], limit: number): Promise<ChunkMatch[]>;
+  /** Best lexical matches first; at most `limit` (1 to 50). */
+  searchKeyword(query: string, limit: number): Promise<KeywordChunkMatch[]>;
 }

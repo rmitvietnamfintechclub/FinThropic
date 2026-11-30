@@ -62,3 +62,51 @@ describe("SupabaseSearchRepository.searchVector", () => {
     );
   });
 });
+
+describe("SupabaseSearchRepository.searchKeyword", () => {
+  it("sends the query text and the limit", async () => {
+    const { client, calls } = fakeClient({ data: [], error: null });
+    await new SupabaseSearchRepository(client).searchKeyword("KPI-7", 20);
+    expect(calls).toEqual([
+      { fn: "search_chunks_keyword", args: { query: "KPI-7", match_count: 20 } },
+    ]);
+  });
+
+  it("maps database columns to KeywordChunkMatch, keyword_rank as keywordRank", async () => {
+    const { client } = fakeClient({
+      data: [
+        {
+          chunk_id: "c2",
+          document_id: "d1",
+          document_name: "Club handbook",
+          chunk_text: "KPI-7 counts active members.",
+          page: 2,
+          keyword_rank: 0.42,
+        },
+      ],
+      error: null,
+    });
+    expect(await new SupabaseSearchRepository(client).searchKeyword("KPI-7", 20)).toEqual([
+      {
+        chunkId: "c2",
+        documentId: "d1",
+        documentName: "Club handbook",
+        text: "KPI-7 counts active members.",
+        page: 2,
+        keywordRank: 0.42,
+      },
+    ]);
+  });
+
+  it("returns an empty list when nothing matches", async () => {
+    const { client } = fakeClient({ data: null, error: null });
+    expect(await new SupabaseSearchRepository(client).searchKeyword("KPI-7", 20)).toEqual([]);
+  });
+
+  it("throws when the database refuses, instead of answering with nothing", async () => {
+    const { client } = fakeClient({ data: null, error: { message: "permission denied" } });
+    await expect(new SupabaseSearchRepository(client).searchKeyword("KPI-7", 20)).rejects.toThrow(
+      "search_chunks_keyword failed: permission denied",
+    );
+  });
+});

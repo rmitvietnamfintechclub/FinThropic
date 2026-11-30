@@ -60,7 +60,7 @@ Questions (`gold` is `null` for a question the documents cannot answer):
 
 ## Make the chunks file from the ingest chunker
 
-Once PR #208 (parse and chunk) is merged, run this from `ingest/` with its virtual environment. It reads the PDFs in `fixtures/private/docs/` and writes one chunk per line:
+Run this from `ingest/` with its virtual environment. It reads the PDFs in `fixtures/private/docs/` and writes one chunk per line:
 
 ```sh
 python - <<'PY'
@@ -74,7 +74,7 @@ out.parent.mkdir(parents=True, exist_ok=True)
 with out.open("w", encoding="utf-8") as f:
     for pdf in sorted(docs.glob("*.pdf")):
         for c in chunk(pdf.name, parse(str(pdf))):
-            row = {"chunkId": f"{pdf.name}#{c.position}", "documentName": pdf.name, "page": c.page, "text": c.text}
+            row = {"chunkId": f"{pdf.name}#{c.chunk_index}", "documentName": pdf.name, "page": c.page, "text": c.text}
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 PY
 ```

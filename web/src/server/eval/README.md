@@ -41,6 +41,17 @@ Terminal stdout reports IDs and numeric measurements only, never question or chu
 bun run eval:rescore ../fixtures/private/eval/results/<result>.json
 ```
 
+## Compare two runs by commit or file (`#102`)
+
+```sh
+# Compare by git refs stored under fixtures/private/eval/results/:
+bun run eval:compare HEAD~1 HEAD
+
+# Or compare any two result JSON files directly:
+bun run eval:compare ../fixtures/private/eval/results/run-a.json ../fixtures/private/eval/results/run-b.json
+```
+
+Proportion metrics display a two-sided 95% Wilson score confidence interval (e.g., `16/20` = `80%`, 95% CI `[58%, 92%]`) alongside signed deltas and improved/regressed question IDs.
 ## Unified `camelCase` JSONL schema
 
 Every chunk line provides `chunkId`, `documentName`, `text`, optional `embedText` (enriched text with document/section prefix from `EnrichStep`), and at least one location (`page`, `section`, `sheet` + `row`/`rowEnd`). Use `fixtures/private/eval/chunks.jsonl` for the multi-format export read by `bun run eval` (PDF, DOCX, XLSX, and CSV, where `page` is 1-based for PDFs); the page-only smoke runner `bun run eval:retrieval` reads `fixtures/private/eval/retrieval-chunks.jsonl` instead (`retrieval/README.md`).

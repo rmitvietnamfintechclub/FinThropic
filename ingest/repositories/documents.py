@@ -60,6 +60,8 @@ class SupabaseDocumentWriter:
                     "chunk_index": chunk.chunk_index,
                     "page": chunk.page,
                     "section": chunk.section,
+                    "sheet": chunk.sheet,
+                    "row": chunk.row,
                     "text": chunk.text,
                     "embedding": embedding,
                     "embedding_model": chunk.embedding_model,

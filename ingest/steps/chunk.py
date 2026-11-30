@@ -1,7 +1,9 @@
 """Cut page or section text into chunks that keep document id, location and position.
 
-The budget is approximate: `estimate_tokens` divides the character count by `CHARS_PER_TOKEN`, so
-500 tokens means about 2,000 characters, not an exact tokenizer count. A chunk always comes from
+The budget is approximate: `estimate_tokens` (from `text_budget.py`, shared with the parser) divides
+the character count by `CHARS_PER_TOKEN`, so 500 tokens means about 2,000 characters, not an exact
+tokenizer count. A spreadsheet block that is still over the budget (one very wide row) is split
+with its label and header line repeated at the top of every piece. A chunk always comes from
 one page or one section. A nearly empty divider slide folds into the previous page, so its text is
 cited with the previous page number (the deliberate trade against "one chunk never spans two
 pages"). A short trailing piece is appended to the chunk before it, so that chunk can exceed the
@@ -13,13 +15,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 
-from config import CHARS_PER_TOKEN, CHUNK_TARGET_TOKENS, MIN_CHUNK_TOKENS, NEAR_EMPTY_WORDS
+from config import CHUNK_TARGET_TOKENS, MIN_CHUNK_TOKENS, NEAR_EMPTY_WORDS
 from models.chunk import Chunk, Context, Page, Section
-
-
-def estimate_tokens(text: str) -> int:
-    """Approximate the token count: the model tokenizer is deliberately not a dependency."""
-    return -(-len(text) // CHARS_PER_TOKEN)
+from text_budget import estimate_tokens
 
 
 def _split_keep(text: str, separator: str) -> list[str]:
@@ -73,6 +71,20 @@ def _absorb_short_pieces(pieces: list[str]) -> list[str]:
     return merged
 
 
+def _pieces(text: str, header: str | None) -> list[str]:
+    """Split one unit to the budget; a spreadsheet block repeats its header in every piece.
+
+    The header takes its share of the budget, but never more than half of it: a header that long
+    makes the pieces run over the target instead of losing the header.
+    """
+    if not header or estimate_tokens(text) <= CHUNK_TARGET_TOKENS:
+        return _absorb_short_pieces(_split_to_budget(text, CHUNK_TARGET_TOKENS))
+    body = text.removeprefix(header).strip()
+    budget = max(CHUNK_TARGET_TOKENS - estimate_tokens(header + "\n"), CHUNK_TARGET_TOKENS // 2)
+    pieces = _absorb_short_pieces(_split_to_budget(body, budget))
+    return [f"{header}\n{piece.strip()}" for piece in pieces if piece.strip()]
+
+
 def _merge_near_empty(units: Sequence[Page | Section]) -> list[Page | Section]:
     """Fold a nearly empty page into its neighbour; sections never fold into another."""
     merged: list[Page | Section] = []
@@ -108,7 +120,8 @@ def chunk(document_id: str, units: Sequence[Page | Section]) -> list[Chunk]:
         text = unit.text.strip()
         if not text:
             continue
-        for piece in _absorb_short_pieces(_split_to_budget(text, CHUNK_TARGET_TOKENS)):
+        header = unit.header if isinstance(unit, Section) else None
+        for piece in _pieces(text, header):
             body = piece.strip()
             if not body:
                 continue
@@ -119,6 +132,8 @@ def chunk(document_id: str, units: Sequence[Page | Section]) -> list[Chunk]:
                     chunk_index=position,
                     text=body,
                     section=unit.heading_path if isinstance(unit, Section) else None,
+                    sheet=unit.sheet if isinstance(unit, Section) else None,
+                    row=unit.row if isinstance(unit, Section) else None,
                 )
             )
             position += 1

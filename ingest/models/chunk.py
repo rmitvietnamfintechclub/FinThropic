@@ -14,11 +14,16 @@ class Page:
 
 @dataclass
 class Section:
-    """One heading and everything under it, for files that have no pages (DOCX)."""
+    """One heading with what is under it, or one spreadsheet block: a unit without pages."""
 
     number: int  # 1-based reading order
     text: str
     heading_path: str | None = None
+    sheet: str | None = None
+    row: int | None = None
+    # Spreadsheet block: the label and header lines that `text` starts with. The chunker repeats
+    # them at the top of every chunk when the block has to be split.
+    header: str | None = None
     image_count: int = 0
 
 
@@ -29,6 +34,8 @@ class Chunk:
     chunk_index: int
     text: str
     section: str | None = None  # DOCX: the heading path, for the citation
+    sheet: str | None = None  # XLSX: the sheet name
+    row: int | None = None  # XLSX/CSV: the first data row of the block
     embedding: list[float] | None = None
     embedding_model: str | None = None
     pipeline_version: str | None = None

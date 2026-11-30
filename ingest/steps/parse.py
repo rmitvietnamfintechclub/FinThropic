@@ -19,6 +19,7 @@ import pymupdf
 from config import MAX_REPEATED_LINE_WORDS, MIN_PAGES_FOR_REPEAT_RULE
 from models.chunk import Context, Page, Section
 from steps.parse_docx import parse_docx
+from steps.parse_sheet import parse_sheet
 
 PAGE_NUMBER = re.compile(
     r"^\s*(?:page\s*)?[-\u2013\u2014/ ]*(\d{1,4})\s*(?:/\s*\d{1,4})?\s*$",
@@ -127,12 +128,14 @@ def parse(path: str) -> list[Page]:
 
 
 def parse_any(path: str) -> Sequence[Page | Section]:
-    """Dispatch by suffix: PDF pages, DOCX sections, or a clear unsupported-type error."""
+    """Dispatch by suffix: PDF pages, DOCX sections, spreadsheet blocks, or a clear error."""
     suffix = Path(path).suffix.lower()
     if suffix == ".pdf":
         return parse(path)
     if suffix == ".docx":
         return parse_docx(path)
+    if suffix in {".xlsx", ".csv"}:
+        return parse_sheet(path)
     raise UnsupportedFileTypeError(f"unsupported file type: {suffix or '(none)'}")
 
 

@@ -1,5 +1,7 @@
 import "server-only";
 import { gatewayEmbedder, gatewayLanguageModel } from "@/server/ai/adapters/gateway";
+import type { Embedder, LanguageModel } from "@/server/ai/ports";
+import type { SearchRepository } from "@/server/modules/documents";
 import { checkCitationsStep } from "./steps/checkCitations.step";
 import { searchRepositoryForSprint1 } from "./searchRepository";
 import { createEmbedQuestionStep } from "./steps/embedQuestion.step";
@@ -13,20 +15,35 @@ import { streamStep } from "./steps/stream.step";
 import { thresholdStep } from "./steps/threshold.step";
 import type { RagContext, RagStep } from "./types";
 
+export interface RagPipelineDeps {
+  embedder: Embedder;
+  getSearchRepository: () => SearchRepository;
+  languageModel: LanguageModel;
+}
+
+/** Build the Appendix G answering steps with caller-supplied AI and repository ports. */
+export function createRagSteps(deps: RagPipelineDeps): RagStep[] {
+  return [
+    sessionStep,
+    rewriteFollowUpStep,
+    createEmbedQuestionStep(deps.embedder),
+    createSearchStep(deps.getSearchRepository),
+    mergeRrfStep,
+    rerankStep,
+    thresholdStep,
+    createGenerateStep(deps.languageModel),
+    checkCitationsStep,
+    streamStep,
+  ];
+}
+
 // Pipes and filters: the runner chains the steps in order and times each one.
 // A step that sets outcome "not_available" ends the run: the steps after it never run, so no model call.
-export const defaultSteps: RagStep[] = [
-  sessionStep,
-  rewriteFollowUpStep,
-  createEmbedQuestionStep(gatewayEmbedder),
-  createSearchStep(searchRepositoryForSprint1),
-  mergeRrfStep,
-  rerankStep,
-  thresholdStep,
-  createGenerateStep(gatewayLanguageModel),
-  checkCitationsStep,
-  streamStep,
-];
+export const defaultSteps: RagStep[] = createRagSteps({
+  embedder: gatewayEmbedder,
+  getSearchRepository: searchRepositoryForSprint1,
+  languageModel: gatewayLanguageModel,
+});
 
 export async function runPipeline(
   input: Pick<RagContext, "question" | "history">,

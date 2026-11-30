@@ -6,6 +6,10 @@ import { runPipeline } from "./rag/pipeline";
 import { DefaultChatService } from "./services/chat.service";
 
 export type * from "./interfaces/chat.interface";
+export { FALLBACK_REPLY, RELEVANCE_THRESHOLD } from "./constants/chat.constants";
+export { createRagSteps, runPipeline, type RagPipelineDeps } from "./rag/pipeline";
+export { PROMPT_VERSION } from "./rag/prompt";
+export type { KeywordMatch, RagChunk, RagContext, RagStep } from "./rag/types";
 
 // The flag is read on each request, not at import, so importing this module never needs the
 // environment and a change of the flag takes effect on the next deploy without code changes.

@@ -10,7 +10,7 @@ One Next.js app (frontend and backend together), one Supabase project, one Pytho
 | --- | --- | --- |
 | **Frontend** | `web/src/app/` (pages), `web/src/components/<group>/` (feature packages), `common/`, `hooks/`, `stores/`, `utils/`, `config/` | Frontend 1 (Markdown rendering, audit log screen, shared hooks), Frontend 2 (sign-in, privacy notice, shared UI), Frontend 3 (chat and citation screens, admin screens) |
 | **Backend** | `web/src/server/modules/` (six modules), `middlewares/`, `config/`, `supabase/` | Backend 1 (auth, accounts, middlewares, database), Backend 2 (documents, admin, CI), Backend 3 (audit, Row Level Security tests, deploy) |
-| **AI** | answering: `web/src/server/modules/chat/rag/` and `web/src/server/ai/`; indexing: `ingest/`; measuring: `eval/` | AI/RAG 1 (chat module, gateway), AI/RAG 2 (indexing, citations, access level in search), AI/RAG 3 (retrieval quality, reranking, follow-up rewrite, eval and benchmarks) |
+| **AI** | answering: `web/src/server/modules/chat/rag/` and `web/src/server/ai/`; indexing: `ingest/`; measuring: runner in `web/src/server/eval/`, data in `fixtures/private/eval/` (git-ignored) | AI/RAG 1 (chat module, gateway; AI/RAG 3 while AI/RAG 1 is away until 14/12), AI/RAG 2 (indexing, citations, access level in search), AI/RAG 3 (retrieval quality, reranking, follow-up rewrite, eval and benchmarks) |
 | **Shared** | `web/src/contracts/` (wire shapes), `.github/`, `docs/` | Project Leader |
 
 ## System: three tiers and one worker
@@ -103,7 +103,7 @@ finthropic/
 │   └── ISSUE_TEMPLATE/
 ├── docs/                       shared: architecture, standard, endpoints, models, runbook
 │   └── adr/                    shared: one file per decision
-├── eval/                       AI: question sets, runner, metrics (later, PBI-012)
+├── eval/                       AI: hold-out hash only (holdout.sha256, #96); runner in web/src/server/eval/
 ├── fixtures/                   AI: synthetic test files (real club files stay out of git)
 │   └── private/                git-ignored
 ├── ingest/                     AI: indexing job in Python
@@ -128,7 +128,7 @@ finthropic/
         └── test/               shared: test helpers
 ```
 
-Owners follow the sub-issues; reviewers follow CODEOWNERS. Roles are proposals until sprint planning confirms them. Review rule: Quoc Khanh (Project Leader) reviews security and cross-cutting paths (auth, accounts and roles, audit, Row Level Security and permissions, `.github/`, architecture rules, contracts, ADRs, migrations). A reviewer from your own role reviews the rest: the Reviewer column below, which `.github/CODEOWNERS` follows. Each role has three people (Frontend 1 to 3, Backend 1 to 3, AI/RAG 1 to 3). Frontend 3, Backend 3 and AI/RAG 3 joined on 30/11 with no lead or review duty, so their pull requests are reviewed by Frontend 1 (Carl Bradley), Backend 1 (Dang Khoa) and AI/RAG 1 (Minh Khoi). Quoc Khanh's own pull requests are reviewed by Khoa Đỗ only when Khanh asks, otherwise by no one.
+Owners follow the sub-issues; reviewers follow CODEOWNERS. Review rule: Quoc Khanh (Project Leader) reviews security and cross-cutting paths (auth, accounts and roles, audit, Row Level Security and permissions, `.github/`, architecture rules, contracts, ADRs, migrations). A reviewer from your own role reviews the rest: the Reviewer column below, which `.github/CODEOWNERS` follows. Each role has three people (Frontend 1 to 3, Backend 1 to 3, AI/RAG 1 to 3). Frontend 3 and Backend 3 joined on 30/11 with no lead or review duty, so their pull requests are reviewed by Frontend 1 (Carl Bradley) and Backend 1 (Dang Khoa). AI/RAG 1 (Minh Khoi) is away until 14/12: until then AI/RAG 3 (Minh Long) takes all AI/RAG 1 owner and review duties, and AI/RAG 2 (Gia Phat) reviews AI/RAG 3's pull requests. Quoc Khanh's own pull requests are reviewed by Khoa Đỗ only when Khanh asks, otherwise by no one.
 
 | Folder | What it holds | Owner (name and role) | PBIs | Reviewer |
 | --- | --- | --- | --- | --- |
@@ -154,11 +154,11 @@ Owners follow the sub-issues; reviewers follow CODEOWNERS. Roles are proposals u
 | `web/src/server/config`, `utils` | Environment check, Supabase clients, logger | Quoc Khanh (Project Leader) | PBI-044 | Khoa Đỗ only when Khanh asks, otherwise none |
 | `supabase/migrations` | Schema, Row Level Security, search functions | Dang Khoa (Backend 1) | PBI-002, PBI-009, PBI-021, PBI-022 | Quoc Khanh |
 | `supabase/tests` | pgTAP database and permission tests | Dang Khoa (Backend 1); Row Level Security tests per table by Kim Danh (Backend 3) | PBI-002, PBI-018 | Quoc Khanh |
-| `web/src/server/modules/chat` (with `rag/`) | Conversations and the ten answering steps | Minh Khoi (AI/RAG 1) owns the module; each step has its owner in `rag/README.md` (Minh Long, AI/RAG 3: follow-up rewrite, search, merge, rerank, threshold; Gia Phat, AI/RAG 2: session level, citations) | PBI-004, PBI-009, PBI-010, PBI-017, PBI-030 | Gia Phat; Minh Long's and Gia Phat's steps: Minh Khoi |
-| `web/src/server/ai` | AI gateway: ports, Gemini adapter, reranker adapter | Minh Khoi (AI/RAG 1) | PBI-004, PBI-032 | Gia Phat |
-| `ingest` | Indexing job: parse, chunk, enrich, embed, store | Gia Phat (AI/RAG 2) | PBI-003, PBI-007, PBI-008, PBI-024 | Minh Khoi |
-| `eval` | Runner, metrics and benchmarks (Minh Long), question sets (Quoc Khanh) | Minh Long (AI/RAG 3) and Quoc Khanh (Project Leader) | PBI-012, PBI-013, PBI-020 | Minh Khoi; for Khanh's sets: Khoa Đỗ only when Khanh asks, otherwise none |
-| `fixtures` | Synthetic test files; real club files stay in the git-ignored private folder | Gia Phat (AI/RAG 2) | PBI-003 | Minh Khoi |
+| `web/src/server/modules/chat` (with `rag/`) | Conversations and the ten answering steps | Minh Long (AI/RAG 3) owns the module while Minh Khoi (AI/RAG 1) is away until 14/12; each step has its owner in `rag/README.md` (Minh Long, AI/RAG 3: follow-up rewrite, embed, search, merge, rerank, threshold, generate; Gia Phat, AI/RAG 2: session level, citations) | PBI-004, PBI-009, PBI-010, PBI-017, PBI-030 | Gia Phat; Gia Phat's steps: Minh Long |
+| `web/src/server/ai` | AI gateway: ports, Gemini adapter, reranker adapter | Minh Long (AI/RAG 3) while Minh Khoi (AI/RAG 1) is away until 14/12 | PBI-004, PBI-032 | Gia Phat |
+| `ingest` | Indexing job: parse, chunk, enrich, embed, store | Gia Phat (AI/RAG 2) | PBI-003, PBI-007, PBI-008, PBI-024 | Minh Long (until 14/12) |
+| `eval` | Runner, metrics and benchmarks (Minh Long), question sets (Quoc Khanh) | Minh Long (AI/RAG 3) and Quoc Khanh (Project Leader) | PBI-012, PBI-013, PBI-020 | Gia Phat; for Khanh's sets: Khoa Đỗ only when Khanh asks, otherwise none |
+| `fixtures` | Synthetic test files; real club files stay in the git-ignored private folder | Gia Phat (AI/RAG 2) | PBI-003 | Minh Long (until 14/12) |
 | `.github/workflows` | CI, CodeQL, manual evaluation run | Trong Giap (Backend 2) | PBI-001, PBI-045 | Quoc Khanh |
 | `.github` (templates, CODEOWNERS, Dependabot) | PR and issue templates, code owners, dependency updates | Quoc Khanh (Project Leader) | PBI-001, PBI-045 | Khoa Đỗ only when Khanh asks, otherwise none |
 | `docs` | Architecture, endpoints, models, coding standard, decisions (ADRs), operations runbook | Quoc Khanh (Project Leader); runbook by Trong Giap | PBI-046 | Khoa Đỗ only when Khanh asks, otherwise none; Quoc Khanh reviews ADRs written by others |

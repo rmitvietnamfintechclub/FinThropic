@@ -22,14 +22,15 @@
 # Backend 2's module, reviewed by Backend 1
 /web/src/server/modules/documents/  @khoalinski
 /web/src/server/modules/admin/      @khoalinski
-# AI/RAG 1's module, reviewed by AI/RAG 2; AI/RAG 2 and 3 steps reviewed by AI/RAG 1
-/web/src/server/modules/chat/       @giaphat060206 @VoMinhKhoii
+# AI/RAG 1 is away until 14/12; AI/RAG 3 takes AI/RAG 1's owner and review duties until then.
+# Chat module and AI gateway (AI/RAG 3 until 14/12), reviewed by AI/RAG 2; AI/RAG 2's steps reviewed by AI/RAG 3
+/web/src/server/modules/chat/       @giaphat060206 @mncuchiinhuttt
 /web/src/server/ai/                 @giaphat060206
-# AI/RAG 2's worker, reviewed by AI/RAG 1
-/ingest/                            @VoMinhKhoii
-# AI/RAG 3's runner and benchmarks, reviewed by AI/RAG 1
-/eval/                              @mncuchiinhuttt
-/web/src/server/eval/               @mncuchiinhuttt
+# AI/RAG 2's worker, reviewed by AI/RAG 3 until 14/12
+/ingest/                            @mncuchiinhuttt
+# AI/RAG 3's runner and benchmarks, reviewed by AI/RAG 2 (AI/RAG 3 listed so other people's changes reach the owner)
+/eval/                              @giaphat060206 @mncuchiinhuttt
+/web/src/server/eval/               @giaphat060206 @mncuchiinhuttt
 # Frontend 3's screens, reviewed by Frontend 1
 /web/src/components/chat/           @br4dleyhub
 /web/src/components/documents/      @br4dleyhub
@@ -44,6 +45,5 @@
 /web/src/utils/                     @Tr1Dung
 /web/src/config/                    @Tr1Dung
 
-# Frontend 3 (Hoang Minh), Backend 3 (Kim Danh) and AI/RAG 3 (Minh Long) have no review duty (30/11),
-# so they own no path here. Their handles, once they accept the invitation:
-# Frontend 3: @frontend-3-handle   Backend 3: @backend-3-handle   AI/RAG 3: @ai-rag-3-handle
+# Frontend 3 (@Minz516) and Backend 3 (@Tkd2007) have no review duty (30/11), so they own no path here.
+# AI/RAG 3 (@mncuchiinhuttt) reviews for AI/RAG 1 until 14/12 (see above).

@@ -15,7 +15,7 @@ import {
 import { ProviderError } from "../errors";
 import type { EmbedTask, Embedder, LanguageModel } from "../ports";
 
-// The AI gateway, on the Vercel AI SDK (ADR 0014). Only adapters/ (this file and its test) may import `ai` or `@ai-sdk/*`. Owner: AI/RAG 1.
+// The AI gateway, on the Vercel AI SDK (ADR 0014). Only adapters/ (this file and its test) may import `ai` or `@ai-sdk/*`. Owner: AI/RAG 3 while AI/RAG 1 is away until 14/12.
 // Models are "provider:model" strings from AI_EMBEDDING_MODEL and AI_CHAT_MODEL, so switching models is an env change.
 // Embedding rules: task type document for chunks and query for questions, same model on both sides,
 // 768 dimensions, normalized, and the model name and pipeline version stored with each chunk.

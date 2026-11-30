@@ -16,7 +16,7 @@ Read `README.md` (run it, where things are) and `docs/CODING_STANDARD.md` (rules
 - Nobody pushes to `main` and nobody force pushes; the ruleset on `main` blocks both (ADR 0013). There are no branches per role, per person or per sprint.
 - `main` always works. Work that is not finished before the sprint ends goes in behind a feature flag, switched off.
 - If you change a file in a folder owned by another role (see `docs/ARCHITECTURE.md`), say so in the PR. The owner reviews it. Keep the change minimal.
-- Every pull request needs 1 approval (ADR 0013): a reviewer from your role reviews (each role has three people; Frontend 3, Backend 3 and AI/RAG 3 are reviewed by Frontend 1, Backend 1 and AI/RAG 1). For auth, Row Level Security and permissions, `.github/`, architecture rules, ADRs and migrations, ask the Project Leader (owners are listed in `.github/CODEOWNERS`).
+- Every pull request needs 1 approval (ADR 0013): a reviewer from your role reviews (each role has three people; Frontend 3 and Backend 3 are reviewed by Frontend 1 and Backend 1; while AI/RAG 1 is away until 14/12, AI/RAG 3 takes AI/RAG 1's review duty and AI/RAG 3 is reviewed by AI/RAG 2). For auth, Row Level Security and permissions, `.github/`, architecture rules, ADRs and migrations, ask the Project Leader (owners are listed in `.github/CODEOWNERS`).
 
 ## Sprint rhythm
 - A sprint is one week, Monday to Sunday. Merge your pull requests by **Saturday 23:59** (Vietnam time).

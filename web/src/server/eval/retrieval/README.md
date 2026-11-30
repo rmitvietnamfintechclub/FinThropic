@@ -5,7 +5,7 @@ For each question, does the right page come back in the top chunks? This script 
 - Recall@1, Recall@5 and MRR over the answerable questions. A hit is a chunk on the gold document and page.
 - The top-1 similarity of every question, split into answerable and no-answer: min, median and max per group, the cutoff that misclassifies the fewest questions, and how many it gets wrong (input for `RELEVANCE_THRESHOLD`, #67).
 
-This is the retrieval-only first slice of PBI-013; #100 to #102 will grow it into the runner for the full tuning set. The code lives in `web/src/server/eval/` rather than the root `eval/` folder so lint, typecheck, `arch` and the tests cover it. The question sets of PBI-012 still go in `eval/`.
+This is the retrieval-only first slice of PBI-013; #100 to #102 will grow it into the runner for the full tuning set. The code lives in `web/src/server/eval/` rather than the root `eval/` folder so lint, typecheck, `arch` and the tests cover it. The question sets of PBI-012 stay in `fixtures/private/eval/`; only the hold-out hash goes in `eval/` (#96).
 
 ## Never commit club data
 

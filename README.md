@@ -49,7 +49,7 @@ CI runs all of these on every pull request, plus the PR title check, a secret sc
 | --- | --- | --- |
 | Frontend | `web/src/app/` (pages), `web/src/components/<group>/<Package>/`, `web/src/common/ui/` (shared UI) | `docs/ARCHITECTURE.md`, frontend section |
 | Backend | `web/src/server/modules/` (auth, accounts, documents, chat, audit, admin), `web/src/server/middlewares/`, `supabase/` (from PBI-002) | `docs/ARCHITECTURE.md`, backend section; `docs/ENDPOINTS.md`; `docs/MODELS.md` |
-| AI | `web/src/server/modules/chat/rag/`, `web/src/server/ai/` (answering), `ingest/` (indexing), `eval/` (from PBI-012) | `docs/ARCHITECTURE.md`, AI section |
+| AI | `web/src/server/modules/chat/rag/`, `web/src/server/ai/` (answering), `ingest/` (indexing), `web/src/server/eval/` (measuring) | `docs/ARCHITECTURE.md`, AI section |
 | Shared | `web/src/contracts/` (data shapes both sides agree on), `.github/`, `docs/` | `docs/CODING_STANDARD.md`, `docs/adr/` |
 
 Working examples to copy: `web/src/components/health/HealthBadge/` (frontend package), `web/src/server/modules/health/` (backend module), `web/src/contracts/health.dto.ts` (contract). Owners of every folder: `docs/ARCHITECTURE.md`, "Repository folders and owners".

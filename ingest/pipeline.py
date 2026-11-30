@@ -15,7 +15,7 @@ from steps.chunk import ChunkStep
 from steps.embed import EmbedStep
 from steps.enrich import EnrichStep
 from steps.parse import ParserError, ParseStep
-from steps.store import StoreStep
+from steps.store import NO_CHUNK_ERROR, StoreStep
 
 log = logging.getLogger("ingest")
 
@@ -94,8 +94,8 @@ def run_batch(
             if finished.chunks:
                 items.append(BatchItem(document_id, "ready"))
             else:
-                # StoreStep already wrote "no chunk produced"; count it, never write twice.
-                items.append(BatchItem(document_id, "failed", "no chunk produced"))
+                # StoreStep already wrote NO_CHUNK_ERROR; count it, never write twice.
+                items.append(BatchItem(document_id, "failed", NO_CHUNK_ERROR))
     done = sum(1 for item in items if item.status == "ready")
     failed = len(items) - done
     if batch_id is not None:

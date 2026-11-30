@@ -8,9 +8,9 @@ One Next.js app (frontend and backend together), one Supabase project, one Pytho
 
 | Area | Folders | Owners (roles confirmed at sprint planning) |
 | --- | --- | --- |
-| **Frontend** | `web/src/app/` (pages), `web/src/components/<group>/` (feature packages), `common/`, `hooks/`, `stores/`, `utils/`, `config/` | Frontend 1 (chat), Frontend 2 (sign-in, admin screens, shared UI) |
-| **Backend** | `web/src/server/modules/` (six modules), `middlewares/`, `config/`, `supabase/` | Backend 1 (auth, accounts, audit, middlewares, database), Backend 2 (documents, admin, CI) |
-| **AI** | answering: `web/src/server/modules/chat/rag/` and `web/src/server/ai/`; indexing: `ingest/`; measuring: `eval/` | AI/RAG 1 (answering, gateway, eval), AI/RAG 2 (indexing) |
+| **Frontend** | `web/src/app/` (pages), `web/src/components/<group>/` (feature packages), `common/`, `hooks/`, `stores/`, `utils/`, `config/` | Frontend 1 (Markdown rendering, audit log screen, shared hooks), Frontend 2 (sign-in, privacy notice, shared UI), Frontend 3 (chat and citation screens, admin screens) |
+| **Backend** | `web/src/server/modules/` (six modules), `middlewares/`, `config/`, `supabase/` | Backend 1 (auth, accounts, middlewares, database), Backend 2 (documents, admin, CI), Backend 3 (audit, Row Level Security tests, deploy) |
+| **AI** | answering: `web/src/server/modules/chat/rag/` and `web/src/server/ai/`; indexing: `ingest/`; measuring: `eval/` | AI/RAG 1 (chat module, gateway), AI/RAG 2 (indexing, citations, access level in search), AI/RAG 3 (retrieval quality, reranking, follow-up rewrite, eval and benchmarks) |
 | **Shared** | `web/src/contracts/` (wire shapes), `.github/`, `docs/` | Project Leader |
 
 ## System: three tiers and one worker
@@ -128,17 +128,18 @@ finthropic/
         └── test/               shared: test helpers
 ```
 
-Owners follow the sub-issues; reviewers follow CODEOWNERS. Roles are proposals until sprint planning confirms them. Review rule: Quoc Khanh (Project Leader) reviews security and cross-cutting paths (auth, accounts and roles, audit, Row Level Security and permissions, `.github/`, architecture rules, contracts, ADRs, migrations). Peers in the same role pair review the rest (Backend 1 and 2, AI/RAG 1 and 2, Frontend 1 and 2). Quoc Khanh's own pull requests are reviewed by Khoa Đỗ only when Khanh asks, otherwise by no one.
+Owners follow the sub-issues; reviewers follow CODEOWNERS. Roles are proposals until sprint planning confirms them. Review rule: Quoc Khanh (Project Leader) reviews security and cross-cutting paths (auth, accounts and roles, audit, Row Level Security and permissions, `.github/`, architecture rules, contracts, ADRs, migrations). A reviewer from your own role reviews the rest: the Reviewer column below, which `.github/CODEOWNERS` follows. Each role has three people (Frontend 1 to 3, Backend 1 to 3, AI/RAG 1 to 3). Frontend 3, Backend 3 and AI/RAG 3 joined on 30/11 with no lead or review duty, so their pull requests are reviewed by Frontend 1 (Carl Bradley), Backend 1 (Dang Khoa) and AI/RAG 1 (Minh Khoi). Quoc Khanh's own pull requests are reviewed by Khoa Đỗ only when Khanh asks, otherwise by no one.
 
 | Folder | What it holds | Owner (name and role) | PBIs | Reviewer |
 | --- | --- | --- | --- | --- |
 | `web/src/app/(guest)` | Sign-in and welcome pages | Tri Dung (Frontend 2) | PBI-042, PBI-043 | Carl Bradley |
-| `web/src/app/(member)` | Chat and consent pages | Carl Bradley (Frontend 1) | PBI-005, PBI-016, PBI-019 | Tri Dung |
-| `web/src/app/(admin)` | Admin pages | Tri Dung (Frontend 2) | PBI-023 | Carl Bradley |
+| `web/src/app/(member)` | Chat and consent pages | Hoang Minh (Frontend 3); the consent page by Tri Dung (Frontend 2) | PBI-005, PBI-016, PBI-019 | Carl Bradley |
+| `web/src/app/(admin)` | Admin pages | Hoang Minh (Frontend 3) | PBI-023 | Carl Bradley |
 | `web/src/app/api` | Thin route files; each belongs to the module it calls | Owner of that module | Module PBIs | Reviewer of that module; Quoc Khanh for sign-in, users and citations routes |
-| `web/src/components/chat/ChatWindow` | Question box, answer, Markdown, history | Carl Bradley (Frontend 1) | PBI-005, PBI-011, PBI-019, PBI-028, PBI-029, PBI-030 | Tri Dung |
-| `web/src/components/chat/CitationViewer` | Source view for pages, sections, sheets and rows | Tri Dung (Frontend 2) | PBI-019 | Carl Bradley |
-| `web/src/components/documents/DocumentManager`, `documents/UploadBatch`, `accounts/AccountManager`, `audit/AuditLog` | Admin screens | Tri Dung (Frontend 2) | PBI-021, PBI-022, PBI-023 | Carl Bradley |
+| `web/src/components/chat/ChatWindow` | Question box, answer, Markdown, history | Hoang Minh (Frontend 3); Markdown rendering (PBI-011) by Carl Bradley (Frontend 1) | PBI-005, PBI-011, PBI-019, PBI-028, PBI-029, PBI-030 | Carl Bradley; Carl's Markdown work: Tri Dung |
+| `web/src/components/chat/CitationViewer` | Source view for pages, sections, sheets and rows | Hoang Minh (Frontend 3) | PBI-019 | Carl Bradley |
+| `web/src/components/documents/DocumentManager`, `documents/UploadBatch`, `accounts/AccountManager` | Admin screens | Hoang Minh (Frontend 3) | PBI-021, PBI-022, PBI-023 | Carl Bradley |
+| `web/src/components/audit/AuditLog` | Audit log screen and the admin page guard | Carl Bradley (Frontend 1) | PBI-022, PBI-023 | Tri Dung |
 | `web/src/components/auth/SignIn`, `auth/Welcome`, `accounts/ConsentNotice` | Sign-in form, guest welcome page, privacy notice | Tri Dung (Frontend 2) | PBI-016, PBI-042, PBI-043 | Carl Bradley |
 | `web/src/components/health/HealthBadge` | Example package to copy | Carl Bradley (Frontend 1) | PBI-044 | Tri Dung |
 | `web/src/contracts` | Wire shapes (zod DTO) shared by the backend DTOs and the frontend services; each contract is agreed by the two owners of that endpoint | Project Leader owns the rule; the module owner writes the file | PBI-044, PBI-045 | Quoc Khanh |
@@ -147,16 +148,16 @@ Owners follow the sub-issues; reviewers follow CODEOWNERS. Roles are proposals u
 | `web/src/server/modules/auth` | Sessions and roles | Dang Khoa (Backend 1) | PBI-015, PBI-017, PBI-018, PBI-042 | Quoc Khanh |
 | `web/src/server/modules/accounts` | Accounts, consent, roster import | Dang Khoa (Backend 1) | PBI-015, PBI-016, PBI-031 | Quoc Khanh |
 | `web/src/server/modules/documents` | Batches, signed URLs, status, delete, reclassify, versions, search | Trong Giap (Backend 2) | PBI-014, PBI-021, PBI-022 | Dang Khoa |
-| `web/src/server/modules/audit` | Audit events | Dang Khoa (Backend 1) | PBI-022 | Quoc Khanh |
+| `web/src/server/modules/audit` | Audit events | Kim Danh (Backend 3) | PBI-022 | Quoc Khanh |
 | `web/src/server/modules/admin` | Dashboard numbers | Trong Giap (Backend 2) | PBI-036 | Dang Khoa |
 | `web/src/server/middlewares` | Request wrappers: error handler, auth, role, rate limit | Dang Khoa (Backend 1) | PBI-015, PBI-017, PBI-018, PBI-044 | Quoc Khanh |
 | `web/src/server/config`, `utils` | Environment check, Supabase clients, logger | Quoc Khanh (Project Leader) | PBI-044 | Khoa Đỗ only when Khanh asks, otherwise none |
 | `supabase/migrations` | Schema, Row Level Security, search functions | Dang Khoa (Backend 1) | PBI-002, PBI-009, PBI-021, PBI-022 | Quoc Khanh |
-| `supabase/tests` | pgTAP database and permission tests | Dang Khoa (Backend 1) | PBI-002, PBI-018 | Quoc Khanh |
-| `web/src/server/modules/chat` (with `rag/`) | Conversations and the ten answering steps | Minh Khoi (AI/RAG 1) | PBI-004, PBI-009, PBI-010, PBI-017, PBI-030 | Gia Phat |
+| `supabase/tests` | pgTAP database and permission tests | Dang Khoa (Backend 1); Row Level Security tests per table by Kim Danh (Backend 3) | PBI-002, PBI-018 | Quoc Khanh |
+| `web/src/server/modules/chat` (with `rag/`) | Conversations and the ten answering steps | Minh Khoi (AI/RAG 1) owns the module; each step has its owner in `rag/README.md` (Minh Long, AI/RAG 3: follow-up rewrite, search, merge, rerank, threshold; Gia Phat, AI/RAG 2: session level, citations) | PBI-004, PBI-009, PBI-010, PBI-017, PBI-030 | Gia Phat; Minh Long's and Gia Phat's steps: Minh Khoi |
 | `web/src/server/ai` | AI gateway: ports, Gemini adapter, reranker adapter | Minh Khoi (AI/RAG 1) | PBI-004, PBI-032 | Gia Phat |
 | `ingest` | Indexing job: parse, chunk, enrich, embed, store | Gia Phat (AI/RAG 2) | PBI-003, PBI-007, PBI-008, PBI-024 | Minh Khoi |
-| `eval` | Runner and metrics (Minh Khoi), question sets (Quoc Khanh) | Minh Khoi (AI/RAG 1) and Quoc Khanh (Project Leader) | PBI-012, PBI-013, PBI-020 | Gia Phat; for Khanh's sets: Khoa Đỗ only when Khanh asks, otherwise none |
+| `eval` | Runner, metrics and benchmarks (Minh Long), question sets (Quoc Khanh) | Minh Long (AI/RAG 3) and Quoc Khanh (Project Leader) | PBI-012, PBI-013, PBI-020 | Minh Khoi; for Khanh's sets: Khoa Đỗ only when Khanh asks, otherwise none |
 | `fixtures` | Synthetic test files; real club files stay in the git-ignored private folder | Gia Phat (AI/RAG 2) | PBI-003 | Minh Khoi |
 | `.github/workflows` | CI, CodeQL, manual evaluation run | Trong Giap (Backend 2) | PBI-001, PBI-045 | Quoc Khanh |
 | `.github` (templates, CODEOWNERS, Dependabot) | PR and issue templates, code owners, dependency updates | Quoc Khanh (Project Leader) | PBI-001, PBI-045 | Khoa Đỗ only when Khanh asks, otherwise none |

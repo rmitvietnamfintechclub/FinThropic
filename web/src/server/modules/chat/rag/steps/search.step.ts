@@ -6,7 +6,7 @@ import type { RagContext, RagStep } from "../types";
 /**
  * Vector search and keyword search, both with the access filter inside the SQL.
  *
- * Owner: AI/RAG 1. PBI-009.
+ * Owner: AI/RAG 3. PBI-009.
  * Vector search runs now (#66, wired in #69). Keyword search, the second ranked list and the
  * access-filter test come with PBI-009.3 (#85); the RRF merge with PBI-009.2 (#84).
  * `getRepository` is called once per question, so the database client is built per request.

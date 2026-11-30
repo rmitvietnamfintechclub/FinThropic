@@ -1,6 +1,6 @@
 # audit module
 
-- **Owner:** Backend 2
+- **Owner:** Backend 3
 - **Does:** Writes and lists audit events. Other modules call its interface.
 - **Owns tables:** audit_logs
 - **PBIs:** PBI-022

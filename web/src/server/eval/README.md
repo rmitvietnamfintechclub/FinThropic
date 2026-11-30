@@ -31,7 +31,7 @@ bun run eval --mode gateway
 | `--cache`     | `../fixtures/private/eval/embedding-cache.json`                                                                     | SHA-256 vector cache shared across reruns                                                                            |
 | `--no-cache`  | off                                                                                                                 | Re-embed everything and do not write the cache                                                                       |
 
-Terminal stdout reports IDs and numeric measurements only, never question or chunk prose.
+Terminal stdout reports IDs and numeric measurements only, never question or chunk prose. Each run outputs the six PBI-013 metrics (`correctAnswers`, `correctCitations`, `correctFallbacks`, `Recall@1`/`@5`/`@6`, `MRR`, and `keywordZeroResultRate`) plus a `faithfulnessReview` column (`citedSentences` / manual `supportedSentences`) to support human checking across 20–30 answers.
 
 ## Unified `camelCase` JSONL schema
 

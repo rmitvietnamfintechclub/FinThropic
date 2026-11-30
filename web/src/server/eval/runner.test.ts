@@ -84,12 +84,19 @@ describe("evaluation runner", () => {
     expect(summary.questionCount).toBe(6);
     expect(summary.answerableCount).toBe(5);
     expect(summary.noAnswerCount).toBe(1);
+    expect(summary.metrics.correctAnswers).toEqual({ correct: 1, evaluable: 1, rate: 1 });
+    expect(summary.metrics.correctCitations.correct).toBe(5);
+    expect(summary.metrics.correctFallbacks.correct).toBe(1);
+    expect(summary.metrics.ranking.recallAt["@1"]).toBe(1);
+    expect(summary.metrics.ranking.mrr).toBe(1);
 
     for (const id of ["q-pdf", "q-docx", "q-xlsx", "q-csv", "q-acronym"]) {
       const result = summary.questions.find((q) => q.id === id);
       expect(result?.firstHitRank).toBe(1);
       expect(result?.outcome).toBe("answered");
-      expect(result?.citations.some((c) => c.matchesGold)).toBe(true);
+      expect(result?.scores.citationValid).toBe(true);
+      expect(result?.faithfulnessReview.citedSentences).toBeGreaterThanOrEqual(1);
+      expect(result?.faithfulnessReview.supportedSentences).toBeNull();
     }
 
     expect(summary.questions.find((q) => q.id === "q-pdf")?.citations[0]?.page).toBe(2);
@@ -103,6 +110,7 @@ describe("evaluation runner", () => {
     expect(noAnswer?.outcome).toBe("not_available");
     expect(noAnswer?.answer).toBe(FALLBACK_REPLY);
     expect(noAnswer?.citations).toEqual([]);
+    expect(noAnswer?.scores.fallbackCorrect).toBe(true);
   }, 20_000);
 
   it("stops before generation on low similarity so the language model is not called for off-topic questions", async () => {

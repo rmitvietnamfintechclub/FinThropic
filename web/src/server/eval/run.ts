@@ -76,25 +76,31 @@ const MODES = new Map<string, () => Promise<ModeAdapters>>([
 ]);
 
 export function formatEvalTerminalReport(summary: EvalRunSummary, header: string): string {
-  const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
+  const pct = (value: number | null) => (value === null ? "n/a" : `${(value * 100).toFixed(1)}%`);
+  const { metrics } = summary;
   const lines = [
     header,
     `${summary.chunkCount} chunks, ${summary.questionCount} questions (${summary.answerableCount} answerable, ${summary.noAnswerCount} no-answer)`,
     "",
-    "Retrieval",
-    ...Object.entries(summary.retrievalSummary.recallAt).map(
-      ([k, v]) => `  Recall${k.padEnd(4)} ${v.toFixed(3)} (${pct(v)})`,
+    "Metrics (AC1 & AC2)",
+    `  Correct answers    ${metrics.correctAnswers.correct}/${metrics.correctAnswers.evaluable} (${pct(metrics.correctAnswers.rate)})`,
+    `  Correct citations  ${metrics.correctCitations.correct}/${metrics.correctCitations.answerable} (${pct(metrics.correctCitations.rate)})`,
+    `  Correct fallbacks  ${metrics.correctFallbacks.correct}/${metrics.correctFallbacks.noAnswerCount} (${pct(metrics.correctFallbacks.rate)}, false fallbacks: ${metrics.correctFallbacks.falseFallbackCount})`,
+    ...Object.entries(metrics.ranking.recallAt).map(
+      ([k, v]) => `  Recall${k.padEnd(13)}${v.toFixed(3)} (${pct(v)})`,
     ),
-    `  MRR       ${summary.retrievalSummary.mrr.toFixed(3)}`,
-    `  KW zero   ${summary.retrievalSummary.keywordZeroResultRate.toFixed(3)} (${pct(summary.retrievalSummary.keywordZeroResultRate)})`,
+    `  MRR                ${metrics.ranking.mrr.toFixed(3)}`,
+    `  KW zero-result     ${metrics.keywordZeroResultRate.zeroCount}/${metrics.keywordZeroResultRate.total} (${pct(metrics.keywordZeroResultRate.rate)})`,
+    `  Faithfulness       ${metrics.faithfulness.score === null ? "pending manual review (20-30 answers)" : `${metrics.faithfulness.supportedSentences}/${metrics.faithfulness.totalCitedSentences} (${pct(metrics.faithfulness.score)})`}`,
     "",
     "Per question (IDs and numbers only)",
-    `  ${"id".padEnd(14)} ${"outcome".padEnd(14)} ${"hit".padStart(4)} ${"vec1".padStart(6)} ${"kw".padStart(3)}  citations`,
+    `  ${"id".padEnd(14)} ${"outcome".padEnd(14)} ${"hit".padStart(4)} ${"ans".padStart(4)} ${"cite".padStart(4)} ${"fb".padStart(4)} ${"vec1".padStart(6)} ${"kw".padStart(3)}`,
     ...summary.questions.map((q) => {
       const hit = q.answerable ? (q.firstHitRank === null ? "miss" : String(q.firstHitRank)) : "-";
-      const citeText =
-        q.citations.map((c) => `[${c.number}:${c.matchesGold ? "ok" : "x"}]`).join(" ") || "-";
-      return `  ${q.id.padEnd(14)} ${q.outcome.padEnd(14)} ${hit.padStart(4)} ${q.top1VectorSimilarity.toFixed(3).padStart(6)} ${String(q.keywordResultCount).padStart(3)}  ${citeText}`;
+      const ans = q.scores.answerCorrect === null ? "-" : q.scores.answerCorrect ? "ok" : "fail";
+      const cite = q.answerable ? (q.scores.citationValid ? "ok" : "fail") : "-";
+      const fb = q.scores.fallbackCorrect === null ? "-" : q.scores.fallbackCorrect ? "ok" : "fail";
+      return `  ${q.id.padEnd(14)} ${q.outcome.padEnd(14)} ${hit.padStart(4)} ${ans.padStart(4)} ${cite.padStart(4)} ${fb.padStart(4)} ${q.top1VectorSimilarity.toFixed(3).padStart(6)} ${String(q.keywordResultCount).padStart(3)}`;
     }),
   ];
   return lines.join("\n");

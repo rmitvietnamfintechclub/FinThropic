@@ -21,6 +21,9 @@ class Section:
     heading_path: str | None = None
     sheet: str | None = None
     row: int | None = None
+    # Spreadsheet block: the label and header lines that `text` starts with. The chunker repeats
+    # them at the top of every chunk when the block has to be split.
+    header: str | None = None
     image_count: int = 0
 
 

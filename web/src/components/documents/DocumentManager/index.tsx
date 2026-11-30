@@ -1,4 +1,4 @@
-// Package entry: view only. Owner: Frontend 2. PBI-023.
+// Package entry: view only. Owner: Frontend 3. PBI-023.
 // Admin list of documents: status, reclassify, delete.
 // Add useDocumentManager.hook.ts (state and handlers), documentManager.service.ts (routes, via utils/http.ts)
 // and sub-components/ here when the first feature needs them. Never import another package.

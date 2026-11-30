@@ -12,6 +12,7 @@ from openpyxl import load_workbook
 
 from config import SHEET_CELL_CHARS, SHEET_ROWS_PER_CHUNK
 from models.chunk import Section
+from text_budget import BUDGET_BEFORE_OVERLAP_TOKENS, estimate_tokens
 
 _CSV_SNIFF_DELIMITERS = ",;\t"
 _CSV_SNIFF_CHARS = 2048
@@ -22,7 +23,7 @@ def _cell(value: Any) -> str:
 
 
 def _row_line(cells: Sequence[str]) -> str:
-    return " | ".join(cells).strip(" |")
+    return " | ".join(cells).rstrip()
 
 
 def _header_and_rows(rows: Iterable[tuple[int, Sequence[Any]]], sheet: str | None) -> list[Section]:
@@ -30,20 +31,44 @@ def _header_and_rows(rows: Iterable[tuple[int, Sequence[Any]]], sheet: str | Non
     if not filled:
         return []
     header_line = _row_line([_cell(value) for value in filled[0][1]])
-    blocks: list[Section] = []
     body = filled[1:]
-    for start in range(0, len(body), SHEET_ROWS_PER_CHUNK):
-        group = body[start : start + SHEET_ROWS_PER_CHUNK]
+
+    def block_header(group: list[tuple[int, Sequence[Any]]]) -> str:
+        label = f"[{sheet or 'CSV'}, rows {group[0][0]}-{group[-1][0]}]"
+        return f"{label}\n{header_line}"
+
+    def block_text(group: list[tuple[int, Sequence[Any]]]) -> str:
+        lines = [block_header(group)]
+        lines.extend(_row_line([_cell(value) for value in row]) for _, row in group)
+        return "\n".join(lines)
+
+    # Keep blocks under the chunk budget, with the overlap headroom left spare. A single row that
+    # is still too large becomes a block of its own; the chunker repeats its header (`header`).
+    budget = BUDGET_BEFORE_OVERLAP_TOKENS
+    groups: list[list[tuple[int, Sequence[Any]]]] = []
+    current: list[tuple[int, Sequence[Any]]] = []
+    for item in body:
+        candidate = [*current, item]
+        if current and (
+            len(candidate) > SHEET_ROWS_PER_CHUNK or estimate_tokens(block_text(candidate)) > budget
+        ):
+            groups.append(current)
+            current = [item]
+        else:
+            current = candidate
+    if current:
+        groups.append(current)
+
+    blocks: list[Section] = []
+    for group in groups:
         first_row = group[0][0]
-        last_row = group[-1][0]
-        lines = [header_line] + [_row_line([_cell(value) for value in row]) for _, row in group]
-        label = f"[{sheet or 'rows'}, rows {first_row}-{last_row}]"
         blocks.append(
             Section(
                 number=len(blocks) + 1,
-                text="\n".join([label, *lines]),
+                text=block_text(group),
                 sheet=sheet,
                 row=first_row,
+                header=block_header(group),
             )
         )
     return blocks

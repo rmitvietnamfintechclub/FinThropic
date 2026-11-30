@@ -16,7 +16,7 @@ select = ["E", "F", "W", "I", "N", "B", "UP", "SIM", "C4", "PT"]
 python_version = "3.12"
 strict = true
 warn_unused_ignores = true
-files = ["pipeline.py", "config.py", "models", "steps", "repositories", "ai", "tests"]
+files = ["pipeline.py", "config.py", "text_budget.py", "models", "steps", "repositories", "ai", "tests"]
 mypy_path = "."
 explicit_package_bases = true
 

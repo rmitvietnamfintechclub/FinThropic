@@ -28,7 +28,8 @@
 # AI/RAG 2's worker, reviewed by AI/RAG 1
 /ingest/                            @VoMinhKhoii
 # AI/RAG 3's runner and benchmarks, reviewed by AI/RAG 1
-/eval/                              @VoMinhKhoii
+/eval/                              @mncuchiinhuttt
+/web/src/server/eval/               @mncuchiinhuttt
 # Frontend 3's screens, reviewed by Frontend 1
 /web/src/components/chat/           @br4dleyhub
 /web/src/components/documents/      @br4dleyhub

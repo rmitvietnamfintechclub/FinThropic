@@ -1,6 +1,6 @@
 import "server-only";
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
@@ -22,7 +22,7 @@ export interface WilsonInterval {
  * Bowyer, Aitchison, & Ivanova, ICML 2025).
  */
 export function wilsonInterval95(successes: number, total: number): WilsonInterval | null {
-  if (total <= 0) return null;
+  if (!Number.isFinite(total) || !Number.isFinite(successes) || total <= 0) return null;
   const clamped = Math.max(0, Math.min(successes, total));
   const p = clamped / total;
   const z2 = Z_95 * Z_95;
@@ -30,8 +30,8 @@ export function wilsonInterval95(successes: number, total: number): WilsonInterv
   const center = (p + z2 / (2 * total)) / denom;
   const margin = (Z_95 * Math.sqrt((p * (1 - p)) / total + z2 / (4 * total * total))) / denom;
   return {
-    low: Math.max(0, center - margin),
-    high: Math.min(1, center + margin),
+    low: clamped === 0 ? 0 : Math.max(0, center - margin),
+    high: clamped === total ? 1 : Math.min(1, center + margin),
   };
 }
 
@@ -127,20 +127,33 @@ export interface RunComparison {
   };
 }
 
+function isRegularFile(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isFile() === true;
+}
+
+function isDirectory(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+}
+
 function gitRevParse(ref: string): string | null {
   try {
-    return execFileSync("git", ["rev-parse", ref], { cwd: REPO_ROOT, encoding: "utf8" }).trim();
+    return execFileSync("git", ["rev-parse", "--verify", "--end-of-options", ref], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
   } catch {
     return null;
   }
 }
 
 function findMatchingResult(prefix: string, resultsDir: string): string | null {
+  if (!prefix || !isDirectory(resultsDir)) return null;
   const exact = resolve(resultsDir, `${prefix}.json`);
-  if (existsSync(exact)) return exact;
-  if (!existsSync(resultsDir)) return null;
+  if (isRegularFile(exact)) return exact;
   const matches = readdirSync(resultsDir).filter(
-    (name) => name.endsWith(".json") && name.startsWith(prefix),
+    (name) =>
+      name.endsWith(".json") && name.startsWith(prefix) && isRegularFile(resolve(resultsDir, name)),
   );
   if (matches.length === 1) return resolve(resultsDir, matches[0]);
   if (matches.length > 1) {
@@ -158,13 +171,23 @@ export function resolveResultPath(
   resultsDir: string = DEFAULT_RESULTS_DIR,
   resolveGitRef: (target: string) => string | null = gitRevParse,
 ): string {
-  const direct = resolve(ref);
-  if (existsSync(direct)) return direct;
+  const trimmed = ref.trim();
+  if (!trimmed) {
+    throw new Error("Eval result reference cannot be empty");
+  }
 
-  const byRef = findMatchingResult(ref, resultsDir);
+  const direct = resolve(trimmed);
+  if (isRegularFile(direct)) return direct;
+
+  const byRef = findMatchingResult(trimmed, resultsDir);
   if (byRef) return byRef;
 
-  const commit = resolveGitRef(ref);
+  if (trimmed.length > 12) {
+    const byShortRef = findMatchingResult(trimmed.slice(0, 12), resultsDir);
+    if (byShortRef) return byShortRef;
+  }
+
+  const commit = resolveGitRef(trimmed);
   if (commit) {
     const byShort = findMatchingResult(commit.slice(0, 12), resultsDir);
     if (byShort) return byShort;
@@ -173,7 +196,7 @@ export function resolveResultPath(
   }
 
   throw new Error(
-    `No eval result file found for "${ref}" (checked path and ${resultsDir}${commit ? `, resolved commit ${commit.slice(0, 12)}` : ""})`,
+    `No eval result file found for "${trimmed}" (checked path and ${resultsDir}${commit ? `, resolved commit ${commit.slice(0, 12)}` : ""})`,
   );
 }
 

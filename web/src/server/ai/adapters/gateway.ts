@@ -9,6 +9,7 @@ import {
   AI_RETRY_DELAY_MS,
   AI_TIMEOUT_MS,
   type AiEmbeddingModelId,
+  type AiEmbeddingProvider,
   type AiModelId,
   type AiProvider,
   EMBEDDING_DIMENSIONS,
@@ -27,48 +28,39 @@ type EmbedOptions = Parameters<typeof embedMany>[0]["providerOptions"];
 type Provider = Parameters<typeof createProviderRegistry>[0][string];
 
 /**
- * One entry per provider: how to build it from the environment, and its embedding options. The vector size goes
- * through the SDK's own `dimensions` setting, so only provider-specific options live here.
+ * One builder per provider (`undefined` when an optional provider is unconfigured) and embedding options for
+ * embedding-capable providers only. Vector size goes through the SDK's own `dimensions` setting.
  */
-const PROVIDERS: Record<
-  AiProvider,
-  { create: (env: Env) => Provider | undefined; embedOptions: (task: EmbedTask) => EmbedOptions }
-> = {
-  google: {
-    create: (env) => createGoogle({ apiKey: env.GEMINI_API_KEY }),
-    embedOptions: (task) => ({
-      google: { taskType: task === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT" },
-    }),
-  },
-  "openai-compatible": {
-    create: (env) =>
-      env.OPENAI_COMPATIBLE_BASE_URL && env.OPENAI_COMPATIBLE_API_KEY
-        ? createOpenAICompatible({
-            name: "openai-compatible",
-            baseURL: env.OPENAI_COMPATIBLE_BASE_URL,
-            apiKey: env.OPENAI_COMPATIBLE_API_KEY,
-          })
-        : undefined,
-    embedOptions: () => undefined,
-  },
+const PROVIDERS: Record<AiProvider, (env: Env) => Provider | undefined> = {
+  google: (env) => createGoogle({ apiKey: env.GEMINI_API_KEY }),
+  "openai-compatible": (env) =>
+    env.OPENAI_COMPATIBLE_BASE_URL && env.OPENAI_COMPATIBLE_API_KEY
+      ? createOpenAICompatible({
+          name: "openai-compatible",
+          baseURL: env.OPENAI_COMPATIBLE_BASE_URL,
+          apiKey: env.OPENAI_COMPATIBLE_API_KEY,
+        })
+      : undefined,
+};
+
+const EMBED_OPTIONS: Record<AiEmbeddingProvider, (task: EmbedTask) => EmbedOptions> = {
+  google: (task) => ({
+    google: { taskType: task === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT" },
+  }),
 };
 
 function createRegistry(env: Env) {
-  const entries = Object.entries(PROVIDERS).flatMap(([name, entry]) => {
-    const instance = entry.create(env);
+  const entries = Object.entries(PROVIDERS).flatMap(([name, build]) => {
+    const instance = build(env);
     return instance ? [[name, instance] as const] : [];
   });
   return createProviderRegistry(Object.fromEntries(entries) as Record<AiProvider, Provider>);
 }
 
-let cachedRegistry: { key: string; value: ReturnType<typeof createRegistry> } | undefined;
+let registry: ReturnType<typeof createRegistry> | undefined;
 function providers() {
-  const env = getEnv();
-  const key = `${env.GEMINI_API_KEY}\0${env.OPENAI_COMPATIBLE_BASE_URL ?? ""}\0${env.OPENAI_COMPATIBLE_API_KEY ?? ""}`;
-  if (cachedRegistry?.key === key) return cachedRegistry.value;
-  const value = createRegistry(env);
-  cachedRegistry = { key, value };
-  return value;
+  registry ??= createRegistry(getEnv());
+  return registry;
 }
 
 /** The embedding model in use and its vector size. Store `model` with each chunk; the eval keys its cache on it. */
@@ -78,23 +70,33 @@ export function embeddingModelInfo(): { model: AiEmbeddingModelId; dimensions: n
 
 const TIMED_OUT = Symbol("timed out");
 
-type CallResult<T> = { ok: true; value: T } | { ok: false; error: ProviderError; status?: number };
+interface FailureDetail {
+  kind: "timeout" | "failure";
+  status?: number;
+  error?: string;
+}
+
+interface RetryOptions {
+  maxAttempts?: number;
+  logFailure?: boolean;
+  onExhausted?: (detail: FailureDetail) => void;
+}
 
 /**
  * Runs `call` with a timeout per attempt and up to `maxAttempts` total attempts. The SDK's own retries are off
  * (`maxRetries: 0`): they never retry a hang and they wait 2 s first. A retry happens after a timeout, or
  * AI_RETRY_DELAY_MS after an error the SDK marks retryable (network, 408, 409, 429, 5xx); anything else (a 400,
- * a bad key, a malformed response) fails at once. Returns a typed result so chat fallback can inspect the failure
- * without throwing early. The race is on purpose: it is a hard deadline even if a provider package or fetch ignores
- * the abort signal.
+ * a bad key, a malformed response) fails at once. Throws ProviderError when attempts are exhausted. The race is
+ * on purpose: it is a hard deadline even if a provider package or fetch ignores the abort signal.
  */
-async function tryCall<T>(
+async function withRetry<T>(
   operation: string,
   model: AiModelId,
   call: (signal: AbortSignal) => Promise<T>,
-  maxAttempts = AI_ATTEMPTS,
-  logFailure = true,
-): Promise<CallResult<T>> {
+  options?: RetryOptions,
+): Promise<T> {
+  const maxAttempts = options?.maxAttempts ?? AI_ATTEMPTS;
+  const logFailure = options?.logFailure ?? true;
   for (let attempt = 1; ; attempt += 1) {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -105,10 +107,11 @@ async function tryCall<T>(
       }, AI_TIMEOUT_MS);
     });
     try {
-      return { ok: true, value: await Promise.race([call(controller.signal), timeout]) };
+      return await Promise.race([call(controller.signal), timeout]);
     } catch (error) {
       const apiError = APICallError.isInstance(error) ? error : undefined;
       const kind = error === TIMED_OUT ? "timeout" : "failure";
+      const errorName = error instanceof Error ? error.name : undefined;
       if (logFailure) {
         logger.warn("ai call failed", {
           operation,
@@ -117,16 +120,13 @@ async function tryCall<T>(
           kind,
           status: apiError?.statusCode,
           // The class name only (TypeError, AI_LoadAPIKeyError): the message can hold prompt text.
-          error: error instanceof Error ? error.name : undefined,
+          error: errorName,
         });
       }
       const retryable = kind === "timeout" || apiError?.isRetryable === true;
       if (!retryable || attempt >= maxAttempts) {
-        return {
-          ok: false,
-          error: new ProviderError(kind, `AI ${operation} ${kind} on ${model}`),
-          status: apiError?.statusCode,
-        };
+        options?.onExhausted?.({ kind, status: apiError?.statusCode, error: errorName });
+        throw new ProviderError(kind, `AI ${operation} ${kind} on ${model}`);
       }
       // A timeout already waited AI_TIMEOUT_MS; a rate limit or 5xx gets a pause before the retry.
       if (kind === "failure") {
@@ -155,18 +155,16 @@ export const gatewayEmbedder: Embedder = {
     if (!parsed) throw new ProviderError("failure", `AI embed model ${modelId} is not registered`);
     const model = providers().embeddingModel(modelId);
     // Only the provider call is retried: a response with the wrong shape will not fix itself on a second paid call.
-    const result = await tryCall("embed", modelId, (abortSignal) =>
+    const { embeddings } = await withRetry("embed", modelId, (abortSignal) =>
       embedMany({
         model,
         values: texts,
         dimensions: EMBEDDING_DIMENSIONS,
-        providerOptions: PROVIDERS[parsed.provider].embedOptions(task),
+        providerOptions: EMBED_OPTIONS[parsed.provider](task),
         maxRetries: 0,
         abortSignal,
       }),
     );
-    if (!result.ok) throw result.error;
-    const { embeddings } = result.value;
     if (embeddings.length !== texts.length) {
       throw new ProviderError("failure", "AI embed returned the wrong number of vectors");
     }
@@ -179,14 +177,13 @@ export const gatewayEmbedder: Embedder = {
   },
 };
 
-async function tryGenerate(
+async function generateWithModel(
   modelId: AiModelId,
   input: { system: string; prompt: string },
-  maxAttempts: number,
-  logFailure: boolean,
-): Promise<CallResult<{ text: string; tokens: number }>> {
+  options?: RetryOptions,
+): Promise<{ text: string; tokens: number }> {
   const model = providers().languageModel(modelId);
-  const result = await tryCall(
+  const result = await withRetry(
     "generate",
     modelId,
     (abortSignal) =>
@@ -197,17 +194,13 @@ async function tryGenerate(
         maxRetries: 0,
         abortSignal,
       }),
-    maxAttempts,
-    logFailure,
+    options,
   );
-  if (!result.ok) return result;
-  if (!result.value.text.trim()) {
-    return { ok: false, error: new ProviderError("failure", "AI generate returned no text") };
+  if (!result.text.trim()) {
+    options?.onExhausted?.({ kind: "failure", error: "EmptyResponse" });
+    throw new ProviderError("failure", "AI generate returned no text");
   }
-  return {
-    ok: true,
-    value: { text: result.value.text, tokens: result.value.usage.totalTokens ?? 0 },
-  };
+  return { text: result.text, tokens: result.usage.totalTokens ?? 0 };
 }
 
 export const gatewayLanguageModel: LanguageModel = {
@@ -216,21 +209,28 @@ export const gatewayLanguageModel: LanguageModel = {
     const primaryModel = env.AI_CHAT_MODEL;
     const fallbackModel = env.AI_CHAT_FALLBACK_MODEL;
     if (!fallbackModel) {
-      const res = await tryGenerate(primaryModel, input, AI_ATTEMPTS, true);
-      if (!res.ok) throw res.error;
-      return res.value;
+      return generateWithModel(primaryModel, input);
     }
-    // Primary gets 1 attempt when fallback is configured so worst-case latency stays ~46 s instead of ~62 s.
-    const primaryRes = await tryGenerate(primaryModel, input, 1, false);
-    if (primaryRes.ok) return primaryRes.value;
-    logger.warn("ai chat fallback", {
-      primaryModel,
-      fallbackModel,
-      kind: primaryRes.error.kind,
-      ...(primaryRes.status !== undefined ? { status: primaryRes.status } : {}),
-    });
-    const fallbackRes = await tryGenerate(fallbackModel, input, AI_ATTEMPTS, true);
-    if (!fallbackRes.ok) throw fallbackRes.error;
-    return fallbackRes.value;
+    let failure: FailureDetail | undefined;
+    try {
+      // Primary gets 1 attempt when fallback is configured so worst-case latency stays ~46 s instead of ~62 s.
+      return await generateWithModel(primaryModel, input, {
+        maxAttempts: 1,
+        logFailure: false,
+        onExhausted: (detail) => {
+          failure = detail;
+        },
+      });
+    } catch (caught) {
+      const errorName = failure ? failure.error : caught instanceof Error ? caught.name : undefined;
+      logger.warn("ai chat fallback", {
+        primaryModel,
+        fallbackModel,
+        kind: failure?.kind ?? "failure",
+        ...(failure?.status !== undefined ? { status: failure.status } : {}),
+        ...(errorName ? { error: errorName } : {}),
+      });
+      return generateWithModel(fallbackModel, input);
+    }
   },
 };

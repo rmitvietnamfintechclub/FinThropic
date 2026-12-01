@@ -1,4 +1,5 @@
 import { APICallError } from "ai";
+import type { MockEmbeddingModelV4, MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AI_ATTEMPTS,
@@ -6,76 +7,65 @@ import {
   AI_TIMEOUT_MS,
   EMBEDDING_DIMENSIONS,
 } from "../constants/gateway.constants";
-import { ProviderError } from "../errors";
-import { embeddingModelInfo, gatewayEmbedder, gatewayLanguageModel } from "./gateway";
+import type { ProviderError as ProviderErrorClass } from "../errors";
+import type * as GatewayModule from "./gateway";
 
 // The providers are replaced by the AI SDK's mock models, so the real registry, embedMany and generateText run
 // with no network and no real key.
-const mocks = vi.hoisted(() => ({
-  google: {
+const mocks = vi.hoisted(() => {
+  const makeBucket = () => ({
     doEmbed: vi.fn(),
     doGenerate: vi.fn(),
     settings: [] as unknown[],
     embeddingModelIds: [] as string[],
     languageModelIds: [] as string[],
-  },
-  compat: {
-    doEmbed: vi.fn(),
-    doGenerate: vi.fn(),
-    settings: [] as unknown[],
-    embeddingModelIds: [] as string[],
-    languageModelIds: [] as string[],
-  },
-  getEnv: vi.fn(),
+  });
+
+  type Bucket = ReturnType<typeof makeBucket>;
+  interface MockModels {
+    MockEmbeddingModelV4: typeof MockEmbeddingModelV4;
+    MockLanguageModelV4: typeof MockLanguageModelV4;
+  }
+
+  const createProvider = (
+    bucket: Bucket,
+    { MockEmbeddingModelV4, MockLanguageModelV4 }: MockModels,
+  ) => {
+    return (settings: unknown) => {
+      bucket.settings.push(settings);
+      return {
+        specificationVersion: "v4" as const,
+        embeddingModel: (modelId: string) => {
+          bucket.embeddingModelIds.push(modelId);
+          return new MockEmbeddingModelV4({
+            modelId,
+            maxEmbeddingsPerCall: 100,
+            doEmbed: bucket.doEmbed,
+          });
+        },
+        languageModel: (modelId: string) => {
+          bucket.languageModelIds.push(modelId);
+          return new MockLanguageModelV4({ modelId, doGenerate: bucket.doGenerate });
+        },
+      };
+    };
+  };
+
+  return {
+    google: makeBucket(),
+    compat: makeBucket(),
+    getEnv: vi.fn(),
+    createProvider,
+  };
+});
+
+vi.mock("@ai-sdk/google", async () => ({
+  createGoogle: mocks.createProvider(mocks.google, await import("ai/test")),
 }));
 
-vi.mock("@ai-sdk/google", async () => {
-  const { MockEmbeddingModelV4, MockLanguageModelV4 } = await import("ai/test");
-  return {
-    createGoogle: (settings: unknown) => {
-      mocks.google.settings.push(settings);
-      return {
-        specificationVersion: "v4",
-        embeddingModel: (modelId: string) => {
-          mocks.google.embeddingModelIds.push(modelId);
-          return new MockEmbeddingModelV4({
-            modelId,
-            maxEmbeddingsPerCall: 100,
-            doEmbed: mocks.google.doEmbed,
-          });
-        },
-        languageModel: (modelId: string) => {
-          mocks.google.languageModelIds.push(modelId);
-          return new MockLanguageModelV4({ modelId, doGenerate: mocks.google.doGenerate });
-        },
-      };
-    },
-  };
-});
-
-vi.mock("@ai-sdk/openai-compatible", async () => {
-  const { MockEmbeddingModelV4, MockLanguageModelV4 } = await import("ai/test");
-  return {
-    createOpenAICompatible: (settings: unknown) => {
-      mocks.compat.settings.push(settings);
-      return {
-        specificationVersion: "v4",
-        embeddingModel: (modelId: string) => {
-          mocks.compat.embeddingModelIds.push(modelId);
-          return new MockEmbeddingModelV4({
-            modelId,
-            maxEmbeddingsPerCall: 100,
-            doEmbed: mocks.compat.doEmbed,
-          });
-        },
-        languageModel: (modelId: string) => {
-          mocks.compat.languageModelIds.push(modelId);
-          return new MockLanguageModelV4({ modelId, doGenerate: mocks.compat.doGenerate });
-        },
-      };
-    },
-  };
-});
+vi.mock("@ai-sdk/openai-compatible", async () => ({
+  createOpenAICompatible: mocks.createProvider(mocks.compat, await import("ai/test")),
+}));
 
 const FAKE_KEY = "fake-gemini-key-for-tests";
 const FAKE_COMPAT_URL = "https://compat.test/v1";
@@ -155,17 +145,32 @@ function warnEntries(): Record<string, unknown>[] {
   return warnSpy.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>);
 }
 
-beforeEach(() => {
-  mocks.google.doEmbed.mockReset();
-  mocks.google.doGenerate.mockReset();
-  mocks.compat.doEmbed.mockReset();
-  mocks.compat.doGenerate.mockReset();
+let ProviderError: typeof ProviderErrorClass;
+let embeddingModelInfo: typeof GatewayModule.embeddingModelInfo;
+let gatewayEmbedder: typeof GatewayModule.gatewayEmbedder;
+let gatewayLanguageModel: typeof GatewayModule.gatewayLanguageModel;
+
+async function reloadGateway() {
+  vi.resetModules();
+  ({ ProviderError } = await import("../errors"));
+  ({ embeddingModelInfo, gatewayEmbedder, gatewayLanguageModel } = await import("./gateway"));
+}
+
+beforeEach(async () => {
+  for (const bucket of [mocks.google, mocks.compat]) {
+    bucket.doEmbed.mockReset();
+    bucket.doGenerate.mockReset();
+    bucket.settings.length = 0;
+    bucket.embeddingModelIds.length = 0;
+    bucket.languageModelIds.length = 0;
+  }
   mocks.getEnv.mockReset();
   mocks.getEnv.mockReturnValue(googleOnlyEnv);
   logSpies = (["log", "warn", "error"] as const).map((method) =>
     vi.spyOn(console, method).mockImplementation(() => {}),
   );
   warnSpy = logSpies[1];
+  await reloadGateway();
 });
 
 afterEach(() => {
@@ -187,24 +192,25 @@ describe("gateway registry", () => {
   });
 
   it("omits openai-compatible from the registry when its env vars are unset and registers it when set (TC1, TC4)", async () => {
-    const compatCountBefore = mocks.compat.settings.length;
-    mocks.getEnv.mockReturnValue({ ...googleOnlyEnv, GEMINI_API_KEY: "fake-gemini-key-only" });
     mocks.google.doGenerate.mockResolvedValue(generateResult("ok", 2));
 
     await gatewayLanguageModel.generate({ system: SYSTEM, prompt: QUESTION });
 
-    expect(mocks.compat.settings).toHaveLength(compatCountBefore);
+    expect(mocks.compat.settings).toHaveLength(0);
 
     mocks.getEnv.mockReturnValue(compatWithFallbackEnv);
+    await reloadGateway();
     mocks.compat.doGenerate.mockResolvedValue(generateResult("ok", 2));
 
     await gatewayLanguageModel.generate({ system: SYSTEM, prompt: QUESTION });
 
-    expect(mocks.compat.settings).toContainEqual({
-      name: "openai-compatible",
-      baseURL: FAKE_COMPAT_URL,
-      apiKey: FAKE_COMPAT_KEY,
-    });
+    expect(mocks.compat.settings).toEqual([
+      {
+        name: "openai-compatible",
+        baseURL: FAKE_COMPAT_URL,
+        apiKey: FAKE_COMPAT_KEY,
+      },
+    ]);
     expect(mocks.compat.languageModelIds).toContain("llama-3.3-70b-versatile");
   });
 
@@ -397,8 +403,9 @@ describe("gatewayLanguageModel", () => {
 });
 
 describe("gatewayLanguageModel with fallback", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     mocks.getEnv.mockReturnValue(compatWithFallbackEnv);
+    await reloadGateway();
   });
 
   it("returns the primary response without calling fallback or logging warnings (TC4)", async () => {
@@ -434,6 +441,7 @@ describe("gatewayLanguageModel with fallback", () => {
       }),
     ]);
     expect("status" in warnEntries()[0]).toBe(false);
+    expect("error" in warnEntries()[0]).toBe(false);
     expect(logged()).not.toContain("ai call failed");
   });
 
@@ -459,6 +467,7 @@ describe("gatewayLanguageModel with fallback", () => {
           fallbackModel: compatWithFallbackEnv.AI_CHAT_FALLBACK_MODEL,
           kind: "failure",
           status: statusCode,
+          error: "AI_APICallError",
         }),
       ]);
       expect(logged()).not.toContain("ai call failed");
@@ -481,6 +490,7 @@ describe("gatewayLanguageModel with fallback", () => {
         primaryModel: compatWithFallbackEnv.AI_CHAT_MODEL,
         fallbackModel: compatWithFallbackEnv.AI_CHAT_FALLBACK_MODEL,
         kind: "failure",
+        error: "TypeError",
       }),
     ]);
     expect("status" in warnEntries()[0]).toBe(false);
@@ -504,6 +514,7 @@ describe("gatewayLanguageModel with fallback", () => {
           primaryModel: compatWithFallbackEnv.AI_CHAT_MODEL,
           fallbackModel: compatWithFallbackEnv.AI_CHAT_FALLBACK_MODEL,
           kind: "failure",
+          error: "EmptyResponse",
         }),
       ]);
       expect("status" in warnEntries()[0]).toBe(false);

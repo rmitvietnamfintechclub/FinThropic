@@ -58,5 +58,6 @@ Open points:
   the Head of Technology before enabling Preview/Production or sending restricted club data (until then, local machine
   with fake test files or approved documents only; never set in Vercel Preview or Production).
 - **Q2 (Timeout choice):** Keep `AI_TIMEOUT_MS = 15_000` (15 s) per attempt (primary 1 attempt <= 15 s, fallback up to
-  ~31 s, total worst case ~46 s). Verified with 10 sequential synthetic Q&A calls (`AI_CHAT_FALLBACK_MODEL` unset):
-  `min = 1306 ms`, `p50 = 1668 ms`, `p95 = 2741 ms`, `max = 3851 ms` (well below 15,000 ms).
+  ~31 s, total worst case ~46 s). Verified with 10 sequential full 6-passage RAG prompts built from `fixtures/public/`
+  using `SYSTEM_PROMPT` + `buildPrompt` (`2,924–3,205` chars, `832–895` tokens/call, `AI_CHAT_FALLBACK_MODEL` unset):
+  `min = 1548 ms`, `p50 = 1808 ms`, `p95 = 2723 ms`, `max = 3504 ms` (well below `15,000 ms`).

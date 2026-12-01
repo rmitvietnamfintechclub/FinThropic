@@ -159,7 +159,7 @@ function canonicalNumberToken(token: string): string {
 function tokenizeNormalized(value: string): string[] {
   const rawTokens =
     normalizeText(value).match(
-      /(?<![\p{L}\p{N}])-[0-9]+(?:[.,][0-9]+)*%?|[0-9]+(?:[.,][0-9]+)*%?|\p{L}+/gu,
+      /(?<![\p{L}\p{N}%])-[0-9]+(?:[.,][0-9]+)*%?|[0-9]+(?:[.,][0-9]+)*%?|\p{L}+/gu,
     ) ?? [];
   return rawTokens.map(canonicalNumberToken);
 }

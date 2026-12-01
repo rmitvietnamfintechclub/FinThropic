@@ -24,3 +24,16 @@ export const RRF_K = 60;
 
 /** Maximum post-fusion chunks passed to generation, balancing context recall against prompt noise. */
 export const MERGED_CONTEXT_LIMIT = 6;
+
+/**
+ * How many earlier conversation turns (user + assistant pairs, i.e. `2 * turns` messages)
+ * `createRewriteFollowUpStep` includes when turning a follow-up into a standalone question.
+ * Recommendation from #146; benchmark against 1 turn and full history in #148.
+ */
+export const REWRITE_HISTORY_TURNS = 3;
+
+/**
+ * Maximum time in milliseconds `createRewriteFollowUpStep` waits before falling back to the
+ * original question so a stalled language model does not block retrieval.
+ */
+export const REWRITE_TIMEOUT_MS = 5_000;

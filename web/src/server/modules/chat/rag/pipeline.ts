@@ -8,7 +8,7 @@ import { createEmbedQuestionStep } from "./steps/embedQuestion.step";
 import { createGenerateStep } from "./steps/generate.step";
 import { mergeRrfStep } from "./steps/mergeRrf.step";
 import { rerankStep } from "./steps/rerank.step";
-import { rewriteFollowUpStep } from "./steps/rewriteFollowUp.step";
+import { createRewriteFollowUpStep } from "./steps/rewriteFollowUp.step";
 import { createSearchStep } from "./steps/search.step";
 import { sessionStep } from "./steps/session.step";
 import { streamStep } from "./steps/stream.step";
@@ -25,7 +25,7 @@ export interface RagPipelineDeps {
 export function createRagSteps(deps: RagPipelineDeps): RagStep[] {
   return [
     sessionStep,
-    rewriteFollowUpStep,
+    createRewriteFollowUpStep(deps.languageModel),
     createEmbedQuestionStep(deps.embedder),
     createSearchStep(deps.getSearchRepository),
     mergeRrfStep,

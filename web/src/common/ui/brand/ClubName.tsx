@@ -1,6 +1,6 @@
 // "RMIT Vietnam FinTech Club", coloured like the club logo: "Fin" gold, "Tech Club" navy, the rest
 // ink. A brand-name exception to the theme rules (docs/design/THEME.md): use it for this name only.
-// Used beside the mark in the header. `partClassName` decides how the two parts wrap.
+// Used beside the mark in the brand header. `partClassName` decides how the two parts wrap.
 export function ClubName({ partClassName }: { partClassName: string }) {
   return (
     <>

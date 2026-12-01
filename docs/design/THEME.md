@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.13, 1 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Version 1.18, 1 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -247,6 +247,55 @@ Get the Project Leader's agreement before a pull request applies this theme. A l
 | A vector or large FinThropic logo | PNG cut from the video |
 | A pause control for the floating logo | None; it stops for reduced motion only |
 
+## Sling Button (sign-in page only)
+
+Adapted from React Bits (`common/ui/SlingButton.tsx`); no added package.
+
+| Part | Value |
+| --- | --- |
+| Pad | 64 px circle, navy `#020D65`, white icon |
+| Ring around it | pale gold `#F6EAD0`; a gold arc grows as you pull |
+| Bands | `#4A5290`, turning gold |
+| Pull | arms at 44 px, never past 120 px, springs back; gold dots fly the other way |
+| Arrow | points right at rest; while pulled, turns to point at the middle of the ring, then eases back (360 ms) |
+| Words under it | "Sign in" only |
+| Use | click, tap or Enter submits as usual; pull and release also submits |
+| Reduced motion | no dots, no spring; the pad returns at once |
+| Focus | 2 px ink outline outside the ring |
+
+The welcome page keeps the Specular Button.
+
+## Sign-in progress logo
+
+| Part | Value |
+| --- | --- |
+| Empty | the logo as a black silhouette at 10% (depth layers 3%) |
+| Fill | full colour rising from the bottom: 0%, 50%, 100% of the logo's height |
+| Level | eases to its new height in about 1.4 s; instant with reduced motion |
+| Surface | two waves moving against each other, 1.8% of the height when calm and up to 3.6% while rising; a second wave at 45% opacity sits 1.4% higher |
+| Flow | pale wave-shaped bands (white, 28%) drift sideways every 3.6 s inside the colour, also when full |
+| Reduced motion | flat surface, no drifting bands |
+| Width | 10 rem on phones, 14 rem from 640 px, 28 rem from 1024 px, 36 rem from 1280 px |
+
+The welcome logo has no empty state.
+
+## Toasts (all pages)
+
+Adapted from React Bits Swipe Toast (`common/ui/toast/`); no added package.
+
+| Part | Value |
+| --- | --- |
+| Card | ink `#171717`, white title, extra lines white at 75%, 12 px radius, soft shadow, 356 px wide |
+| Icons | error `#FCA5A5`, information gold `#E4B550`, success `#86EFAC` (light tints, for the dark card) |
+| Time line | 2 px gold, burning down; pauses with the timer |
+| Motion | slides up in 400 ms, down on close; reduced motion fades only |
+
+## Shared by the guest pages
+
+The pieces used by both the welcome and sign-in pages live in `web/src/common/ui/brand/`: the glass header, the three-colour club name, the floating logo, the slide-in reveals (`brand.css`), the button look and the headline artwork.
+
+**Form fields:** 48 px high, white, control border, 16 px text, ink focus outline; errors in the error colour under the field.
+
 ## Changes
 
 | Date | Change |
@@ -265,3 +314,8 @@ Get the Project Leader's agreement before a pull request applies this theme. A l
 | 2026-12-01 | Version 1.11: gold glass header |
 | 2026-12-01 | Version 1.12: hero card and Spotlight Card removed; larger floating logo |
 | 2026-12-01 | Version 1.13: gold removed from the glass header |
+| 2026-12-01 | Version 1.14: shared brand pieces and form fields |
+| 2026-12-01 | Version 1.15: Sling Button for sign-in |
+| 2026-12-01 | Version 1.16: sign-in progress logo |
+| 2026-12-01 | Version 1.17: water fill from the bottom |
+| 2026-12-01 | Version 1.18: Swipe Toast |

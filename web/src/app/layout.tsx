@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { IntroSplash } from "@/common/ui/IntroSplash";
+import { Toaster } from "@/common/ui/toast/Toaster";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -34,6 +35,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <IntroSplash src="/brand/finthropic-logo-reveal.mp4" />
         {children}
+        {/* Every toast on the site appears here: call toast.show() from client code. */}
+        <Toaster />
       </body>
     </html>
   );

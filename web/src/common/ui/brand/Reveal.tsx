@@ -1,7 +1,8 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { useReveal } from "../useWelcome.hook";
+import { useReveal } from "./useReveal";
+import "./brand.css";
 
 const motion = (delay: number, y?: number) =>
   ({
@@ -23,7 +24,7 @@ export function Reveal({
 }) {
   const ref = useReveal<HTMLDivElement>();
   return (
-    <div ref={ref} className={`welcome-reveal ${className}`} style={motion(delay, y)}>
+    <div ref={ref} className={`brand-reveal ${className}`} style={motion(delay, y)}>
       {children}
     </div>
   );
@@ -57,7 +58,7 @@ export function RevealText({
     <Heading ref={ref} className={className}>
       {parts.map((part, index) => (
         <span key={index} className={block ? "block" : undefined}>
-          <span className={`welcome-part ${index >= mutedFrom ? "text-ink-muted" : ""}`}>
+          <span className={`brand-part ${index >= mutedFrom ? "text-ink-muted" : ""}`}>
             <span style={motion(delay + index * stagger)}>{part}</span>
           </span>{" "}
         </span>

@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.15, 1 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.21, 1 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -114,8 +114,25 @@ Use shadcn/ui (`base-nova`) from `web/src/common/ui/` (ADR 0006). To change one 
 | Table | White, divider lines, ink text |
 | Status badge | Icon and word together: Uploading, Processing, Ready, Failed; Active, Deactivated |
 | Access level badge | Word: Member or EBMB |
-| Error message | Error colour with icon, on white, next to what failed |
+| Message after an action | **Swipe Toast** (every page): see "Toasts" below |
+| Field in error | Red border, with a description for screen readers; the words are in a toast |
+| Lasting page state | In the page, where it belongs: empty lists, "not available" answers, refused sources, loading |
 | Dialog and sheet | White, with shadow; focus stays inside and returns on close |
+
+## Toasts
+
+**Every message that reports the result of an action uses the Swipe Toast, on every page** (Frontend 3). Use `toast.show()` from `web/src/common/ui/toast/toastStore.ts`; the one `<Toaster />` is in the root layout. Do not build another alert box.
+
+| Rule | Behaviour |
+| --- | --- |
+| Where | bottom right; along the bottom on phones |
+| Tones | `error` (announced at once), `info` and `success` (announced politely); each has its own icon |
+| Time | `duration` in ms, with a burning gold line; 0 stays until closed |
+| Closing | close button, swipe or flick down, Escape; pauses on hover, focus and a hidden tab |
+| Same `id` | replaces the toast on screen and restarts its time |
+| Not for | lasting states (see Components), or anything the person must act on later |
+
+**Open:** a toast that disappears by itself can be missed. Anything important should stay (`duration: 0`).
 
 ## Answers and citations
 
@@ -208,6 +225,50 @@ To check a local server, use `/api/health`; the welcome page shows no status.
 
 **Status:** layout built with the theme. AC2 is **not** built: it needs sessions (PBI-042). The AC3 Lighthouse score is not yet measured.
 
+## Page specification: sign-in, `/sign-in`
+
+Sources: #24 (PBI-042), #125, #127, and the sign-in frame of the team's Claude Design wireframe (not recorded as approved).
+
+**Layout:** the clear glass header, whose club name links back to `/`. From 1024 px, two columns: the form card on the left and the large floating logo on the right. Below that, a small logo sits above the card. No pointer trail, so nothing passes behind the form.
+
+**The logo is a progress bar** (unlike the welcome logo, which is always full colour). It floats as an empty pale silhouette. Colour **rises from the bottom, like a growing tree**, with a surface that **waves like water**:
+
+| Fields finished | Logo |
+| --- | --- |
+| none | empty |
+| one (normally the email) | half in colour |
+| both | full colour |
+
+A field is **finished** when its value is acceptable (a well-formed email; a non-empty password) and the person pauses for 0.7 s or leaves the field, or sends the form. Making a field unacceptable empties its half again. Each field is worth half, in either order. Full colour means the form is complete, **not that the sign-in succeeded**; after wrong details the password is cleared and the logo returns to half. The logo is decoration: nothing depends on it.
+
+**Card** (white, divider edge, 32 px radius): Masked Heading "Sign in to / FinThropic" ("Sign in" navy), "Use your club account.", email, password with a show and hide control, **Sling Button** with "Sign in" under it (no other instruction text), and "Accounts are created by the club's Executive Board." **No register link.**
+
+All messages below are toasts; there is no message box in the card.
+
+| State | What the person sees | Fields |
+| --- | --- | --- |
+| Empty | the form | empty |
+| Missing or malformed | "Enter an email like name@rmit.edu.vn." / "Enter your password." in one toast titled "Check your details" for **3 seconds**, or until a field changes; the red borders go with it; focus goes to the first | kept |
+| Loading | spinner on the pad, "Signing in…" under it, button disabled; fields read only | kept |
+| Wrong details (400, 401) | "Email or password is wrong." The same for an unknown email | email kept, password cleared and focused |
+| Too many attempts (429) | "Too many attempts. Try again in N minutes." from `Retry-After`; button disabled until then. Without the header: "…in a few minutes.", button usable | email kept, password cleared |
+| Deactivated (403) | "This account is no longer active. If you think this is a mistake, contact a club admin." in an information toast | email kept, password cleared |
+| Service down (anything else, or no answer) | "Sign-in isn't available right now. Try again in a minute." | both kept |
+
+**Clearing messages:** changing either field removes field messages and server messages at once. The one exception is a timed "too many attempts" lock, whose message stays while the button is disabled. Only the missing or malformed messages also disappear after 3 seconds.
+
+**Open:** a message that disappears after 3 seconds can be missed, especially with a screen reader or zoom. Check it in the accessibility review (#127).
+
+Success: Member and EBMB go to `/chat`, Admin to `/admin`.
+
+**Not built:** "Forgot password?" (the wireframe shows it; `/forgot-password` is #238 and does not exist, so there is no link yet). The sign-in route itself (#107) does not exist, so **every real attempt currently shows "Sign-in isn't available"**. Redirecting signed-out visitors from `/chat` and `/admin` is #126.
+
+**Open:**
+
+- The request and response in `web/src/contracts/auth.dto.ts` are proposed; agree them with the owner of #107 and the Project Leader.
+- `docs/ENDPOINTS.md` says a deactivated account gets 401; the wireframe expects 403 to show its own message. With 401 the person sees "Email or password is wrong." The server must send 403 only after a correct password.
+- #125 asks for the shadcn `Button`; the page uses the Sling Button (Frontend 3's choice).
+
 ## Wireframe rules (#210 and #211)
 
 - Greyscale, no brand colours; shadcn/ui kit components, or each element named after its shadcn component.
@@ -238,3 +299,9 @@ Built screens must match the approved wireframe at 360 px and 1280 px. A differe
 | 2026-12-01 | Version 1.13: yellow hero card removed; larger floating logo |
 | 2026-12-01 | Version 1.14: gold removed from the glass header |
 | 2026-12-01 | Version 1.15: the address is `/` only; in-page links and anchors removed |
+| 2026-12-01 | Version 1.16: sign-in page; brand pieces shared by the guest pages |
+| 2026-12-01 | Version 1.17: Sling Button on the sign-in page |
+| 2026-12-01 | Version 1.18: hint under the sign-in button removed; format messages last 3 seconds; edits clear messages |
+| 2026-12-01 | Version 1.19: the sign-in logo fills with colour as the fields are finished |
+| 2026-12-01 | Version 1.20: the colour rises from the bottom with a water-wave surface and flowing bands |
+| 2026-12-01 | Version 1.21: Swipe Toast for every message on the site |

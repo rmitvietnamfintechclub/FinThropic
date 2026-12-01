@@ -1,6 +1,6 @@
 import type { SpecularButtonProps } from "@/common/ui/SpecularButton";
 
-// One look for every button on the welcome page (docs/design/THEME.md): React Bits Specular
+// One look for the buttons of the guest pages (docs/design/THEME.md): React Bits Specular
 // Button on a solid navy body with a gold light along its rim. White text and icons.
 export const NAVY_SPECULAR = {
   tint: "#020d65",

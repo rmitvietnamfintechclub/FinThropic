@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import SpecularButton from "@/common/ui/SpecularButton";
-import { BUTTON_BASE, NAVY_SPECULAR } from "./buttonStyle";
+import { BUTTON_BASE, NAVY_SPECULAR } from "@/common/ui/brand/buttonStyle";
 
 /** A link that looks like the page's button, with an arrow badge. It stays a real link. */
 export function PillLink({ href, children }: { href: string; children: string }) {

@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Welcome } from ".";
-import { formatClock } from "./useWelcome.hook";
+import { formatClock } from "@/common/ui/brand/useClock";
 
 afterEach(cleanup);
 

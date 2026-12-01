@@ -1,49 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
 
 // State and effects of the welcome package. No JSX.
-
-/** Calls `onReady` once the logo intro (common/ui/IntroSplash) has finished or was skipped. */
-function afterIntro(onReady: () => void): () => void {
-  const playing = () =>
-    document.documentElement.dataset.intro === "play" &&
-    document.querySelector('[data-testid="intro-splash"][data-phase="on"]') !== null;
-  if (!playing()) {
-    onReady();
-    return () => {};
-  }
-  const observer = new MutationObserver(() => {
-    if (playing()) return;
-    observer.disconnect();
-    onReady();
-  });
-  observer.observe(document.body, { subtree: true, childList: true, attributes: true });
-  return () => observer.disconnect();
-}
-
-/** Sets `data-shown` once the element scrolls into view; the CSS module does the motion. */
-export function useReveal<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    let observer: IntersectionObserver | undefined;
-    const stopWaiting = afterIntro(() => {
-      observer = new IntersectionObserver((entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        element.dataset.shown = "true";
-        observer?.disconnect();
-      });
-      observer.observe(element);
-    });
-    return () => {
-      stopWaiting();
-      observer?.disconnect();
-    };
-  }, []);
-  return ref;
-}
 
 /**
  * The welcome page lives at "/" only: it has no in-page links, and a "#..." left over from an old
@@ -61,29 +20,6 @@ export function useCleanAddress() {
     window.addEventListener("hashchange", clean);
     return () => window.removeEventListener("hashchange", clean);
   }, []);
-}
-
-/** "9:41am, 1 December 2026" in the visitor's own time zone. */
-export function formatClock(date: Date): string {
-  const hours = date.getHours();
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  const month = date.toLocaleString("en-GB", { month: "long" });
-  const time = `${hours % 12 || 12}:${minutes}${hours < 12 ? "am" : "pm"}`;
-  return `${time}, ${date.getDate()} ${month} ${date.getFullYear()}`;
-}
-
-function everySecond(onTick: () => void) {
-  const timer = window.setInterval(onTick, 1000);
-  return () => window.clearInterval(timer);
-}
-
-/** Empty on the server, so the prerendered page never shows a wrong time. */
-export function useClock(): string {
-  return useSyncExternalStore(
-    everySecond,
-    () => formatClock(new Date()),
-    () => "",
-  );
 }
 
 const BRUSH_RADIUS = 143;

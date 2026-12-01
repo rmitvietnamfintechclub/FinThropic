@@ -7,7 +7,8 @@ licence of the rest of the repository.
 
 Source: <https://github.com/DavidHDev/react-bits> (components from <https://reactbits.dev>).
 
-Files: `web/src/common/ui/SpecularButton.tsx`, and
+Files: `web/src/common/ui/SpecularButton.tsx`,
+`web/src/common/ui/SlingButton.tsx` and `web/src/common/ui/toast/SwipeToast.tsx` (adapted), and
 `web/src/common/ui/MaskedHeading.tsx` and `web/src/common/ui/GlassSurface.tsx` (both adapted).
 
 Use them only as part of this application. Do not sell, sublicense or redistribute them as

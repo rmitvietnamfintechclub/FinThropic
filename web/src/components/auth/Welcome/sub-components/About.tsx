@@ -1,4 +1,4 @@
-import { Reveal, RevealText } from "./Reveal";
+import { Reveal, RevealText } from "@/common/ui/brand/Reveal";
 
 const LEAD = "FinThropic is for the questions members really ask,";
 const REST = "with answers you can trace back to the club's own documents.";

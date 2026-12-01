@@ -344,7 +344,7 @@ describe("eval metrics (PBI-013.2)", () => {
   });
 
   it.each([
-    // Bilingual decimal points vs commas, percentages, trailing zeroes, thousands grouping, and mixed formats.
+    // Bilingual decimal points vs commas, percentages, signs, significant trailing zeros, thousands grouping, and mixed formats.
     ["Mức phí là 1,5 triệu [1].", "1.5 triệu", true],
     ["Mức phí là 1.5 triệu [1].", "1,5 triệu", true],
     ["Lãi suất 2,5% [1].", "2.5%", true],
@@ -356,8 +356,22 @@ describe("eval metrics (PBI-013.2)", () => {
     ["Limit is 1250.5 USD [1].", "1.250,5 USD", true],
     ["Weight is 0,125 kg [1].", "0.125 kg", true],
     ["Weight is 0,125 kg [1].", "125 kg", false],
-    ["Mức phí là 1.50 triệu [1].", "1,5 triệu", true],
+    ["Mức phí là 1.50 triệu [1].", "1,5 triệu", false],
+    ["Mức phí là 1,50 triệu [1].", "1.50 triệu", true],
     ["Bonus is 1000,125 pts [1].", "1000.125 pts", true],
+    // Signs, Unicode minus, hyphenated ranges, and distinct trailing decimal zeros.
+    ["Return is -5% [1].", "5%", false],
+    ["Return is -5% [1].", "-5%", true],
+    ["Return is \u22125% [1].", "-5%", true],
+    ["Balance changed by -50 [1].", "50", false],
+    ["Balance changed by -50 [1].", "-50", true],
+    ["Net loss is -1.250,5 USD [1].", "-1,250.5 USD", true],
+    ["Report covers 2024-2025 [1].", "2025", true],
+    ["Report covers 2024-2025 [1].", "-2025", false],
+    ["Version 3.10 is live [1].", "3.1", false],
+    ["Version 4.10 is live [1].", "4.1", false],
+    ["Version 3.1 is live [1].", "3.10", false],
+    ["Limit is 2.0 million [1].", "2", false],
     // Opaque multi-part versions, malformed mixed separators, dates, and separated lists.
     ["See section 2.3.1 [1].", "3.1", false],
     ["See section 2.3.1 [1].", "231", false],

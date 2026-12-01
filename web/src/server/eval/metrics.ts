@@ -92,18 +92,17 @@ const DATE_LIKE_REGEX = /^[0-9]{1,2}[.,][0-9]{1,2}[.,][0-9]{4}$/;
 
 function normalizeText(value: string): string {
   return foldDiacritics(value.replaceAll(CITATION_MARKER_REGEX, " "))
+    .replaceAll("\u2212", "-")
     .replaceAll(/(\d)\s+%/g, "$1%")
     .replaceAll(/\s+/g, " ")
     .trim();
 }
 
-function trimTrailingDecimalZeros(value: string): string {
-  return value.replace(/(\.\d*?[1-9])0+$/, "$1");
-}
-
 function canonicalNumberToken(token: string): string {
-  const hasPercent = token.endsWith("%");
-  const body = hasPercent ? token.slice(0, -1) : token;
+  const sign = token.startsWith("-") ? "-" : "";
+  const unsigned = sign ? token.slice(1) : token;
+  const hasPercent = unsigned.endsWith("%");
+  const body = hasPercent ? unsigned.slice(0, -1) : unsigned;
   if (!NUMBER_BODY_REGEX.test(body) || DATE_LIKE_REGEX.test(body)) {
     return token;
   }
@@ -129,11 +128,11 @@ function canonicalNumberToken(token: string): string {
     parts.slice(1).every((part) => part.length === 3) &&
     new Set(separators).size === 1;
   if (isPureGrouping) {
-    return `${parts.join("")}${suffix}`;
+    return `${sign}${parts.join("")}${suffix}`;
   }
 
   if (separators.length === 1) {
-    return `${trimTrailingDecimalZeros(`${first}.${last}`)}${suffix}`;
+    return `${sign}${first}.${last}${suffix}`;
   }
 
   const grouping = parts.slice(0, -1);
@@ -151,14 +150,17 @@ function canonicalNumberToken(token: string): string {
     groupSeps[0] !== decimalSep &&
     last.length > 0;
   if (isMixedGroupingAndDecimal) {
-    return `${trimTrailingDecimalZeros(`${grouping.join("")}.${last}`)}${suffix}`;
+    return `${sign}${grouping.join("")}.${last}${suffix}`;
   }
 
   return token;
 }
 
 function tokenizeNormalized(value: string): string[] {
-  const rawTokens = normalizeText(value).match(/[0-9]+(?:[.,][0-9]+)*%?|\p{L}+/gu) ?? [];
+  const rawTokens =
+    normalizeText(value).match(
+      /(?<![\p{L}\p{N}])-[0-9]+(?:[.,][0-9]+)*%?|[0-9]+(?:[.,][0-9]+)*%?|\p{L}+/gu,
+    ) ?? [];
   return rawTokens.map(canonicalNumberToken);
 }
 

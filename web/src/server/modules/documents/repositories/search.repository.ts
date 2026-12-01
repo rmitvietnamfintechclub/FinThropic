@@ -1,7 +1,27 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/server/config/database.types";
-import type { ChunkMatch, SearchRepository } from "../interfaces/documents.interface";
+import type {
+  ChunkMatch,
+  KeywordChunkMatch,
+  SearchRepository,
+} from "../interfaces/documents.interface";
+
+function baseMatchFields(row: {
+  chunk_id: string;
+  document_id: string;
+  document_name: string;
+  chunk_text: string;
+  page: number;
+}) {
+  return {
+    chunkId: row.chunk_id,
+    documentId: row.document_id,
+    documentName: row.document_name,
+    text: row.chunk_text,
+    page: row.page,
+  };
+}
 
 // Repository: the only layer that talks to the database. No business rules here.
 // The client must be the signed-in person's (createUserClient): the search functions are
@@ -17,13 +37,15 @@ export class SupabaseSearchRepository implements SearchRepository {
       match_count: limit,
     });
     if (error) throw new Error(`search_chunks_vector failed: ${error.message}`);
-    return (data ?? []).map((row) => ({
-      chunkId: row.chunk_id,
-      documentId: row.document_id,
-      documentName: row.document_name,
-      text: row.chunk_text,
-      page: row.page,
-      score: row.similarity,
-    }));
+    return (data ?? []).map((row) => ({ ...baseMatchFields(row), score: row.similarity }));
+  }
+
+  async searchKeyword(query: string, limit: number): Promise<KeywordChunkMatch[]> {
+    const { data, error } = await this.db.rpc("search_chunks_keyword", {
+      query,
+      match_count: limit,
+    });
+    if (error) throw new Error(`search_chunks_keyword failed: ${error.message}`);
+    return (data ?? []).map((row) => ({ ...baseMatchFields(row), keywordRank: row.keyword_rank }));
   }
 }

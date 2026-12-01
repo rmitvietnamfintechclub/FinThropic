@@ -1,15 +1,29 @@
 import "server-only";
 import type { SearchRepository } from "@/server/modules/documents";
-import { VECTOR_SEARCH_LIMIT } from "../../constants/chat.constants";
-import type { RagContext, RagStep } from "../types";
+import { KEYWORD_SEARCH_LIMIT, VECTOR_SEARCH_LIMIT } from "../../constants/chat.constants";
+import type { KeywordMatch, RagChunk, RagContext, RagStep } from "../types";
+
+function pickPassageFields(match: {
+  chunkId: string;
+  documentName: string;
+  text: string;
+  page: number;
+}) {
+  return {
+    chunkId: match.chunkId,
+    documentName: match.documentName,
+    text: match.text,
+    page: match.page,
+  };
+}
 
 /**
- * Vector search and keyword search, both with the access filter inside the SQL.
+ * Vector search and keyword search in parallel, both with the access filter inside the SQL.
  *
- * Owner: AI/RAG 3. PBI-009.
- * Vector search runs now (#66, wired in #69). Keyword search, the second ranked list and the
- * access-filter test come with PBI-009.3 (#85); the RRF merge with PBI-009.2 (#84).
- * `getRepository` is called once per question, so the database client is built per request.
+ * Owner: AI/RAG 3. PBI-009.3 (#85).
+ * Populates `vectorMatches` and `keywordMatches` via the `documents` module door so `mergeRrfStep`
+ * (#84) can fuse them and cap the prompt context. `getRepository` is called once per question so
+ * the database client is built per request.
  */
 export function createSearchStep(getRepository: () => SearchRepository): RagStep {
   return {
@@ -18,19 +32,24 @@ export function createSearchStep(getRepository: () => SearchRepository): RagStep
       if (ctx.questionEmbedding === undefined) {
         throw new Error("search needs the question embedding: run embedQuestion first");
       }
-      const matches = await getRepository().searchVector(
-        ctx.questionEmbedding,
-        VECTOR_SEARCH_LIMIT,
-      );
+      const repository = getRepository();
+      const query = ctx.rewritten ?? ctx.question;
+      const [vectorResults, keywordResults] = await Promise.all([
+        repository.searchVector(ctx.questionEmbedding, VECTOR_SEARCH_LIMIT),
+        repository.searchKeyword(query, KEYWORD_SEARCH_LIMIT),
+      ]);
+      const vectorMatches: RagChunk[] = vectorResults.map((m) => ({
+        ...pickPassageFields(m),
+        score: m.score,
+      }));
+      const keywordMatches: KeywordMatch[] = keywordResults.map((m) => ({
+        ...pickPassageFields(m),
+        keywordRank: m.keywordRank,
+      }));
       return {
         ...ctx,
-        chunks: matches.map(({ chunkId, documentName, text, page, score }) => ({
-          chunkId,
-          documentName,
-          text,
-          page,
-          score,
-        })),
+        vectorMatches,
+        keywordMatches,
       };
     },
   };

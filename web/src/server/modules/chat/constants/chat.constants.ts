@@ -10,8 +10,14 @@ export const FALLBACK_REPLY = "I could not find this in the club documents.";
  */
 export const RELEVANCE_THRESHOLD = 0.5;
 
-/** How many chunks vector search returns for one question (the SQL function allows 1 to 50). */
-export const VECTOR_SEARCH_LIMIT = 8;
+/**
+ * Candidate count per branch (SQL functions allow 1 to 50). Fetching 20 from vector and keyword
+ * gives RRF enough rank intersection before `mergeRrfStep` slices down to `MERGED_CONTEXT_LIMIT`.
+ */
+export const VECTOR_SEARCH_LIMIT = 20;
+
+/** Candidate count for keyword search (matches `VECTOR_SEARCH_LIMIT`, SQL allows 1 to 50). */
+export const KEYWORD_SEARCH_LIMIT = 20;
 
 /** Reciprocal Rank Fusion smoothing constant (PBI-009 AC2): score = sum of 1 / (RRF_K + rank). */
 export const RRF_K = 60;

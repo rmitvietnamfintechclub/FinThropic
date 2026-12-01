@@ -4,12 +4,12 @@ import os
 
 EMBEDDING_DIMENSIONS = 768
 PIPELINE_VERSION = (
-    "v3"  # S2 tuning (#220): 300-token chunk target with 10% overlap so v2 chunks re-index
+    "v3"  # S2 tuning (#220): 300-token chunk target with 20% overlap so v2 chunks re-index
 )
 EMBEDDING_BATCH_SIZE = 100  # texts per request, keeps the free-key quota simple
 EMBEDDING_MAX_ATTEMPTS = 3  # retries only 429/5xx; a bad request fails at once
 CHUNK_TARGET_TOKENS = 300
-CHUNK_OVERLAP_RATIO = 0.1  # share of the target repeated from the previous piece
+CHUNK_OVERLAP_RATIO = 0.2  # share of the target repeated from the previous piece
 CHARS_PER_TOKEN = 4  # approximation: the tokenizer is not a dependency, 300 tokens is ~1,200 chars
 MIN_CHUNK_TOKENS = 5  # a smaller leftover piece is appended to the piece before it
 LOW_TEXT_WORDS = 25  # a page with pictures and fewer words than this gets a warning

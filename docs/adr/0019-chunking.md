@@ -1,7 +1,7 @@
-# 0019 Chunk size and overlap tuned to 300 tokens and 10 percent
+# 0019 Chunk size and overlap tuned to 300 tokens and 20 percent
 
 Status: proposed
-Date: 2026-12-01   Decided by: AI/RAG 3 (Minh Long)
+Date: 2026-12-02   Decided by: AI/RAG 3 (Minh Long)
 
 ## Context
 
@@ -31,55 +31,67 @@ questions (`N01` to `N10`) without ever touching the 20 hold-out questions (`PBI
 
 ## Options
 
-We evaluated the 5 required configurations on the 4 canonical `Student Life Guidelines` PDFs only (`40` tuning plus `10`
-no-answer questions) using the pre-merge evaluation runner (`commit 2f570d380974`, before the `#280` to `#285` SQL
-keyword and top-6 fixes merged to `main`), with `google:gemini-embedding-001@768`, `k = 60`, and top-`6` context. These
-provisional numbers will be replaced before merge by a full-corpus re-run on `main` over the `472` downloaded
-supported EBMB files (`443` distinct by SHA-256: `422` parseable, of which `418` yield chunks and `4` produce `0`
-chunks, plus `21` skipped due to encryption, legacy Office format, or missing text layer; `5,158` chunks at `300` vs
-`3,450` at `500`):
+We evaluated all 5 required configurations on clean `main` (`commit 9bd590b`, including `#280` to `#285` and `#289`) over
+the `472` downloaded supported EBMB files deduplicated by SHA-256 to `443` distinct files (`422` parseable, of which
+`418` yield chunks and `4` produce `0` chunks, plus `21` skipped due to encryption, legacy Office formats, or missing
+PDF text) across the `40` tuning and `10` no-answer questions through the production Hybrid RRF pipeline
+(`google:gemini-embedding-001@768` + `google:gemini-3.5-flash-lite`, fallback unset, `k = 60`, top-`6` context):
 
-| Size / Overlap | Chunks | Avg chars | Recall@1 | Recall@5 | Recall@6 | MRR | KW zero-result |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **`300` / `10%`** | 149 | 943.1 | **55.0%** | **90.0%** | **90.0%** | **0.670** | 6/50 (12.0%) |
-| `500` / `10%` (baseline) | 105 | 1315.2 | 55.0% | 80.0% | 82.5% | 0.639 | 6/50 (12.0%) |
-| `800` / `10%` | 77 | 1727.9 | 52.5% | 77.5% | 82.5% | 0.610 | 6/50 (12.0%) |
-| `300` / `0%` | 149 | 890.4 | 52.5% | 87.5% | 90.0% | 0.658 | 6/50 (12.0%) |
-| `300` / `20%` | 149 | 1001.9 | 50.0% | 85.0% | 87.5% | 0.629 | 6/50 (12.0%) |
+| Size / Overlap | Chunks | Avg chars | Recall@1 | Recall@5 | Recall@6 | MRR | KW zero-result | Citations | Fallbacks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`300` / `20%` (chosen)** | 5,374 | 742.6 | 20.0% | **72.5%** | **72.5%** | 0.383 | 0/50 (0.0%) | **29/40 (72.5%)** | 8/10 (false: 2) |
+| `500` / `10%` (baseline) | 3,450 | 1045.4 | **27.5%** | 67.5% | 67.5% | **0.427** | 0/50 (0.0%) | 27/40 (67.5%) | 8/10 (false: 2) |
+| `300` / `10%` | 5,158 | 741.4 | 17.5% | 70.0% | 70.0% | 0.355 | 0/50 (0.0%) | 28/40 (70.0%) | 9/10 (false: 2) |
+| `800` / `10%` | 2,707 | 1292.2 | 25.0% | 57.5% | 60.0% | 0.381 | 0/50 (0.0%) | 24/40 (60.0%) | 10/10 (false: 2) |
+| `300` / `0%` | 4,727 | 770.0 | 22.5% | 72.5% | 72.5% | 0.408 | 0/50 (0.0%) | 27/40 (67.5%) | 9/10 (false: 2) |
 
-Provisional end-to-end comparison (`500 / 10%` vs `300 / 10%`) with `google:gemini-3.5-flash-lite` (fallback unset):
+End-to-end comparison on `main` (`9bd590b`, `500 / 10%` baseline vs `300 / 20%` chosen):
 
-- **`500` / `10%` (baseline):** `Recall@1 = 55.0%` (95% Wilson CI `[40%, 69%]`), `Correct citations = 32/40` (`80.0%`,
-  95% Wilson CI `[65%, 90%]`), `Correct fallbacks = 10/10` (`100.0%`, false fallbacks: `4`).
-- **`300` / `10%` (chosen):** `Recall@1 = 55.0%` (95% Wilson CI `[40%, 69%]`, equal to baseline),
-  `Correct citations = 36/40` (`90.0%`, `+10.0 pp`, 95% Wilson CI `[77%, 96%]`, overlapping baseline interval `[65%, 90%]`),
-  `Correct fallbacks = 10/10` (`100.0%`, false fallbacks: `1`). By language on `R@5`: `en` `17/18` (`94.4%`), `vi` with
-  diacritics `16/19` (`84.2%`), `vi` without diacritics `3/3` (`100.0%`).
-- **Per-question deltas (`eval:compare`):** `citations` had `5` improved (`T07`, `T12`, `T15`, `T19`, `T21`) and `1`
-  regressed (`T06`); `retrieval` had `9` improved (`T02`, `T07`, `T15`, `T19`, `T21`, `T31`, `T36`, `T37`, `T38`) and `5`
-  regressed (`T04`, `T05`, `T06`, `T12`, `T27`).
-
-- **Hypothesis:** Larger chunks (`500` to `800` tokens) pack multiple unrelated clauses per chunk, diluting cosine
-  similarity (`Recall@5` drops from `90.0%` to `80.0%` and `77.5%`).
-- **Hypothesis:** `0%` overlap hurts continuity across piece splits (`87.5%` `Recall@5`, `0.658` `MRR`), while `20%`
-  overlap repeats neighbouring noise (`85.0%` `Recall@5`, `0.629` `MRR`).
+- **`500` / `10%` (baseline):** `Recall@1 = 27.5%` (95% Wilson CI `[16%, 43%]`), `Recall@5 = 67.5%` (`[52%, 80%]`),
+  `Vector Recall@5 = 25/40` (`62.5%`), `MRR = 0.427`, `Correct citations = 27/40` (`67.5%`, 95% Wilson CI `[52%, 80%]`),
+  `Correct fallbacks = 8/10` (`80.0%`, false fallbacks: `2`).
+- **`300` / `20%` (chosen):** `Recall@1 = 20.0%` (`-7.5 pp`, 95% Wilson CI `[10%, 35%]`), `Recall@5 = 72.5%` (`+5.0 pp`,
+  95% Wilson CI `[57%, 84%]`), `Vector Recall@5 = 29/40` (`72.5%`, `+10.0 pp`), `MRR = 0.383` (`-0.044`),
+  `Correct citations = 29/40` (`72.5%`, `+5.0 pp`, 95% Wilson CI `[57%, 84%]`, overlapping `[52%, 80%]`),
+  `Correct fallbacks = 8/10` (`80.0%`, false fallbacks: `2`). By language on `R@5`: `en` `15/18` (`83.3%`), `vi` with
+  diacritics `13/19` (`68.4%`), `vi` without diacritics `1/3` (`33.3%`).
+- **Per-question deltas (`eval:compare`, `500 / 10% -> 300 / 20%`):** `citations` had `4` improved (`T08`, `T22`, `T33`,
+  `T38`) and `2` regressed (`T05`, `T37`); `retrieval` had `8` improved (`T04`, `T08`, `T11`, `T21`, `T22`, `T24`, `T33`,
+  `T38`) and `10` regressed (`T05`, `T09`, `T12`, `T16`, `T18`, `T27`, `T28`, `T34`, `T37`, `T40`); `fallbacks` had `N03`
+  improved and `N02` regressed.
+- **Overlap comparison at `300` tokens:** `300 / 20%` improves on `300 / 10%` in every retrieval and citation metric
+  (`+2.5 pp` `Recall@5`, `+2.5 pp` `Correct citations`, `+2.5 pp` `Recall@1`, `+0.028` `MRR`, and `+10.5 pp` on Vietnamese
+  questions with diacritics `11/19 -> 13/19`, trading `1` no-answer regression `N02`). While `300 / 0%` matches
+  `72.5%` `Recall@5` with `0.408` `MRR`, it drops `2` cited answers (`27/40` vs `29/40`, including rank-`1` misses on
+  `T13` and `T27`).
+- **Hypothesis (chunk size):** Larger chunks (`500` to `800` tokens) pack multiple unrelated clauses per chunk, lowering
+  vector `Recall@5` (`62.5%` at `500` and `70.0%` at `800` vs `72.5%` at `300`) and reducing top-`5` / top-`6` retrieval
+  and citation accuracy.
+- **Hypothesis (overlap):** `0%` overlap drops adjacent context across clause splits (`27/40` citations despite `29/40`
+  `Recall@5`), whereas `20%` overlap (`60` tokens) retains enough surrounding context so all `29/29` retrieved gold
+  top-`6` hits pass citation validation.
+- **Hypothesis (`MRR` and `Recall@1` on full corpus):** Across `418` chunked EBMB files, duplicate `.docx` versions of
+  club guidelines and large Vietnamese statutory files match keywords broadly and frequently rank `1` to `2` ahead of the
+  canonical gold PDF page (counted as rank misses for `MRR` and `Recall@1`), while top-`6` context still surfaces the
+  gold PDF chunk (`72.5%` `Recall@5` and `72.5%` `Correct citations`).
 
 ## Decision
 
-Set `CHUNK_TARGET_TOKENS = 300` (~`1,200` characters), keep `CHUNK_OVERLAP_RATIO = 0.1` (`30` overlap tokens), and bump
-`PIPELINE_VERSION` to `"v3"` in `ingest/config.py`, then re-index approved documents after the final `main` benchmark
-confirms these settings. Note that `parse_sheet.py` uses `BUDGET_BEFORE_OVERLAP_TOKENS`, so spreadsheet blocks drop
-from `450` to `270` tokens (spreadsheet impact was not covered in the PDF-only provisional sweep).
+Set `CHUNK_TARGET_TOKENS = 300` (~`1,200` characters), `CHUNK_OVERLAP_RATIO = 0.2` (`60` overlap tokens), and
+`PIPELINE_VERSION = "v3"` in `ingest/config.py`, then re-index approved documents on these values. Note that
+`parse_sheet.py` uses `BUDGET_BEFORE_OVERLAP_TOKENS`, so spreadsheet blocks drop from `450` tokens (at `500 / 10%`) to
+`240` tokens (increasing XLSX chunks across the EBMB corpus from `1,168` to `2,518`), while the tuning questions
+currently cover PDFs only.
 
 ## Consequences
 
-- **Provisional retrieval & citation gain (pre-fix runner, PDF-only):** `+10.0 pp` `Recall@5` (`80.0% -> 90.0%`),
-  `+0.031` `MRR` (`0.639 -> 0.670`), `+10.0 pp` citation accuracy (`80.0% -> 90.0%`), and false fallbacks reduced from
-  `4` to `1` across the `4` guideline PDFs.
-- **Index size & re-indexing:** increases chunk count by `41.9%` on the 4 guideline PDFs (`105 -> 149` chunks), within
-  sequential pgvector search latency for the MVP corpus, and bumping `PIPELINE_VERSION` to `"v3"` ensures existing `"v2"`
-  documents are re-chunked rather than skipped.
-- **Pre-fix observation to verify after `main` re-run:** at `commit 2f570d380974`, the remaining `4` Hybrid RRF misses at
-  `300 / 10%` (`T06`, `T17`, `T32`, `T33`) ranked in vector top-5 (`vecRank` `2` to `5`) and fell outside top-6 under the
-  pre-fix evaluation keyword query; verify whether `#280` to `#285` on `main` and the full EBMB sweep (`443` distinct
-  files, `422` parseable) resolve this before changing chunk size further.
+- **Retrieval & citation gain on `main` (`9bd590b`):** `+5.0 pp` `Recall@5` (`67.5% -> 72.5%`), `+10.0 pp` Vector
+  `Recall@5` (`62.5% -> 72.5%`), and `+5.0 pp` end-to-end citation accuracy (`67.5% -> 72.5%`), with `8/10` (`80.0%`)
+  correct fallbacks (`2` false fallbacks).
+- **Index size & re-indexing:** increases chunk count by `55.8%` across the `418` chunked EBMB files (`3,450 -> 5,374`
+  chunks), within sequential pgvector search latency for the MVP corpus, and bumping `PIPELINE_VERSION` to `"v3"`
+  ensures existing `"v2"` documents are re-chunked rather than skipped.
+- **Rank-1 tie-breaking & ingestion follow-up:** `.docx` guideline duplicates and `1` EBMB PDF that emitted `\x00` NUL
+  bytes in `3` to `4` chunks (stripped prior to PostgreSQL evaluation here) explain part of the rank-`1` gap and ingestion
+  edge cases; handle NUL-byte sanitization in `ingest/` and duplicate-ranking checks separately rather than changing chunk
+  boundaries further.

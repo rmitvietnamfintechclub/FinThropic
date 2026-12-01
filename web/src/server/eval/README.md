@@ -52,7 +52,7 @@ bun run eval:compare HEAD~1 HEAD
 bun run eval:compare ../fixtures/private/eval/results/run-a.json ../fixtures/private/eval/results/run-b.json
 ```
 
-`eval:compare` refuses differing question ID sets (even with `--allow-mismatch`), refuses differing `mode`, `models`, `promptVersion`, `inputs`, or `chunkCount` unless `--allow-mismatch` is passed, and prints full metadata, `dirty` status, two-sided 95% Wilson score confidence intervals for both runs, signed deltas, direction (`better`/`worse`/`same`), and improved/regressed question IDs.
+`eval:compare` refuses differing question ID sets (even with `--allow-mismatch`), refuses differing `mode`, `models`, `promptVersion`, `inputs`, or `chunkCount` unless `--allow-mismatch` is passed, picks the newest run by `createdAt` when a commit or git ref has multiple suffixed reruns (`-2.json`, `-3.json`, ...; pass an explicit path or `<commit>-2` to select a specific rerun), and prints full metadata, `dirty` status, two-sided 95% Wilson score confidence intervals for both runs, signed deltas, direction (`better`/`worse`/`same`), and improved/regressed question IDs.
 
 ## Unified `camelCase` JSONL schema
 

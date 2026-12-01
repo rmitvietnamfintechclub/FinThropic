@@ -335,6 +335,64 @@ describe("eval compare (#102)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }, 20_000);
+
+  it("resolves a commit or git ref to the newest rerun by createdAt while supporting explicit rerun refs", () => {
+    const dir = mkdtempSync(join(tmpdir(), "eval-rerun-"));
+    try {
+      const commit = "7b6d5f59918c25df9bebc1f2860f618a85b4e7c1";
+      const prefix = commit.slice(0, 12);
+      const run1Path = join(dir, `${prefix}.json`);
+      const run2Path = join(dir, `${prefix}-2.json`);
+      const run3Path = join(dir, `${prefix}-3.json`);
+
+      writeFileSync(
+        run1Path,
+        JSON.stringify(makeRun({ commit, createdAt: "2026-12-01T10:00:00.000Z" })),
+      );
+      writeFileSync(
+        run2Path,
+        JSON.stringify(makeRun({ commit, createdAt: "2026-12-01T10:05:00.000Z" })),
+      );
+      writeFileSync(
+        run3Path,
+        JSON.stringify(makeRun({ commit, createdAt: "2026-12-01T10:10:00.000Z" })),
+      );
+
+      // Commit prefix, full SHA, short unique prefix, and git ref all resolve to the newest rerun.
+      expect(resolveResultPath(prefix, dir, () => null)).toBe(run3Path);
+      expect(resolveResultPath(commit, dir, () => null)).toBe(run3Path);
+      expect(resolveResultPath("7b6d5f", dir, () => null)).toBe(run3Path);
+      expect(resolveResultPath("HEAD", dir, (ref) => (ref === "HEAD" ? commit : null))).toBe(
+        run3Path,
+      );
+
+      // Explicit rerun suffix and direct file paths continue selecting the exact file requested.
+      expect(resolveResultPath(`${prefix}-2`, dir, () => null)).toBe(run2Path);
+      expect(resolveResultPath(run1Path, dir, () => null)).toBe(run1Path);
+
+      // If `--force` overwrote the base file more recently than `-3`, `createdAt` still wins.
+      writeFileSync(
+        run1Path,
+        JSON.stringify(makeRun({ commit, createdAt: "2026-12-01T10:20:00.000Z" })),
+      );
+      expect(resolveResultPath("HEAD", dir, (ref) => (ref === "HEAD" ? commit : null))).toBe(
+        run1Path,
+      );
+
+      // Tie-break equal `createdAt` timestamps in favor of the higher rerun suffix.
+      writeFileSync(
+        run1Path,
+        JSON.stringify(makeRun({ commit, createdAt: "2026-12-01T10:30:00.000Z" })),
+      );
+      writeFileSync(
+        run2Path,
+        JSON.stringify(makeRun({ commit, createdAt: "2026-12-01T10:30:00.000Z" })),
+      );
+      expect(resolveResultPath(prefix, dir, () => null)).toBe(run2Path);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("resolves files safely and rejects directories, empty refs, ambiguous prefixes, and bad JSON", () => {

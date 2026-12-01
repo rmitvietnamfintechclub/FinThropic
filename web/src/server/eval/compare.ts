@@ -180,24 +180,72 @@ function gitRevParse(ref: string): string | null {
   }
 }
 
+function parseRerunName(filename: string): { stem: string; rerunIndex: number } {
+  const base = filename.endsWith(".json") ? filename.slice(0, -5) : filename;
+  const rerunMatch = /^(.+)-(\d+)$/.exec(base);
+  if (rerunMatch) {
+    return { stem: rerunMatch[1], rerunIndex: Number(rerunMatch[2]) };
+  }
+  return { stem: base, rerunIndex: 1 };
+}
+
+function readCreatedAtMs(filePath: string): number {
+  try {
+    const parsed = JSON.parse(readFileSync(filePath, "utf8")) as { createdAt?: unknown };
+    if (typeof parsed.createdAt !== "string") return Number.NEGATIVE_INFINITY;
+    const ms = Date.parse(parsed.createdAt);
+    return Number.isFinite(ms) ? ms : Number.NEGATIVE_INFINITY;
+  } catch {
+    return Number.NEGATIVE_INFINITY;
+  }
+}
+
 function findMatchingResult(prefix: string, resultsDir: string): string | null {
   if (!prefix || !isDirectory(resultsDir)) return null;
-  const exact = resolve(resultsDir, `${prefix}.json`);
-  if (isRegularFile(exact)) return exact;
-  const matches = readdirSync(resultsDir).filter(
-    (name) =>
-      name.endsWith(".json") && name.startsWith(prefix) && isRegularFile(resolve(resultsDir, name)),
-  );
-  if (matches.length === 1) return resolve(resultsDir, matches[0]);
-  if (matches.length > 1) {
-    throw new Error(`Ambiguous result prefix "${prefix}" in ${resultsDir}: ${matches.join(", ")}`);
+
+  // Explicit filename (`<commit>.json`) or explicit rerun suffix (`<commit>-2`) picks that exact file.
+  if (prefix.endsWith(".json")) {
+    const exactFile = resolve(resultsDir, prefix);
+    return isRegularFile(exactFile) ? exactFile : null;
   }
-  return null;
+  if (/-\d+$/.test(prefix)) {
+    const exactRerun = resolve(resultsDir, `${prefix}.json`);
+    return isRegularFile(exactRerun) ? exactRerun : null;
+  }
+
+  const allJson = readdirSync(resultsDir).filter(
+    (name) => name.endsWith(".json") && isRegularFile(resolve(resultsDir, name)),
+  );
+  const matching = allJson.filter((name) => name.slice(0, -5).startsWith(prefix));
+  if (matching.length === 0) return null;
+
+  const exactCommitFiles = matching.filter((name) => parseRerunName(name).stem === prefix);
+  const candidates = exactCommitFiles.length > 0 ? exactCommitFiles : matching;
+
+  const distinctStems = new Set(candidates.map((name) => parseRerunName(name).stem));
+  if (distinctStems.size > 1) {
+    throw new Error(
+      `Ambiguous result prefix "${prefix}" in ${resultsDir}: ${candidates.sort().join(", ")}`,
+    );
+  }
+
+  const scored = candidates.map((name) => {
+    const fullPath = resolve(resultsDir, name);
+    const { rerunIndex } = parseRerunName(name);
+    return { name, fullPath, createdAtMs: readCreatedAtMs(fullPath), rerunIndex };
+  });
+  scored.sort(
+    (a, b) =>
+      b.createdAtMs - a.createdAtMs || b.rerunIndex - a.rerunIndex || b.name.localeCompare(a.name),
+  );
+  return scored[0].fullPath;
 }
 
 /**
  * Resolve a run reference to a stored JSON file path: accepts a direct file path,
  * a commit id/prefix under `resultsDir`, or a git ref (`HEAD~1`, `HEAD`, branch name).
+ * When a commit has multiple reruns (`<commit>.json`, `<commit>-2.json`, ...), resolves to the
+ * newest run by `createdAt`; pass an explicit file path or `<commit>-2` to target a specific rerun.
  */
 export function resolveResultPath(
   ref: string,

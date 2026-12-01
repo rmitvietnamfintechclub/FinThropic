@@ -113,6 +113,7 @@ export function UploadBatch() {
               row={row}
               editable={editable}
               replaceable={batch.replaceable}
+              canRetry={batch.canRetry}
               onRemove={() => batch.remove(row.key)}
               onReplace={(id) => batch.replace(row.key, id)}
               onRetry={() => batch.retry(row)}
@@ -126,10 +127,10 @@ export function UploadBatch() {
           <button
             type="button"
             className={PRIMARY_BUTTON}
-            disabled={batch.confirming}
+            disabled={!batch.canConfirm}
             onClick={batch.confirm}
           >
-            {batch.confirming ? "Starting…" : "Start indexing"}
+            {batch.confirming ? "Trying again…" : "Try again"}
           </button>
         ) : batch.started && !batch.sending ? (
           <>

@@ -1,7 +1,10 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useChatStore } from "@/stores/chat.store";
 import { CitationViewer } from "./index";
+
+const { loadPage } = vi.hoisted(() => ({ loadPage: vi.fn() }));
+vi.mock("@/utils/loadPage", () => ({ loadPage }));
 
 const CHUNK = "00000000-0000-4000-8000-000000000001";
 
@@ -36,5 +39,17 @@ describe("CitationViewer", () => {
     open({ available: false, documentName: "Secret name", passage: "Secret text" });
     await screen.findByText("Access unavailable");
     expect(screen.queryByText(/Secret/)).toBeNull();
+  });
+});
+
+describe("CitationViewer with an ended session", () => {
+  it("opens sign-in", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: "unauthenticated" }, { status: 401 })),
+    );
+    render(<CitationViewer />);
+    act(() => useChatStore.getState().openCitation({ chunkId: CHUNK, number: 1 }));
+    await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/sign-in"));
   });
 });

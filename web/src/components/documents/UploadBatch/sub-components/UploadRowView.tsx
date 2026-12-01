@@ -30,6 +30,7 @@ export function UploadRowView({
   row,
   editable,
   replaceable,
+  canRetry,
   onRemove,
   onReplace,
   onRetry,
@@ -38,6 +39,8 @@ export function UploadRowView({
   /** Before the batch is sent. */
   editable: boolean;
   replaceable: DocumentDto[];
+  /** False while the batch is still being sent or marked. */
+  canRetry: boolean;
   onRemove: () => void;
   onReplace: (id: string) => void;
   onRetry: () => void;
@@ -55,7 +58,7 @@ export function UploadRowView({
         <Badge icon={icon} tone={tone} spin={row.state === "processing"}>
           {name}
         </Badge>
-        {row.state === "failed" && row.documentId ? (
+        {row.state === "failed" && row.documentId && canRetry ? (
           <button
             type="button"
             className={SECONDARY_BUTTON}

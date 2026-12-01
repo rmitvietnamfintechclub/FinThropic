@@ -105,7 +105,7 @@ export function ChatWindow() {
             }
             busy={chat.busy}
             disabled={chat.disabled}
-            sendBlocked={chat.load === "loading"}
+            sendBlocked={chat.load !== "ready"}
             maxLength={CHAT_QUESTION_MAX_LENGTH}
             onSend={(text) => {
               follow.current = true;

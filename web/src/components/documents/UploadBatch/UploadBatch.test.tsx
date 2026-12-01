@@ -61,7 +61,7 @@ describe("UploadBatch", () => {
   it("keeps the batch when starting the indexing fails, and can send that again", async () => {
     const calls = server(["uploaded"]);
     uploadOneFile();
-    fireEvent.click(await screen.findByRole("button", { name: "Start indexing" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     await screen.findByText("Indexing");
     // The batch is not created again.
     expect(calls).toEqual(["create", "put", "uploaded", "uploaded"]);
@@ -73,5 +73,35 @@ describe("UploadBatch", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Retry a.pdf" }));
     await waitFor(() => expect(calls).toEqual(["create", "put", "uploaded", "put", "uploaded"]));
     await screen.findByText("Indexing");
+  });
+
+  it("sends one request when Retry is pressed twice before the reply", async () => {
+    // Indexing failed: here the Retry button stays on screen until the server answers.
+    const calls = server([]);
+    const fake = globalThis.fetch;
+    let answer: () => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (url, init) => {
+        const path = String(url);
+        if (path.includes("/batches/") && !init?.method) {
+          const file = { documentId: FILE, status: "failed", error: "Could not be read." };
+          return Response.json({ batchId: BATCH, files: [file] });
+        }
+        if (path.endsWith("/retry")) {
+          calls.push("retry");
+          await new Promise<void>((resolve) => (answer = resolve));
+          return new Response(null, { status: 202 });
+        }
+        return fake(url, init);
+      }),
+    );
+    uploadOneFile();
+    // The statuses are asked after 1.5 seconds.
+    const retry = await screen.findByRole("button", { name: "Retry a.pdf" }, { timeout: 4000 });
+    fireEvent.click(retry);
+    fireEvent.click(retry);
+    expect(calls.filter((call) => call === "retry")).toHaveLength(1);
+    answer();
   });
 });

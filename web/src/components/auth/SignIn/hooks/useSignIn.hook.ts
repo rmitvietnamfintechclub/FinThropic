@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { toast } from "@/common/ui/toast/toastStore";
 import { loadPage } from "@/utils/loadPage";
+import { takeSignInNotice } from "@/utils/signInNotice";
 import { TOAST_IDS } from "@/config/toast-ids";
 import { signInRequestDtoSchema, type SignInResponseDto } from "@/contracts/auth.dto";
 import { signIn } from "../services/signIn.service";
@@ -63,6 +64,12 @@ export function useSignIn() {
     };
   });
   useEffect(() => () => leave.current(), []);
+
+  // Why the person was sent here, if another page left a message before reloading.
+  useEffect(() => {
+    const title = takeSignInNotice();
+    if (title) toast.show({ id: TOAST_IDS.signInNotice, tone: "info", title, duration: 0 });
+  }, []);
 
   /**
    * Any edit removes the messages on screen. The exception is a timed lock: its message explains

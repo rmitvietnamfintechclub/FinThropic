@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { CitationSourceDto } from "@/contracts/citations.dto";
 import { useChatStore } from "@/stores/chat.store";
 import { HttpError } from "@/utils/http";
+import { leaveIfSignedOut } from "@/utils/leaveIfSignedOut";
 import { getCitationSource } from "../services/citationViewer.service";
 
 // State and event handlers of the source panel. No JSX.
@@ -32,8 +33,9 @@ export function useCitationViewer() {
         if (!stale) setLoaded({ key: `${chunkId}:${attempt}`, source });
       },
       (error: unknown) => {
+        if (stale || leaveIfSignedOut(error)) return;
         const unsupported = error instanceof HttpError && error.status === 501;
-        if (!stale) setLoaded({ key: `${chunkId}:${attempt}`, source: null, unsupported });
+        setLoaded({ key: `${chunkId}:${attempt}`, source: null, unsupported });
       },
     );
     return () => {

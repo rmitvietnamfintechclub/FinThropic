@@ -1,4 +1,4 @@
-# 0020 Animated components on chat, one-page components, and appearance settings
+# 0021 Animated components on chat, one-page components, and appearance settings
 
 Status: proposed
 Date: 2026-12-01   Decided by:

@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useChatStore } from "@/stores/chat.store";
 import { ChatHistory } from "./index";
 
+const { loadPage } = vi.hoisted(() => ({ loadPage: vi.fn() }));
+vi.mock("@/utils/loadPage", () => ({ loadPage }));
+
 const ID = "5d1f8e2a-3c4b-4a6d-9e7f-1a2b3c4d5e6f";
 const list = (items: object[]) => ({ items, page: 1, pageSize: 100, total: items.length });
 const ONE = list([{ id: ID, title: "Sample question", updatedAt: "2026-12-01T00:00:00.000Z" }]);
@@ -45,5 +48,36 @@ describe("ChatHistory", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.getByText("No conversations yet")).toBeInTheDocument());
     expect(fetchMock.mock.calls[1][1]?.method).toBe("DELETE");
+  });
+});
+
+describe("ChatHistory with an ended session", () => {
+  const ended = () => Response.json({ error: "unauthenticated" }, { status: 401 });
+
+  it("opens sign-in when the list is refused", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ended()),
+    );
+    render(<ChatHistory />);
+    await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/sign-in"));
+  });
+
+  it("opens sign-in when a delete is refused", async () => {
+    loadPage.mockClear();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (_url, init) =>
+        init?.method === "DELETE" ? ended() : Response.json(ONE),
+      ),
+    );
+    render(<ChatHistory />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Delete conversation: Sample question" }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }),
+    );
+    await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/sign-in"));
   });
 });

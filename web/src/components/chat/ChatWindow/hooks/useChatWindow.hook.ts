@@ -137,10 +137,9 @@ export function useChatWindow() {
   /** An empty question sends nothing (#70, TC2). */
   function send(text: string) {
     const question = text.trim();
-    // Not while a conversation is opening: its messages would replace this question.
-    if (!question || sending.current || disabled || load === "loading") return;
-    // After a conversation failed to open, asking carries on from an empty screen.
-    setLoad("ready");
+    // Only into an open conversation. While one is opening, or after it failed to open, a later
+    // load would replace the messages and this question would disappear.
+    if (!question || sending.current || disabled || load !== "ready") return;
     const key = `turn-${++counter.current}`;
     setTurns((all) => [
       ...all,

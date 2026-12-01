@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "@/common/ui/toast/toastStore";
 import type { ConversationSummaryDto } from "@/contracts/conversations.dto";
 import { useChatStore } from "@/stores/chat.store";
+import { leaveIfSignedOut } from "@/utils/leaveIfSignedOut";
 import { deleteConversation, listConversations } from "../services/chatHistory.service";
 
 // State and event handlers of the history list. No JSX.
@@ -30,8 +31,8 @@ export function useChatHistory() {
         setItems(list.items);
         setStatus("ready");
       },
-      () => {
-        if (!stale) setStatus("failed");
+      (error: unknown) => {
+        if (!stale && !leaveIfSignedOut(error)) setStatus("failed");
       },
     );
     return () => {
@@ -53,7 +54,8 @@ export function useChatHistory() {
         title: "Conversation deleted.",
         duration: 4000,
       });
-    } catch {
+    } catch (error) {
+      if (leaveIfSignedOut(error)) return;
       setToDelete(null);
       toast.show({
         id: "history",

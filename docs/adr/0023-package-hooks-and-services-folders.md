@@ -1,4 +1,4 @@
-# 0022 A component package may have several hooks and services
+# 0023 A component package may have several hooks and services
 
 Status: proposed
 Date: 2026-12-01   Decided by:

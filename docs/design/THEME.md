@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.30, 1 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Version 1.31, 2 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -231,6 +231,7 @@ A signed-in person chooses it in Settings. It is **saved in the browser** (not o
 | Forest | #B7E4C7 | #14532D | #15803D |
 | Plum | #E9D5FF | #581C87 | #8B3FD1 |
 
+- **Toasts:** a dark card in both modes (#171717, and #333333 with a grey edge in dark mode), with white text. They must not use `ink`, which turns light in dark mode.
 - **Logo:** it has dark parts, so in dark mode it sits on a small white tile.
 - **Dark mode is softened (Frontend 3):** the page is a deep grey, between near-black and mid grey, and every "gold" and button colour is shown at **85%, mixed with the page colour**, so it does not dazzle. The table gives the colour before mixing. Text on them stays at full strength.
 - In chat code use these tokens, never `bg-white` or `text-white` on a button.
@@ -372,3 +373,4 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 | 2026-12-01 | Version 1.28: appearance also covers the admin pages |
 | 2026-12-01 | Version 1.29: logo on a white tile in dark mode |
 | 2026-12-01 | Version 1.30: one-page components moved into their packages; no motion at all in Thought Line with reduced motion |
+| 2026-12-02 | Version 1.31: toasts stay dark in dark mode |

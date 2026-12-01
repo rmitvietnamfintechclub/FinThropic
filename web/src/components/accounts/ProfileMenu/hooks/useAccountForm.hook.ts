@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "@/common/ui/toast/toastStore";
-import { TOAST_IDS } from "@/config/toast-ids";
 import {
   NEW_PASSWORD_MIN_LENGTH,
   changePasswordRequestDtoSchema,
@@ -10,7 +9,7 @@ import {
   type AccountDto,
 } from "@/contracts/accounts.dto";
 import { HttpError } from "@/utils/http";
-import { loadPage } from "@/utils/loadPage";
+import { leaveIfSignedOut } from "@/utils/leaveIfSignedOut";
 import { useProfileStore } from "../profile.store";
 import { changePassword, updateAccount } from "../services/profileMenu.service";
 
@@ -24,19 +23,6 @@ export type PasswordField = keyof typeof NO_PASSWORDS;
 
 const say = (tone: "success" | "error", title: string) =>
   toast.show({ id: TOAST_ID, tone, title, duration: tone === "success" ? 4000 : 6000 });
-
-/** True when the session ended, and the person was sent to sign in again. */
-function sessionEnded(error: unknown): boolean {
-  if (!(error instanceof HttpError && error.status === 401)) return false;
-  toast.show({
-    id: TOAST_IDS.signInNotice,
-    tone: "info",
-    title: "Your session has ended. Sign in again.",
-    duration: 0,
-  });
-  loadPage("/sign-in");
-  return true;
-}
 
 export function useAccountForm(account: AccountDto) {
   const setAccount = useProfileStore((state) => state.setAccount);
@@ -71,7 +57,7 @@ export function useAccountForm(account: AccountDto) {
       setName(saved.name);
       say("success", "Name saved.");
     } catch (error) {
-      if (!sessionEnded(error)) say("error", "We could not save your name. Try again.");
+      if (!leaveIfSignedOut(error)) say("error", "We could not save your name. Try again.");
     } finally {
       sending.current = false;
       setSaving(null);
@@ -102,7 +88,7 @@ export function useAccountForm(account: AccountDto) {
       setPasswords(NO_PASSWORDS);
       say("success", "Password changed.");
     } catch (error) {
-      if (sessionEnded(error)) return;
+      if (leaveIfSignedOut(error)) return;
       if (error instanceof HttpError && error.status === 400) {
         refuse("current", "Check your current password and try again.");
       } else {

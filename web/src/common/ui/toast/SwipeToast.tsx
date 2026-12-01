@@ -3,8 +3,8 @@
 // Adapted from React Bits SwipeToast (https://reactbits.dev/r/SwipeToast-TS-TW.json), 2026-12-01.
 // Copyright (c) 2026 David Haz. MIT + Commons Clause: see THIRD_PARTY_NOTICES.md.
 //
-// Kept from the original: the dark card that slides up, swipe or flick down to dismiss with
-// resistance upwards, the burning "fuse" line, pause on hover, focus and a hidden tab, Escape and
+// Kept from the original: the dark card that slides in, swipe or flick towards the near edge to
+// dismiss with resistance the other way, the burning "fuse" line, pause on hover, focus and a hidden tab, Escape and
 // the close button. Changed: written without the `motion` and icon packages and without lint
 // overrides; the time is a plain timer; tones and our theme colours; the live region lives in
 // Toaster.
@@ -14,9 +14,11 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { toast, type ToastItem } from "./toastStore";
 
-/** A downward drag at least this long, or a quick flick, dismisses. */
+/** A drag at least this long towards the near edge of the screen, or a quick flick, dismisses. */
 const SWIPE_PX = 40;
 const FLICK_PX_PER_MS = 0.11;
+/** Below this width the toasts sit at the top (Toaster.tsx), so they leave upwards. */
+const PHONE = "(max-width: 639px)";
 
 const TONES = {
   error: { Icon: CircleAlert, colour: "#fca5a5" },
@@ -37,7 +39,15 @@ export function SwipeToast({ item }: { item: ToastItem }) {
   const paused = dragging || (pausable && (hovered || focused || hidden));
 
   const cardRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: number; startY: number; y: number; time: number; speed: number }>(null);
+  const drag = useRef<{
+    id: number;
+    /** 1: the toast leaves downwards; -1: upwards. */
+    away: 1 | -1;
+    startY: number;
+    y: number;
+    time: number;
+    speed: number;
+  }>(null);
   // Time still to run. The parent keys this component by version, so it starts fresh each show.
   const remaining = useRef(duration);
 
@@ -68,6 +78,7 @@ export function SwipeToast({ item }: { item: ToastItem }) {
     if (!dismissible || event.button !== 0 || (event.target as Element).closest("button")) return;
     drag.current = {
       id: event.pointerId,
+      away: window.matchMedia?.(PHONE).matches ? -1 : 1,
       startY: event.clientY,
       y: 0,
       time: event.timeStamp,
@@ -80,13 +91,14 @@ export function SwipeToast({ item }: { item: ToastItem }) {
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const held = drag.current;
     if (!held || held.id !== event.pointerId) return;
-    const raw = event.clientY - held.startY;
-    // Pulling up meets resistance: it can never move far that way.
+    // Counted towards the edge the toast leaves by.
+    const raw = (event.clientY - held.startY) * held.away;
+    // Pulling the other way meets resistance: it can never move far that way.
     const y = raw >= 0 ? raw : (raw * 24 * 0.55) / (24 + 0.55 * Math.abs(raw));
     held.speed = (y - held.y) / Math.max(1, event.timeStamp - held.time);
     held.y = y;
     held.time = event.timeStamp;
-    move(y, false);
+    move(y * held.away, false);
   };
 
   const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -96,7 +108,7 @@ export function SwipeToast({ item }: { item: ToastItem }) {
     setDragging(false);
     const flicked = held.speed > FLICK_PX_PER_MS;
     if (held.y > 0 && (flicked || held.y >= SWIPE_PX)) {
-      move(held.y + (cardRef.current?.offsetHeight ?? 80), true);
+      move((held.y + (cardRef.current?.offsetHeight ?? 80)) * held.away, true);
       toast.dismiss(id);
     } else {
       move(0, true);
@@ -108,7 +120,7 @@ export function SwipeToast({ item }: { item: ToastItem }) {
       <div
         ref={cardRef}
         tabIndex={0}
-        className={`relative flex items-start gap-3 overflow-hidden rounded-xl bg-ink p-4 text-sm text-white shadow-[0_1px_2px_rgba(0,0,0,0.05),0_4px_12px_rgba(0,0,0,0.18)] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:outline-solid ${dismissible ? "cursor-grab touch-none active:cursor-grabbing" : ""}`}
+        className={`relative flex items-start gap-3 overflow-hidden rounded-xl bg-[#171717] p-4 text-sm text-white dark:bg-[#333333] dark:ring-1 dark:ring-[#6b6b6b] shadow-[0_1px_2px_rgba(0,0,0,0.05),0_4px_12px_rgba(0,0,0,0.18)] select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:outline-solid ${dismissible ? "cursor-grab touch-none active:cursor-grabbing" : ""}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}

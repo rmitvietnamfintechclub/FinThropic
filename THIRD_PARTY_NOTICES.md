@@ -15,7 +15,7 @@ Files, all adapted:
 - `web/src/components/chat/ChatWindow/sub-components/`: `PromptBar.tsx`, and `ThoughtLine.tsx`
   with its `thought-line.css`
 
-The licence decision for this public repository is open: `docs/adr/0021-react-bits-licence.md`.
+The licence decision for this public repository is open: `docs/adr/0022-react-bits-licence.md`.
 
 Use them only as part of this application. Do not sell, sublicense or redistribute them as
 components, alone, in a bundle or as a port.

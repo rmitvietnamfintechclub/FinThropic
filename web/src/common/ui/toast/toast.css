@@ -61,3 +61,21 @@
     transform: translateY(100%);
   }
 }
+
+/* On phones the toasts are at the top (Toaster.tsx): they drop in, and leave upwards. */
+@media (prefers-reduced-motion: no-preference) and (max-width: 639px) {
+  .toast-slot {
+    animation-name: toast-drop;
+  }
+
+  .toast-slot[data-leaving="true"] {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes toast-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}

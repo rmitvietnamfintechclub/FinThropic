@@ -123,7 +123,7 @@ export const mockCreateBatch = adminOnly(async (request, { account }) => {
   const files = input.files.map((file) => {
     // By name and size before uploading; the first copy is kept (#130).
     const first = state.documents.find(
-      (item) => item.name === file.name && (item.size === file.size || item.status !== "failed"),
+      (item) => item.name === file.name && item.size === file.size,
     );
     if (first) {
       return { name: file.name, documentId: null, uploadUrl: null, duplicateOf: first.name };

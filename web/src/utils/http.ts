@@ -21,17 +21,20 @@ export class ContractError extends Error {
 }
 
 // TypeScript types are erased at build time, so a cast checks nothing. Every response is parsed with
-// its contract schema: unknown fields are dropped, a wrong type throws ContractError.
+// its contract schema: unknown fields are dropped, a wrong type throws ContractError. Any status
+// outside 2xx throws HttpError, so a failed action can never look done.
 export async function getJson<S extends z.ZodType>(
   path: string,
   schema: S,
   init?: RequestInit,
+  /** Only for a route whose 503 is an answer in the same shape, such as the health check. */
+  { bodyOn503 = false }: { bodyOn503?: boolean } = {},
 ): Promise<z.output<S>> {
   const headers = new Headers(init?.headers);
   headers.set("Accept", "application/json");
   const response = await fetch(path, { ...init, headers });
   const body: unknown = await response.json().catch(() => null);
-  if (!response.ok && response.status !== 503) {
+  if (!response.ok && !(bodyOn503 && response.status === 503)) {
     const retryAfter = Number(response.headers.get("retry-after"));
     throw new HttpError(
       response.status,

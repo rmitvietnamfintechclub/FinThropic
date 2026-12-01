@@ -40,8 +40,7 @@ export interface UploadRow {
 }
 
 const TRANSFER_FAILED = "The upload did not finish.";
-const NOT_STARTED =
-  "The files were sent, but indexing did not start. Choose “Start indexing” to try again.";
+const NOT_STARTED = "The files were sent, but indexing did not start. Choose “Try again”.";
 
 const say = (title: string) => toast.show({ id: "upload", tone: "error", title, duration: 6000 });
 
@@ -74,6 +73,13 @@ export function useUploadBatch() {
   const [confirming, setConfirming] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const busy = useRef(false);
+  /** Files with a retry running: a second press does nothing. */
+  const retrying = useRef(new Set<string>());
+  /** Marking the batch moves every file that is on its way, so it must never overlap a transfer. */
+  const resending = useRef(0);
+  const unmarked = useRef(false);
+  const marking = useRef(false);
+  const [resendCount, setResendCount] = useState(0);
   const counter = useRef(0);
   const replaceable = useLoad(listReplaceable, "replaceable");
 
@@ -102,6 +108,7 @@ export function useUploadBatch() {
 
   /** Tells the server the files have arrived. If it fails, the batch is kept to try again. */
   async function confirmUpload(id: string) {
+    marking.current = true;
     setConfirming(true);
     try {
       await markUploaded(id);
@@ -116,6 +123,7 @@ export function useUploadBatch() {
       setAnnouncement(NOT_STARTED);
       say(NOT_STARTED);
     } finally {
+      marking.current = false;
       setConfirming(false);
     }
   }
@@ -194,17 +202,41 @@ export function useUploadBatch() {
   const finished = batchId !== null && !working && !unconfirmed && !sending;
 
   async function retry(row: UploadRow) {
-    if (!row.documentId || !batchId) return;
+    // Not during the first upload, nor while the batch is being marked.
+    if (busy.current || marking.current) return;
+    if (!row.documentId || !batchId || retrying.current.has(row.key)) return;
+    retrying.current.add(row.key);
+    try {
+      await sendAgain(row, batchId);
+    } finally {
+      retrying.current.delete(row.key);
+    }
+  }
+
+  async function sendAgain(row: UploadRow, id: string) {
+    if (!row.documentId) return;
+    // A file that never arrived is sent again; one that arrived is only indexed again.
     if (row.transferFailed) {
       patch(row.key, { state: "uploading", reason: undefined });
+      resending.current += 1;
+      setResendCount(resending.current);
       try {
         if (row.uploadUrl) await sendFile(row.uploadUrl, row.file);
+        patch(row.key, { transferFailed: false });
+        unmarked.current = true;
       } catch {
         patch(row.key, { state: "failed", reason: TRANSFER_FAILED });
-        return say("We could not send this file. Try again.");
+        say("We could not send this file. Try again.");
+      } finally {
+        resending.current -= 1;
+        setResendCount(resending.current);
       }
-      patch(row.key, { transferFailed: false });
-      return confirmUpload(batchId);
+      // The last transfer to end marks the batch, once, for every file that arrived.
+      if (resending.current === 0 && unmarked.current) {
+        unmarked.current = false;
+        await confirmUpload(id);
+      }
+      return;
     }
     try {
       await retryDocument(row.documentId);
@@ -227,8 +259,10 @@ export function useUploadBatch() {
     sending,
     needsConfirm: unconfirmed,
     confirming,
+    canRetry: !sending && !confirming,
+    canConfirm: !confirming && resendCount === 0,
     confirm: () => {
-      if (batchId && !confirming) void confirmUpload(batchId);
+      if (batchId && !marking.current && resending.current === 0) void confirmUpload(batchId);
     },
     announcement: finished
       ? `Batch finished: ${count("ready")} ready, ${count("failed")} failed.`

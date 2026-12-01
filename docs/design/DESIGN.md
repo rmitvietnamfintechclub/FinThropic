@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.38, 1 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.40, 2 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -34,17 +34,17 @@ Screen numbers are those of #209. Paths marked * are proposals.
 | 1 | Welcome | `/` | #211, PBI-043 | none found; built from this file |
 | 2 | Sign-in | `/sign-in` | #211 | Claude Design |
 | 3 | Privacy notice and consent | `/consent` | #211 | Claude Design |
-| 4 | Chat | `/chat` | #210 | PR #247 |
+| 4 | Chat | `/chat` | #210 | none (PR #247 closed, not merged) |
 | 7 | Admin documents | `/admin/documents` | #211 | none found |
 | 8 | Batch upload | `/admin/upload` | #211 | none found |
 | 9 | Accounts | `/admin/accounts` | #211 | Claude Design |
 | 10 | Audit log | `/admin/audit` | #211 | Claude Design |
 | 11 | Unanswered questions | `/admin/unanswered` | #211 | none found |
 | 12 | Roster import | `/admin/accounts/import` | #211 | none found |
-| 14 | Page not found | any unknown path | #210 | PR #247 |
-| 15 | No access | member opens `/admin` | #210 | PR #247 |
-| 16 | Session expired (page or dialog) | | #210 | PR #247 |
-| 17 | Something went wrong | | #210 | PR #247 |
+| 14 | Page not found | any unknown path | #210 | none (PR #247 closed, not merged) |
+| 15 | No access | member opens `/admin` | #210 | none (PR #247 closed, not merged) |
+| 16 | Session expired (page or dialog) | | #210 | none (PR #247 closed, not merged) |
+| 17 | Something went wrong | | #210 | none (PR #247 closed, not merged) |
 | extra | Forgot password | `/forgot-password` | #238 | not verified |
 | extra | Set password (reset and invitation links) | `/set-password` | #238 | not verified |
 
@@ -52,11 +52,11 @@ Not pages:
 
 | #209 | Item | Issue | Wireframe source |
 | --- | --- | --- | --- |
-| 5 | Citation source panel | #210 | PR #247 |
-| 6 | Chat history list | #210 | PR #247 |
-| 13 | App shell | #210 | PR #247 |
+| 5 | Citation source panel | #210 | none (PR #247 closed, not merged) |
+| 6 | Chat history list | #210 | none (PR #247 closed, not merged) |
+| 13 | App shell | #210 | none (PR #247 closed, not merged) |
 
-PR #247 had changes requested. Claude Design coverage comes from a comment on #209; only the sign-in frame was viewed. "Wireframe source" does not mean approved.
+PR #247 had changes requested and was closed on 1 December without being merged, so it is not a wireframe source. Claude Design coverage comes from a comment on #209; only the sign-in frame was viewed. "Wireframe source" does not mean approved.
 
 There is no admin dashboard page in the screen list. The admin module plans dashboard numbers; do not design that page until it is confirmed.
 
@@ -125,10 +125,12 @@ Use shadcn/ui (`base-nova`) from `web/src/common/ui/` (ADR 0006). To change one 
 
 | Rule | Behaviour |
 | --- | --- |
-| Where | bottom right; along the bottom on phones |
+| Where | bottom right; **on phones (below 640 px) just below the top bar**, 64 px down, clear of the bar's buttons, the question box and the form buttons |
 | Tones | `error` (announced at once), `info` and `success` (announced politely); each has its own icon |
 | Time | `duration` in ms, with a burning gold line; 0 stays until closed |
-| Closing | close button, swipe or flick down, Escape; pauses on hover, focus and a hidden tab |
+| Closing | close button, swipe or flick towards the near edge (down; up on phones), Escape; pauses on hover, focus and a hidden tab |
+| Colour | the same dark card in light and dark mode |
+| Across a reload | a message for the sign-in page is kept in session storage (`utils/signInNotice.ts`), because opening that page empties memory |
 | Same `id` | replaces the toast on screen and restarts its time |
 | Not for | lasting states (see Components), or anything the person must act on later |
 
@@ -309,7 +311,7 @@ Built screens must match the approved wireframe at 360 px and 1280 px. A differe
 
 ### Chat, `/chat`
 
-Source: #210 items 1 to 3 and the member part of item 4; #70, #71, #118. Wireframes: PR #247 (**changes requested, not approved yet**). Member and EBMB only.
+Source: #210 items 1 to 3 and the member part of item 4; #70, #71, #118. Wireframes: none approved (PR #247 was closed without being merged; its states and some wording were used). Member and EBMB only.
 
 **Layout:** the page fills the screen; only the conversation, the history list and the source scroll, and the question box stays at the bottom.
 
@@ -376,7 +378,9 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | Audit log | `/admin/audit` | filters for who, action, from and to; read only; empty with and without filters |
 | Unanswered | `/admin/unanswered` | **only a notice that it waits for a decision; no data** |
 
-**Recovering an upload:** if telling the server the files arrived fails, the batch is kept and "Start indexing" sends that again. Retry on a file that never arrived sends the file again. A list whose current page loses its last row goes back to the last page with rows.
+**Recovering an upload:** if telling the server the files arrived fails, the batch is kept and "Try again" sends that again. Retry on a file that never arrived sends the file again, one retry at a time. Retry shows only after the first upload has finished, and the batch is marked as uploaded only when no file is still on its way.
+
+**An ended session** (401) anywhere in the chat, history, source panel, settings or admin screens opens sign-in with "Your session has ended. Sign in again." Chat sends nothing unless the conversation on screen is open. A list whose current page loses its last row goes back to the last page with rows.
 
 **Batch upload states:** Queued, Uploading, Indexing (the documents list calls the same status Processing), Ready, Failed with Retry, Duplicate (flagged, the first copy kept), Refused with the reason (type, over 20 MB, empty, already in the list, more than 20 files). The statuses are asked again every 1.5 s, and announced when the batch is sent and finished.
 
@@ -432,3 +436,5 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-01 | Version 1.36: admin area (six screens and shell); an Admin lands there after accepting the notice |
 | 2026-12-01 | Version 1.37: profile photo upload in the Account tab |
 | 2026-12-01 | Version 1.38: review fixes (upload recovery, list paging, unanswered screen shows no data) |
+| 2026-12-01 | Version 1.39: second review: "Try again" for upload recovery, no sending unless the conversation is open, PR #247 marked closed |
+| 2026-12-02 | Version 1.40: toasts at the top on phones and dark in both modes; the session message survives the reload; retry waits for the first upload |

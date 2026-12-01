@@ -127,3 +127,21 @@ describe("roster preview and save", () => {
     expect(saved.invalid).toHaveLength(1);
   });
 });
+
+describe("duplicates are matched by name and size (#130)", () => {
+  it("accepts a new version with the same name and another size", async () => {
+    const send = async (size: number) =>
+      (
+        await (
+          await asAdmin(admin.mockCreateBatch, "/api/documents/batches", {
+            accessLevel: "member",
+            academicYear: "2027",
+            files: [{ name: "Sample Club Charter.docx", size }],
+          })
+        ).json()
+      ).files[0];
+    expect((await send(250_000)).documentId).not.toBeNull();
+    // The very same file again is flagged.
+    expect((await send(250_000)).documentId).toBeNull();
+  });
+});

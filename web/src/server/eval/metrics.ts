@@ -90,12 +90,13 @@ export interface RescorableQuestion extends MetricInputs {
 function normalizeText(value: string): string {
   return foldDiacritics(value.replaceAll(CITATION_MARKER_REGEX, " "))
     .replaceAll(/(\d)[,.](?=\d{3}(?:\D|$))/g, "$1")
+    .replaceAll(/(\d)\s+%/g, "$1%")
     .replaceAll(/\s+/g, " ")
     .trim();
 }
 
 function tokenizeNormalized(value: string): string[] {
-  return normalizeText(value).match(/[\p{L}\p{N}]+/gu) ?? [];
+  return normalizeText(value).match(/\p{N}+(?:[.,]\p{N}+)*%?|\p{L}+/gu) ?? [];
 }
 
 function containsTokenSequence(haystack: readonly string[], needle: readonly string[]): boolean {

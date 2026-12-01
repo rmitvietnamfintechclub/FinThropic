@@ -228,6 +228,121 @@ describe("eval metrics (PBI-013.2)", () => {
     ).toBe(true);
   });
 
+  it("keeps decimals, versions, and percentages as single tokens and matches attached units like 50000VND", () => {
+    // Review reproduction cases: decimals stay one token instead of splitting around "." or ",".
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "The rate is 1.5 million [1].",
+        expectedAnswer: "5 million",
+        expectedFacts: ["5 million"],
+      }),
+    ).toBe(false);
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "The rate is 1.5 million [1].",
+        expectedAnswer: "1.5 million",
+        expectedFacts: ["1.5 million"],
+      }),
+    ).toBe(true);
+
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "Due in week 1.5 [1].",
+        expectedAnswer: "Week 1",
+        expectedFacts: ["week 1"],
+      }),
+    ).toBe(false);
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "Due in week 1.5 [1].",
+        expectedAnswer: "Week 1.5",
+        expectedFacts: ["week 1.5"],
+      }),
+    ).toBe(true);
+
+    // Vietnamese comma decimals, version numbers, trailing periods, percentages, and attached units.
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "Mức phí là 1,5 triệu [1].",
+        expectedAnswer: null,
+        expectedFacts: ["5 trieu"],
+      }),
+    ).toBe(false);
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "See section 2.3.1 [1].",
+        expectedAnswer: null,
+        expectedFacts: ["section 2.3"],
+      }),
+    ).toBe(false);
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "The cap is 5.",
+        expectedAnswer: null,
+        expectedFacts: ["5"],
+      }),
+    ).toBe(true);
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "Fee is 50000VND [1].",
+        expectedAnswer: null,
+        expectedFacts: ["50,000 VND"],
+      }),
+    ).toBe(true);
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "Fee is 150000VND [1].",
+        expectedAnswer: null,
+        expectedFacts: ["50,000 VND"],
+      }),
+    ).toBe(false);
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "Discount is 1.5% [1].",
+        expectedAnswer: null,
+        expectedFacts: ["5%"],
+      }),
+    ).toBe(false);
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "Discount is 5 % [1].",
+        expectedAnswer: null,
+        expectedFacts: ["5%"],
+      }),
+    ).toBe(true);
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "KPI-7.1 supersedes old rule [1].",
+        expectedAnswer: null,
+        expectedFacts: ["KPI-7"],
+      }),
+    ).toBe(false);
+  });
+
   it("rescores a manually reviewed result JSON file (manualCorrect and supportedSentences)", () => {
     const dir = mkdtempSync(join(tmpdir(), "eval-rescore-"));
     try {

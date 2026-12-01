@@ -1,6 +1,6 @@
 # Full pipeline evaluation (PBI-013)
 
-End-to-end evaluation over the tuning and no-answer question sets (#100–#102). Unlike the retrieval smoke test (`retrieval/README.md`), this runner executes the real answering pipeline (`session -> rewriteFollowUp -> embedQuestion -> search (vector + keyword) -> mergeRrf -> rerank -> threshold -> generate -> checkCitations -> stream`) through `chat/index.ts`, backed by exact cosine vector search and the production SQL keyword function (`supabase/migrations/0006_search_keyword.sql`) running inside in-process Postgres (`PGlite`).
+End-to-end evaluation over the tuning and no-answer question sets (#100 to #102). Unlike the retrieval smoke test (`retrieval/README.md`), this runner executes the real answering pipeline (`session -> rewriteFollowUp -> embedQuestion -> search (vector + keyword) -> mergeRrf -> rerank -> threshold -> generate -> checkCitations -> stream`) through `chat/index.ts`, backed by exact cosine vector search and the production SQL keyword function (`supabase/migrations/0006_search_keyword.sql`) running inside in-process Postgres (`PGlite`).
 
 ## Privacy boundary
 
@@ -35,7 +35,7 @@ Terminal stdout reports IDs and numeric measurements only, never question or chu
 
 ## Unified `camelCase` JSONL schema
 
-Every chunk line provides `chunkId`, `documentName`, `text`, optional `embedText` (enriched text with document/section prefix from `EnrichStep`), and at least one location (`page`, `section`, `sheet` + `row`/`rowEnd`):
+Every chunk line provides `chunkId`, `documentName`, `text`, optional `embedText` (enriched text with document/section prefix from `EnrichStep`), and at least one location (`page`, `section`, `sheet` + `row`/`rowEnd`). Use `fixtures/private/eval/chunks.jsonl` for the multi-format export read by `bun run eval` (PDF, DOCX, XLSX, and CSV, where `page` is 1-based for PDFs); the page-only smoke runner `bun run eval:retrieval` reads `fixtures/private/eval/retrieval-chunks.jsonl` instead (`retrieval/README.md`).
 
 ```json
 {"chunkId":"handbook.pdf#0","documentName":"handbook.pdf","page":2,"text":"Club membership fee..."}

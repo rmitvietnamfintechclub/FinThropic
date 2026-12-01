@@ -17,7 +17,7 @@ From `web/`:
 
 ```sh
 bun run eval:retrieval \
-  --chunks ../fixtures/private/eval/chunks.jsonl \
+  --chunks ../fixtures/private/eval/retrieval-chunks.jsonl \
   --questions ../fixtures/private/eval/questions.jsonl \
   --embedder gateway
 ```
@@ -41,9 +41,9 @@ The script is `bun --conditions=react-server src/server/eval/retrieval/run.ts`. 
 
 ## Input formats
 
-One JSON object per line. Blank lines are skipped. Extra fields on a row are ignored, so a question set may also carry its language or expected answer, but `gold` takes only `documentName` and `page`. Every problem is reported with its file, line and field, and nothing runs until the files are valid.
+One JSON object per line. Blank lines are skipped. Extra fields on a row are ignored, so a question set may also carry its language or expected answer, but `gold` takes only `documentName` and `page`. This smoke runner requires a 1-based positive integer `page` on every chunk row (PDF/page-only rows; multi-format DOCX, XLSX, and CSV chunks belong in `fixtures/private/eval/chunks.jsonl` for `bun run eval`). Every problem is reported with its file, line and field, and nothing runs until the files are valid.
 
-Chunks:
+Chunks (`fixtures/private/eval/retrieval-chunks.jsonl`):
 
 ```json
 { "chunkId": "handbook-p2-0", "documentName": "handbook.pdf", "page": 2, "text": "Members pay ..." }
@@ -69,7 +69,7 @@ from steps.chunk import chunk
 from steps.parse import parse
 
 docs = pathlib.Path("../fixtures/private/docs")
-out = pathlib.Path("../fixtures/private/eval/chunks.jsonl")
+out = pathlib.Path("../fixtures/private/eval/retrieval-chunks.jsonl")
 out.parent.mkdir(parents=True, exist_ok=True)
 with out.open("w", encoding="utf-8") as f:
     for pdf in sorted(docs.glob("*.pdf")):

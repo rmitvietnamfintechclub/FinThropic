@@ -11,7 +11,10 @@ import type { RagContext, RagStep } from "../types";
 export const thresholdStep: RagStep = {
   name: "threshold",
   async run(ctx: RagContext): Promise<RagContext> {
-    if (ctx.chunks.some((chunk) => chunk.score >= RELEVANCE_THRESHOLD)) return ctx;
+    // Check the full vector candidate list when search ran (#85/#84) so shared keyword hits cannot push
+    // a high-cosine vector chunk below the cut; fall back to ctx.chunks for pre-#85 callers.
+    const candidates = ctx.vectorMatches ?? ctx.chunks;
+    if (candidates.some((chunk) => chunk.score >= RELEVANCE_THRESHOLD)) return ctx;
     return { ...ctx, outcome: "not_available", answer: FALLBACK_REPLY };
   },
 };

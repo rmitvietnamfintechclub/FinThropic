@@ -31,10 +31,19 @@ function addRankedList<T extends { chunkId: string }>(
   });
 }
 
+function findBestVectorMatch(vectorMatches: readonly RagChunk[]): RagChunk | undefined {
+  let best: RagChunk | undefined;
+  for (const match of vectorMatches) {
+    if (!best || match.score > best.score) best = match;
+  }
+  return best;
+}
+
 /**
  * Merge vector and keyword result lists using Reciprocal Rank Fusion (k = 60).
  * Preserves each chunk's cosine similarity (`0` for keyword-only matches) so thresholdStep
- * never confuses rank scores with relevance.
+ * never confuses rank scores with relevance, and guarantees the best vector match survives
+ * the top-`limit` cut so generation always sees the passage that passed thresholdStep.
  */
 export function mergeRrf(
   vectorMatches: readonly RagChunk[],
@@ -59,7 +68,7 @@ export function mergeRrf(
   }));
 
   const cap = Math.max(0, limit);
-  return [...entries.values()]
+  const top = [...entries.values()]
     .sort(
       (a, b) =>
         b.rrfScore - a.rrfScore ||
@@ -67,6 +76,16 @@ export function mergeRrf(
         a.chunk.chunkId.localeCompare(b.chunk.chunkId),
     )
     .slice(0, cap);
+
+  const bestVector = cap > 0 ? findBestVectorMatch(vectorMatches) : undefined;
+  if (bestVector && !top.some((entry) => entry.chunk.chunkId === bestVector.chunkId)) {
+    const bestEntry = entries.get(bestVector.chunkId);
+    if (bestEntry && top.length > 0) {
+      top[top.length - 1] = bestEntry;
+    }
+  }
+
+  return top;
 }
 
 /**

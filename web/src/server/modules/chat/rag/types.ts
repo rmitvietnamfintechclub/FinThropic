@@ -14,13 +14,7 @@ export interface RagChunk {
 }
 
 /** One ranked match from keyword search (`keywordRank` orders the lexical list only). */
-export interface KeywordMatch {
-  chunkId: string;
-  documentName: string;
-  text: string;
-  page: number;
-  keywordRank: number;
-}
+export type KeywordMatch = Omit<RagChunk, "score"> & { keywordRank: number };
 
 /** What flows through the answering pipeline. Each step reads it and returns it with fields added. */
 export interface RagContext {

@@ -39,6 +39,32 @@ describe("threshold step", () => {
     expect(ctx.outcome).toBeUndefined();
     expect(ctx.answer).toBeUndefined();
   });
+
+  it("checks ctx.vectorMatches when set, even when ctx.chunks contains lower-scoring entries", async () => {
+    const ctx = await thresholdStep.run({
+      ...contextWith([0.2]),
+      vectorMatches: [
+        { chunkId: "v1", documentName: "d.pdf", text: "t", page: 1, score: RELEVANCE_THRESHOLD },
+      ],
+    });
+    expect(ctx.outcome).toBeUndefined();
+    expect(ctx.answer).toBeUndefined();
+
+    const below = await thresholdStep.run({
+      ...contextWith([0.9]),
+      vectorMatches: [
+        {
+          chunkId: "v2",
+          documentName: "d.pdf",
+          text: "t",
+          page: 1,
+          score: RELEVANCE_THRESHOLD - 0.01,
+        },
+      ],
+    });
+    expect(below.outcome).toBe("not_available");
+    expect(below.answer).toBe(FALLBACK_REPLY);
+  });
 });
 
 describe("TC2: an off-topic question", () => {

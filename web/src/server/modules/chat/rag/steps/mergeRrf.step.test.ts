@@ -172,4 +172,33 @@ describe("mergeRrfStep", () => {
     expect(accepted.outcome).toBeUndefined();
     expect(accepted.chunks.map((c) => c.chunkId)).toEqual(["low-both", "relevant"]);
   });
+
+  it("keeps the best vector-only chunk in ctx.chunks and passes threshold when six shared chunks outrank it", async () => {
+    const fakeSearch: RagStep = {
+      name: "search",
+      async run(ctx) {
+        return {
+          ...ctx,
+          vectorMatches: [
+            vectorChunk("best", 0.9, 1),
+            ...Array.from({ length: 7 }, (_, i) => vectorChunk(`weak${i}`, 0.3, i + 2)),
+          ],
+          keywordMatches: Array.from({ length: 6 }, (_, i) =>
+            keywordChunk(`weak${i}`, 1 - i * 0.1),
+          ),
+        };
+      },
+    };
+
+    const result = await runPipeline({ question: "specific rule", history: [] }, [
+      fakeSearch,
+      mergeRrfStep,
+      thresholdStep,
+    ]);
+
+    expect(result.outcome).toBeUndefined();
+    expect(result.answer).toBeUndefined();
+    expect(result.chunks).toHaveLength(MERGED_CONTEXT_LIMIT);
+    expect(result.chunks).toContainEqual(expect.objectContaining({ chunkId: "best", score: 0.9 }));
+  });
 });

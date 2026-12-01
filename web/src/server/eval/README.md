@@ -21,15 +21,16 @@ bun run eval \
 bun run eval --mode gateway
 ```
 
-| Flag          | Default                                                                                                             | Meaning                                                                                                              |
-| ------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `--chunks`    | `../fixtures/private/eval/chunks.jsonl`                                                                             | Chunks JSONL (`camelCase`)                                                                                           |
-| `--questions` | `../fixtures/private/eval/tuning/questions.jsonl`                                                                   | Tuning questions JSONL (`camelCase`)                                                                                 |
-| `--no-answer` | `../fixtures/private/eval/no-answer/questions.jsonl` _(auto-merged if using default `--questions` and file exists)_ | Additional no-answer questions JSONL                                                                                 |
-| `--mode`      | `fake`                                                                                                              | `fake` (offline bag-of-words embedder + extractive model) or `gateway` (live `AI_EMBEDDING_MODEL` + `AI_CHAT_MODEL`) |
-| `--out`       | `../fixtures/private/eval/results/<commit>.json`                                                                    | Result JSON named by the 12-char commit prefix                                                                       |
-| `--cache`     | `../fixtures/private/eval/embedding-cache.json`                                                                     | SHA-256 vector cache shared across reruns                                                                            |
-| `--no-cache`  | off                                                                                                                 | Re-embed everything and do not write the cache                                                                       |
+| Flag          | Default                                                                                                             | Meaning                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `--chunks`    | `../fixtures/private/eval/chunks.jsonl`                                                                             | Chunks JSONL (`camelCase`)                                                                                             |
+| `--questions` | `../fixtures/private/eval/tuning/questions.jsonl`                                                                   | Tuning questions JSONL (`camelCase`)                                                                                   |
+| `--no-answer` | `../fixtures/private/eval/no-answer/questions.jsonl` _(auto-merged if using default `--questions` and file exists)_ | Additional no-answer questions JSONL                                                                                   |
+| `--mode`      | `fake`                                                                                                              | `fake` (offline bag-of-words embedder + extractive model) or `gateway` (live `AI_EMBEDDING_MODEL` + `AI_CHAT_MODEL`)   |
+| `--out`       | `../fixtures/private/eval/results/<commit>.json`                                                                    | Result JSON named by the 12-char commit prefix (auto-suffixed `-2.json`, `-3.json`, ... if the default already exists) |
+| `--force`     | off                                                                                                                 | Overwrite an existing output file instead of auto-suffixing or refusing `--out` overwrite                              |
+| `--cache`     | `../fixtures/private/eval/embedding-cache.json`                                                                     | SHA-256 vector cache shared across reruns                                                                              |
+| `--no-cache`  | off                                                                                                                 | Re-embed everything and do not write the cache                                                                         |
 
 Terminal stdout reports IDs and numeric measurements only, never question or chunk prose. Each run outputs the six PBI-013 metrics (`correctAnswers`, `correctCitations`, `correctFallbacks`, `Recall@1`/`@5`/`@6`, `MRR`, and `keywordZeroResultRate`) plus a `faithfulnessReview` column (`citedSentences` / manual `supportedSentences`) to support human checking across 20–30 answers.
 
@@ -47,11 +48,12 @@ bun run eval:rescore ../fixtures/private/eval/results/<result>.json
 # Compare by git refs stored under fixtures/private/eval/results/:
 bun run eval:compare HEAD~1 HEAD
 
-# Or compare any two result JSON files directly:
+# Or compare any two result JSON files directly (pass --allow-mismatch when settings intentionally differ, e.g., chunk sweep):
 bun run eval:compare ../fixtures/private/eval/results/run-a.json ../fixtures/private/eval/results/run-b.json
 ```
 
-Proportion metrics display a two-sided 95% Wilson score confidence interval (e.g., `16/20` = `80%`, 95% CI `[58%, 92%]`) alongside signed deltas and improved/regressed question IDs.
+`eval:compare` refuses differing question ID sets (even with `--allow-mismatch`), refuses differing `mode`, `models`, `promptVersion`, `inputs`, or `chunkCount` unless `--allow-mismatch` is passed, and prints full metadata, `dirty` status, two-sided 95% Wilson score confidence intervals for both runs, signed deltas, direction (`better`/`worse`/`same`), and improved/regressed question IDs.
+
 ## Unified `camelCase` JSONL schema
 
 Every chunk line provides `chunkId`, `documentName`, `text`, optional `embedText` (enriched text with document/section prefix from `EnrichStep`), and at least one location (`page`, `section`, `sheet` + `row`/`rowEnd`). Use `fixtures/private/eval/chunks.jsonl` for the multi-format export read by `bun run eval` (PDF, DOCX, XLSX, and CSV, where `page` is 1-based for PDFs); the page-only smoke runner `bun run eval:retrieval` reads `fixtures/private/eval/retrieval-chunks.jsonl` instead (`retrieval/README.md`).

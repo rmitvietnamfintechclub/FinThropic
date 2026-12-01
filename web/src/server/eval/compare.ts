@@ -46,9 +46,15 @@ export const evalResultFileSchema = z.object({
   dirty: z.boolean(),
   createdAt: z.string(),
   mode: z.string(),
+  promptVersion: z.string(),
   models: z.object({
     embedding: z.string(),
     chat: z.string(),
+  }),
+  inputs: z.object({
+    chunks: z.string(),
+    questions: z.string(),
+    noAnswerQuestions: z.string().optional(),
   }),
   chunkCount: z.int().nonnegative(),
   questionCount: z.int().nonnegative(),
@@ -97,6 +103,27 @@ export const evalResultFileSchema = z.object({
 
 export type EvalResultFile = z.infer<typeof evalResultFileSchema>;
 
+export interface RunDifference {
+  field: string;
+  base: string;
+  candidate: string;
+}
+
+export interface CompareOptions {
+  allowMismatch?: boolean;
+}
+
+export interface RunMetadata {
+  commit: string;
+  dirty: boolean;
+  createdAt: string;
+  mode: string;
+  models: { embedding: string; chat: string };
+  promptVersion: string;
+  chunkCount: number;
+  inputs: { chunks: string; questions: string; noAnswerQuestions?: string };
+}
+
 export interface MetricDeltaRow {
   label: string;
   base: number | null;
@@ -104,6 +131,7 @@ export interface MetricDeltaRow {
   delta: number | null;
   baseCi: WilsonInterval | null;
   candidateCi: WilsonInterval | null;
+  format: "pct" | "decimal";
   lowerIsBetter?: boolean;
 }
 
@@ -114,6 +142,11 @@ export interface RunComparison {
   candidateCreatedAt: string;
   baseMode: string;
   candidateMode: string;
+  baseDirty: boolean;
+  candidateDirty: boolean;
+  baseMetadata: RunMetadata;
+  candidateMetadata: RunMetadata;
+  differences: RunDifference[];
   rows: MetricDeltaRow[];
   changes: {
     retrievalImproved: string[];
@@ -210,6 +243,89 @@ export function loadResultFile(path: string): EvalResultFile {
   return parsed.data;
 }
 
+function checkQuestionIdSets(
+  baseQuestions: EvalResultFile["questions"],
+  candidateQuestions: EvalResultFile["questions"],
+): void {
+  const baseIds = new Set(baseQuestions.map((q) => q.id));
+  const candIds = new Set(candidateQuestions.map((q) => q.id));
+  if (baseIds.size !== baseQuestions.length || candIds.size !== candidateQuestions.length) {
+    throw new Error("Cannot compare runs with duplicate question IDs.");
+  }
+
+  const missingInCandidate = [...baseIds].filter((id) => !candIds.has(id));
+  const extraInCandidate = [...candIds].filter((id) => !baseIds.has(id));
+  if (missingInCandidate.length > 0 || extraInCandidate.length > 0) {
+    const parts: string[] = [];
+    if (missingInCandidate.length > 0) {
+      parts.push(
+        `missing in candidate (${missingInCandidate.length}): ${missingInCandidate.join(", ")}`,
+      );
+    }
+    if (extraInCandidate.length > 0) {
+      parts.push(`extra in candidate (${extraInCandidate.length}): ${extraInCandidate.join(", ")}`);
+    }
+    throw new Error(`Cannot compare runs with different question sets: ${parts.join("; ")}`);
+  }
+}
+
+function collectMetadataDifferences(
+  base: EvalResultFile,
+  candidate: EvalResultFile,
+): RunDifference[] {
+  const checks: [string, string, string][] = [
+    ["mode", base.mode, candidate.mode],
+    ["models.embedding", base.models.embedding, candidate.models.embedding],
+    ["models.chat", base.models.chat, candidate.models.chat],
+    ["promptVersion", base.promptVersion, candidate.promptVersion],
+    ["inputs.chunks", base.inputs.chunks, candidate.inputs.chunks],
+    ["inputs.questions", base.inputs.questions, candidate.inputs.questions],
+    [
+      "inputs.noAnswerQuestions",
+      base.inputs.noAnswerQuestions ?? "(none)",
+      candidate.inputs.noAnswerQuestions ?? "(none)",
+    ],
+    ["chunkCount", String(base.chunkCount), String(candidate.chunkCount)],
+  ];
+  return checks
+    .filter(([, baseVal, candVal]) => baseVal !== candVal)
+    .map(([field, baseVal, candVal]) => ({ field, base: baseVal, candidate: candVal }));
+}
+
+function extractMetadata(run: EvalResultFile): RunMetadata {
+  return {
+    commit: run.commit,
+    dirty: run.dirty,
+    createdAt: run.createdAt,
+    mode: run.mode,
+    models: run.models,
+    promptVersion: run.promptVersion,
+    chunkCount: run.chunkCount,
+    inputs: run.inputs,
+  };
+}
+
+function proportionRow(
+  label: string,
+  baseCounts: { successes: number; total: number; rate: number | null },
+  candCounts: { successes: number; total: number; rate: number | null },
+  lowerIsBetter = false,
+): MetricDeltaRow {
+  return {
+    label,
+    base: baseCounts.rate,
+    candidate: candCounts.rate,
+    delta:
+      baseCounts.rate === null || candCounts.rate === null
+        ? null
+        : candCounts.rate - baseCounts.rate,
+    baseCi: wilsonInterval95(baseCounts.successes, baseCounts.total),
+    candidateCi: wilsonInterval95(candCounts.successes, candCounts.total),
+    format: "pct",
+    ...(lowerIsBetter ? { lowerIsBetter: true } : {}),
+  };
+}
+
 function isBetterRank(baseRank: number | null, candRank: number | null): number {
   if (baseRank === null && candRank !== null) return 1;
   if (baseRank !== null && candRank === null) return -1;
@@ -231,9 +347,26 @@ function pushBoolDelta(
   if (before === true && after === false) regressed.push(id);
 }
 
-/** Compute per-metric signed deltas, Wilson 95% intervals, and per-question changes between two runs. */
-export function compareRuns(base: EvalResultFile, candidate: EvalResultFile): RunComparison {
-  const delta = (a: number | null, b: number | null) => (a === null || b === null ? null : b - a);
+/**
+ * Validate comparability and compute signed deltas, Wilson 95% intervals for both runs,
+ * and per-question changes between two runs. Differing question ID sets always throw;
+ * differing setup metadata (`mode`, `models`, `promptVersion`, `inputs`, `chunkCount`) throws
+ * unless `{ allowMismatch: true }` is passed.
+ */
+export function compareRuns(
+  base: EvalResultFile,
+  candidate: EvalResultFile,
+  options: CompareOptions = {},
+): RunComparison {
+  checkQuestionIdSets(base.questions, candidate.questions);
+
+  const differences = collectMetadataDifferences(base, candidate);
+  if (differences.length > 0 && !options.allowMismatch) {
+    const details = differences.map((d) => `${d.field}: ${d.base} -> ${d.candidate}`).join("; ");
+    throw new Error(
+      `Runs are not directly comparable (${details}). Pass --allow-mismatch to compare anyway.`,
+    );
+  }
 
   const recallKeys = new Set([
     ...Object.keys(base.metrics.ranking.recallAt),
@@ -241,71 +374,65 @@ export function compareRuns(base: EvalResultFile, candidate: EvalResultFile): Ru
   ]);
 
   const rows: MetricDeltaRow[] = [
-    {
-      label: "Correct answers",
-      base: base.metrics.correctAnswers.rate,
-      candidate: candidate.metrics.correctAnswers.rate,
-      delta: delta(base.metrics.correctAnswers.rate, candidate.metrics.correctAnswers.rate),
-      baseCi: wilsonInterval95(
-        base.metrics.correctAnswers.correct,
-        base.metrics.correctAnswers.evaluable,
-      ),
-      candidateCi: wilsonInterval95(
-        candidate.metrics.correctAnswers.correct,
-        candidate.metrics.correctAnswers.evaluable,
-      ),
-    },
-    {
-      label: "Correct citations",
-      base: base.metrics.correctCitations.rate,
-      candidate: candidate.metrics.correctCitations.rate,
-      delta: delta(base.metrics.correctCitations.rate, candidate.metrics.correctCitations.rate),
-      baseCi: wilsonInterval95(
-        base.metrics.correctCitations.correct,
-        base.metrics.correctCitations.answerable,
-      ),
-      candidateCi: wilsonInterval95(
-        candidate.metrics.correctCitations.correct,
-        candidate.metrics.correctCitations.answerable,
-      ),
-    },
-    {
-      label: "Correct fallbacks",
-      base: base.metrics.correctFallbacks.rate,
-      candidate: candidate.metrics.correctFallbacks.rate,
-      delta: delta(base.metrics.correctFallbacks.rate, candidate.metrics.correctFallbacks.rate),
-      baseCi: wilsonInterval95(
-        base.metrics.correctFallbacks.correct,
-        base.metrics.correctFallbacks.noAnswerCount,
-      ),
-      candidateCi: wilsonInterval95(
-        candidate.metrics.correctFallbacks.correct,
-        candidate.metrics.correctFallbacks.noAnswerCount,
-      ),
-    },
+    proportionRow(
+      "Correct answers",
+      {
+        successes: base.metrics.correctAnswers.correct,
+        total: base.metrics.correctAnswers.evaluable,
+        rate: base.metrics.correctAnswers.rate,
+      },
+      {
+        successes: candidate.metrics.correctAnswers.correct,
+        total: candidate.metrics.correctAnswers.evaluable,
+        rate: candidate.metrics.correctAnswers.rate,
+      },
+    ),
+    proportionRow(
+      "Correct citations",
+      {
+        successes: base.metrics.correctCitations.correct,
+        total: base.metrics.correctCitations.answerable,
+        rate: base.metrics.correctCitations.rate,
+      },
+      {
+        successes: candidate.metrics.correctCitations.correct,
+        total: candidate.metrics.correctCitations.answerable,
+        rate: candidate.metrics.correctCitations.rate,
+      },
+    ),
+    proportionRow(
+      "Correct fallbacks",
+      {
+        successes: base.metrics.correctFallbacks.correct,
+        total: base.metrics.correctFallbacks.noAnswerCount,
+        rate: base.metrics.correctFallbacks.rate,
+      },
+      {
+        successes: candidate.metrics.correctFallbacks.correct,
+        total: candidate.metrics.correctFallbacks.noAnswerCount,
+        rate: candidate.metrics.correctFallbacks.rate,
+      },
+    ),
     ...[...recallKeys].map((key) => {
       const baseRate = base.metrics.ranking.recallAt[key] ?? null;
       const candRate = candidate.metrics.ranking.recallAt[key] ?? null;
-      return {
-        label: `Recall${key}`,
-        base: baseRate,
-        candidate: candRate,
-        delta: delta(baseRate, candRate),
-        baseCi:
-          baseRate === null
-            ? null
-            : wilsonInterval95(
-                Math.round(baseRate * base.metrics.ranking.answerableCount),
-                base.metrics.ranking.answerableCount,
-              ),
-        candidateCi:
-          candRate === null
-            ? null
-            : wilsonInterval95(
-                Math.round(candRate * candidate.metrics.ranking.answerableCount),
-                candidate.metrics.ranking.answerableCount,
-              ),
-      };
+      return proportionRow(
+        `Recall${key}`,
+        {
+          successes:
+            baseRate === null ? 0 : Math.round(baseRate * base.metrics.ranking.answerableCount),
+          total: baseRate === null ? 0 : base.metrics.ranking.answerableCount,
+          rate: baseRate,
+        },
+        {
+          successes:
+            candRate === null
+              ? 0
+              : Math.round(candRate * candidate.metrics.ranking.answerableCount),
+          total: candRate === null ? 0 : candidate.metrics.ranking.answerableCount,
+          rate: candRate,
+        },
+      );
     }),
     {
       label: "MRR",
@@ -314,47 +441,43 @@ export function compareRuns(base: EvalResultFile, candidate: EvalResultFile): Ru
       delta: candidate.metrics.ranking.mrr - base.metrics.ranking.mrr,
       baseCi: null,
       candidateCi: null,
+      format: "decimal",
     },
-    {
-      label: "KW zero-result rate",
-      base: base.metrics.keywordZeroResultRate.rate,
-      candidate: candidate.metrics.keywordZeroResultRate.rate,
-      delta: candidate.metrics.keywordZeroResultRate.rate - base.metrics.keywordZeroResultRate.rate,
-      baseCi: wilsonInterval95(
-        base.metrics.keywordZeroResultRate.zeroCount,
-        base.metrics.keywordZeroResultRate.total,
-      ),
-      candidateCi: wilsonInterval95(
-        candidate.metrics.keywordZeroResultRate.zeroCount,
-        candidate.metrics.keywordZeroResultRate.total,
-      ),
-      lowerIsBetter: true,
-    },
+    proportionRow(
+      "KW zero-result rate",
+      {
+        successes: base.metrics.keywordZeroResultRate.zeroCount,
+        total: base.metrics.keywordZeroResultRate.total,
+        rate: base.metrics.keywordZeroResultRate.rate,
+      },
+      {
+        successes: candidate.metrics.keywordZeroResultRate.zeroCount,
+        total: candidate.metrics.keywordZeroResultRate.total,
+        rate: candidate.metrics.keywordZeroResultRate.rate,
+      },
+      true,
+    ),
   ];
 
   const baseFaith = base.metrics.faithfulness?.score ?? null;
   const candFaith = candidate.metrics.faithfulness?.score ?? null;
   if (baseFaith !== null || candFaith !== null) {
-    rows.push({
-      label: "Faithfulness (manual)",
-      base: baseFaith,
-      candidate: candFaith,
-      delta: delta(baseFaith, candFaith),
-      baseCi:
-        base.metrics.faithfulness && baseFaith !== null
-          ? wilsonInterval95(
-              base.metrics.faithfulness.supportedSentences,
-              base.metrics.faithfulness.totalCitedSentences,
-            )
-          : null,
-      candidateCi:
-        candidate.metrics.faithfulness && candFaith !== null
-          ? wilsonInterval95(
-              candidate.metrics.faithfulness.supportedSentences,
-              candidate.metrics.faithfulness.totalCitedSentences,
-            )
-          : null,
-    });
+    rows.push(
+      proportionRow(
+        "Faithfulness (manual)",
+        {
+          successes: base.metrics.faithfulness?.supportedSentences ?? 0,
+          total: baseFaith !== null ? (base.metrics.faithfulness?.totalCitedSentences ?? 0) : 0,
+          rate: baseFaith,
+        },
+        {
+          successes: candidate.metrics.faithfulness?.supportedSentences ?? 0,
+          total:
+            candFaith !== null ? (candidate.metrics.faithfulness?.totalCitedSentences ?? 0) : 0,
+          rate: candFaith,
+        },
+      ),
+    );
   }
 
   const baseById = new Map(base.questions.map((q) => [q.id, q]));
@@ -370,8 +493,7 @@ export function compareRuns(base: EvalResultFile, candidate: EvalResultFile): Ru
   };
 
   for (const candQ of candidate.questions) {
-    const baseQ = baseById.get(candQ.id);
-    if (!baseQ) continue;
+    const baseQ = baseById.get(candQ.id)!;
     const rankShift = isBetterRank(baseQ.firstHitRank, candQ.firstHitRank);
     if (rankShift > 0) changes.retrievalImproved.push(candQ.id);
     if (rankShift < 0) changes.retrievalRegressed.push(candQ.id);
@@ -407,20 +529,32 @@ export function compareRuns(base: EvalResultFile, candidate: EvalResultFile): Ru
     candidateCreatedAt: candidate.createdAt,
     baseMode: base.mode,
     candidateMode: candidate.mode,
+    baseDirty: base.dirty,
+    candidateDirty: candidate.dirty,
+    baseMetadata: extractMetadata(base),
+    candidateMetadata: extractMetadata(candidate),
+    differences,
     rows,
     changes,
   };
 }
 
-function fmtPct(value: number | null): string {
-  return value === null ? "n/a" : `${(value * 100).toFixed(1)}%`;
+function fmtValue(row: MetricDeltaRow, value: number | null): string {
+  if (value === null) return "n/a";
+  return row.format === "decimal" ? value.toFixed(3) : `${(value * 100).toFixed(1)}%`;
 }
 
 function fmtDelta(row: MetricDeltaRow): string {
   if (row.delta === null) return "n/a";
   const sign = row.delta >= 0 ? "+" : "";
-  if (row.label === "MRR") return `${sign}${row.delta.toFixed(3)}`;
+  if (row.format === "decimal") return `${sign}${row.delta.toFixed(3)}`;
   return `${sign}${(row.delta * 100).toFixed(1)} pp`;
+}
+
+function fmtDirection(row: MetricDeltaRow): string {
+  if (row.delta === null || Math.abs(row.delta) < 1e-12) return "same";
+  const improved = row.lowerIsBetter ? row.delta < 0 : row.delta > 0;
+  return improved ? "better" : "worse";
 }
 
 function fmtCi(ci: WilsonInterval | null): string {
@@ -428,20 +562,38 @@ function fmtCi(ci: WilsonInterval | null): string {
   return `[${(ci.low * 100).toFixed(0)}%, ${(ci.high * 100).toFixed(0)}%]`;
 }
 
+function formatRunLine(label: string, meta: RunMetadata): string {
+  const dirtyBadge = meta.dirty ? " +dirty" : "";
+  const extraNoAns = meta.inputs.noAnswerQuestions ? ` + ${meta.inputs.noAnswerQuestions}` : "";
+  return `  ${label.padEnd(4)}: ${meta.commit.slice(0, 12)}${dirtyBadge} | mode=${meta.mode} | embed=${meta.models.embedding} | chat=${meta.models.chat} | prompt=${meta.promptVersion} | chunks=${meta.chunkCount} (${meta.inputs.chunks}) | questions=${meta.inputs.questions}${extraNoAns}`;
+}
+
 export function formatComparison(comparison: RunComparison): string {
+  const dirtyFlag = comparison.baseDirty || comparison.candidateDirty;
+  const noticeLines: string[] = [];
+  if (comparison.differences.length > 0 || dirtyFlag) {
+    noticeLines.push("", "Differences / warnings:");
+    if (comparison.baseDirty || comparison.candidateDirty) {
+      noticeLines.push(
+        `  dirty            base=${String(comparison.baseDirty)} -> cand=${String(comparison.candidateDirty)}`,
+      );
+    }
+    for (const diff of comparison.differences) {
+      noticeLines.push(`  ${diff.field.padEnd(16)} ${diff.base} -> ${diff.candidate}`);
+    }
+  }
+
   const lines = [
-    `Eval compare: ${comparison.baseCommit.slice(0, 12)} (${comparison.baseMode}) -> ${comparison.candidateCommit.slice(0, 12)} (${comparison.candidateMode})`,
+    `Eval compare: ${comparison.baseCommit.slice(0, 12)}${comparison.baseDirty ? " +dirty" : ""} (${comparison.baseMode}) -> ${comparison.candidateCommit.slice(0, 12)}${comparison.candidateDirty ? " +dirty" : ""} (${comparison.candidateMode})`,
+    formatRunLine("base", comparison.baseMetadata),
+    formatRunLine("cand", comparison.candidateMetadata),
+    ...noticeLines,
     "",
-    `  ${"metric".padEnd(22)} ${"base".padStart(8)} ${"cand".padStart(8)} ${"delta".padStart(10)}  cand 95% Wilson CI`,
-    ...comparison.rows.map((row) => {
-      const baseText =
-        row.label === "MRR" && row.base !== null ? row.base.toFixed(3) : fmtPct(row.base);
-      const candText =
-        row.label === "MRR" && row.candidate !== null
-          ? row.candidate.toFixed(3)
-          : fmtPct(row.candidate);
-      return `  ${row.label.padEnd(22)} ${baseText.padStart(8)} ${candText.padStart(8)} ${fmtDelta(row).padStart(10)}  ${fmtCi(row.candidateCi)}`;
-    }),
+    `  ${"metric".padEnd(22)} ${"base".padStart(8)}  ${"base 95% CI".padEnd(11)} ${"cand".padStart(8)}  ${"cand 95% CI".padEnd(11)} ${"delta".padStart(10)}  dir`,
+    ...comparison.rows.map(
+      (row) =>
+        `  ${row.label.padEnd(22)} ${fmtValue(row, row.base).padStart(8)}  ${fmtCi(row.baseCi).padEnd(11)} ${fmtValue(row, row.candidate).padStart(8)}  ${fmtCi(row.candidateCi).padEnd(11)} ${fmtDelta(row).padStart(10)}  ${fmtDirection(row)}`,
+    ),
     "",
     `Per-question deltas (IDs only):`,
     `  retrieval +: ${comparison.changes.retrievalImproved.join(", ") || "none"} | -: ${comparison.changes.retrievalRegressed.join(", ") || "none"}`,
@@ -457,17 +609,22 @@ function main(): number {
     allowPositionals: true,
     options: {
       dir: { type: "string", default: DEFAULT_RESULTS_DIR },
+      "allow-mismatch": { type: "boolean", default: false },
     },
   });
   if (positionals.length !== 2) {
-    process.stderr.write("usage: bun run eval:compare <base> <candidate> [--dir <results-dir>]\n");
+    process.stderr.write(
+      "usage: bun run eval:compare <base> <candidate> [--dir <results-dir>] [--allow-mismatch]\n",
+    );
     return 2;
   }
 
   const resultsDir = resolve(values.dir);
   const basePath = resolveResultPath(positionals[0], resultsDir);
   const candidatePath = resolveResultPath(positionals[1], resultsDir);
-  const comparison = compareRuns(loadResultFile(basePath), loadResultFile(candidatePath));
+  const comparison = compareRuns(loadResultFile(basePath), loadResultFile(candidatePath), {
+    allowMismatch: values["allow-mismatch"],
+  });
   process.stdout.write(`${formatComparison(comparison)}\n`);
   return 0;
 }

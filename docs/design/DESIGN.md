@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.40, 2 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.41, 2 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -328,6 +328,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
   - **Closed:** a 64 px strip with "Open sidebar", "New chat" and the avatar. **No logo.** It starts open, and the choice lasts until the page is reloaded.
   - **Below 1024 px:** a slim top bar with "Open sidebar" and "New chat", without the logo. The sidebar opens as a drawer with the same content.
   - A failed sign-out keeps the person on the page and says so.
+- **Deleting from the drawer:** the question opens nested in it. Focus returns to the button that asked, or to "New chat" when its row is gone.
 - **Profile button, like Claude's web app (Frontend 3):** avatar, name and role at the bottom of the sidebar (the avatar alone when closed). It opens a menu with the email, **Settings** and **Sign out**. The avatar is the person's photo, or their initials without one.
 - **Settings dialog:** full screen below 640 px; otherwise 704 px wide with the tabs on the left.
   - **Profile photo (member and Admin):** at the top of the Account tab, "Upload photo" or "Change photo", and "Remove photo". Choosing a file saves it at once. JPG, PNG or WebP up to 5 MB; no SVG. The browser keeps the centre square, makes it 256 px and re-saves it as JPEG, which drops hidden details such as where it was taken. It shows on the profile button; lists of accounts do not show it.
@@ -438,3 +439,4 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-01 | Version 1.38: review fixes (upload recovery, list paging, unanswered screen shows no data) |
 | 2026-12-01 | Version 1.39: second review: "Try again" for upload recovery, no sending unless the conversation is open, PR #247 marked closed |
 | 2026-12-02 | Version 1.40: toasts at the top on phones and dark in both modes; the session message survives the reload; retry waits for the first upload |
+| 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |

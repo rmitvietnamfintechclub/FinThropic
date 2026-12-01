@@ -44,6 +44,19 @@ export function ChatHistory({
     (hidden ? openRef : closeRef).current?.querySelector("button")?.focus();
   }, [hidden]);
 
+  const drawerOpen = open && !wide;
+  // Opened from the drawer, the question is nested in it. As a second dialog beside it, the
+  // drawer would be hidden from screen readers while it still held the focus.
+  const deleteDialog = (
+    <DeleteDialog
+      title={history.toDelete?.title ?? null}
+      deleting={history.deleting}
+      onCancel={history.cancelDelete}
+      onConfirm={() => void history.confirmDelete()}
+      finalFocus={history.focusAfterDelete}
+    />
+  );
+
   const press = () => {
     pressed.current = true;
     toggle();
@@ -89,7 +102,7 @@ export function ChatHistory({
         {account ? <div className={FOOT}>{account}</div> : null}
       </div>
 
-      <Dialog.Root open={open && !wide} onOpenChange={setOpen}>
+      <Dialog.Root open={drawerOpen} onOpenChange={setOpen}>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
           <Dialog.Popup className="fixed inset-y-0 left-0 z-40 flex w-full flex-col bg-surface text-ink shadow-2xl sm:w-80">
@@ -105,16 +118,12 @@ export function ChatHistory({
             </div>
             <HistoryList history={history} />
             {account ? <div className={FOOT}>{account}</div> : null}
+            {drawerOpen ? deleteDialog : null}
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
 
-      <DeleteDialog
-        title={history.toDelete?.title ?? null}
-        deleting={history.deleting}
-        onCancel={history.cancelDelete}
-        onConfirm={() => void history.confirmDelete()}
-      />
+      {drawerOpen ? null : deleteDialog}
     </>
   );
 }

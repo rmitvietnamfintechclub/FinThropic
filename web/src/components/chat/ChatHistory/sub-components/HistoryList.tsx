@@ -15,6 +15,7 @@ export function HistoryList({ history }: { history: ReturnType<typeof useChatHis
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
       <button
         type="button"
+        data-new-chat
         onClick={() => history.show(null)}
         className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-brand-navy px-4 text-sm font-medium text-on-navy hover:brightness-125 focus-visible:ring-offset-2 ${FOCUS}`}
       >

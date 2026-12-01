@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "@/common/ui/toast/toastStore";
 import type { ConversationSummaryDto } from "@/contracts/conversations.dto";
 import { useChatStore } from "@/stores/chat.store";
@@ -18,6 +18,8 @@ export function useChatHistory() {
   /** The conversation waiting for the delete to be confirmed. */
   const [toDelete, setToDelete] = useState<ConversationSummaryDto | null>(null);
   const [deleting, setDeleting] = useState(false);
+  /** The button that asked to delete. */
+  const asker = useRef<HTMLElement | null>(null);
   const [attempt, setAttempt] = useState(0);
   const version = useChatStore((state) => state.historyVersion);
   const activeId = useChatStore((state) => state.activeId);
@@ -80,7 +82,21 @@ export function useChatHistory() {
     show,
     toDelete,
     deleting,
-    askDelete: setToDelete,
+    askDelete(conversation: ConversationSummaryDto) {
+      asker.current = document.activeElement as HTMLElement | null;
+      setToDelete(conversation);
+    },
+    /**
+     * Where the focus goes when the question closes: back to the button that asked. A deleted
+     * row takes that button with it, so then to "New chat" of the same list. Left to itself, the
+     * dialog would pick a button behind the history drawer.
+     */
+    focusAfterDelete(): HTMLElement | true {
+      const button = asker.current;
+      if (button?.isConnected) return button;
+      const lists = [...document.querySelectorAll<HTMLElement>("[data-new-chat]")];
+      return lists.findLast((item) => item.checkVisibility?.() ?? true) ?? true;
+    },
     cancelDelete: () => setToDelete(null),
     confirmDelete,
     retry: () => {

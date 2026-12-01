@@ -9,18 +9,25 @@ export function DeleteDialog({
   deleting,
   onCancel,
   onConfirm,
+  finalFocus,
 }: {
   /** The conversation to delete, or null when the dialog is closed. */
   title: string | null;
   deleting: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Where the focus goes when the dialog closes. */
+  finalFocus: () => HTMLElement | true;
 }) {
   return (
     <Dialog.Root open={title !== null} onOpenChange={(open) => !open && !deleting && onCancel()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-3xl bg-surface p-6 text-ink shadow-2xl">
+        {/* Drawn also when nested in the history drawer, so the drawer is dimmed too. */}
+        <Dialog.Backdrop forceRender className="fixed inset-0 z-50 bg-black/40" />
+        <Dialog.Popup
+          finalFocus={finalFocus}
+          className="fixed top-1/2 left-1/2 z-50 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-3xl bg-surface p-6 text-ink shadow-2xl"
+        >
           <Dialog.Title className="text-lg font-semibold">Delete conversation?</Dialog.Title>
           <Dialog.Description className="text-sm leading-6 [overflow-wrap:anywhere] text-ink-muted">
             “{title}” will be removed from your history. This action cannot be undone.

@@ -81,3 +81,33 @@ describe("ChatHistory with an ended session", () => {
     await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/sign-in"));
   });
 });
+
+describe("ChatHistory focus after the delete question", () => {
+  const OTHER = { id: "6d1f8e2a-3c4b-4a6d-9e7f-1a2b3c4d5e6f", title: "Other question" };
+  const TWO = list([...ONE.items, { ...OTHER, updatedAt: "2026-12-01T00:00:00.000Z" }]);
+
+  async function ask() {
+    render(<ChatHistory />);
+    const button = await screen.findByRole("button", {
+      name: "Delete conversation: Sample question",
+    });
+    button.focus();
+    fireEvent.click(button);
+    return { button, dialog: await screen.findByRole("dialog") };
+  }
+
+  it("returns to the button after Cancel", async () => {
+    reply(TWO);
+    const { button, dialog } = await ask();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it("moves to New chat when the row, and its button, are gone", async () => {
+    reply(TWO);
+    const { dialog } = await ask();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    // The "New chat" of the list; the phone's top bar has one with the same name.
+    await waitFor(() => expect(document.querySelector("[data-new-chat]")).toHaveFocus());
+  });
+});

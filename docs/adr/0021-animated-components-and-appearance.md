@@ -29,18 +29,23 @@ build using a plain input and a plain status line instead:
 | CSS sent, compressed | 14 889 bytes | 13 487 bytes | +1 402 bytes |
 | New packages | none | none | none |
 | Reduced motion | all CSS animation off; the send icon changes without a transition | | |
-| Lighthouse accessibility at 360 px (3 runs) | 100, 100, 100 | 100, 100, 100 | none |
-| Lighthouse performance at 360 px (3 runs, median) | 81 (80, 81, 92) | 72 (60, 72, 84) | the ranges overlap |
-| Largest contentful paint, median | 3.4 s | 3.5 s | |
-| Total blocking time, median | 384 ms | 560 ms | |
-| Cumulative layout shift | 0.005 | 0.005 | none |
+| Lighthouse accessibility at 360 px (5 runs) | 100 every run | 100 every run | none |
+| Lighthouse performance at 360 px (5 runs, median and range) | 90 (87 to 91) | 91 (89 to 94) | 1 point, ranges overlap |
+| Largest contentful paint, median | 993 ms | 997 ms | |
+| Total blocking time, median | 398 ms | 388 ms | |
+| Cumulative layout shift | 0 | 0 | none |
 
 **How, and what it does not show.** Lighthouse 13.6.0, mobile, 360 × 740, 2 December 2026, on one
-developer laptop with little free memory, against a local production build. Performance moved by
-12 to 24 points between runs of the same build, so these runs **show no cost** from the two
-components; they do not show that the animated version is faster. In a production build the
+developer laptop with little free memory, against a local production build. The first-visit intro
+video was switched off by blocking `intro-gate.js`, and the final screenshot of all ten runs was
+checked to show the chat. These runs show no meaningful difference. In a production build the
 history and account routes answer 404, so the page measured is an empty chat. Lighthouse measures
-loading: it does not cover typing, or the animation while an answer is awaited.
+loading: it does not cover typing, or the animation while an answer is awaited. It also does not
+include the intro that a first visit plays.
+
+An earlier set of three runs, recorded in commit 9ba5b92, was wrong and is replaced: it left the
+intro on, so the largest paint was the intro video and most runs ended with it still covering the
+chat.
 
 **Where components live.** A component used by only one page lives in that page's package, in
 `sub-components/`; `common/ui` keeps what two or more pages use. This covers Prompt Bar and

@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CHAT_QUESTION_MAX_LENGTH } from "@/contracts/chat.dto";
 import { ProviderError } from "@/server/ai/errors";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
-import { REWRITE_HISTORY_TURNS } from "../../constants/chat.constants";
+import { REWRITE_HISTORY_TURNS, REWRITE_TIMEOUT_MS } from "../../constants/chat.constants";
 import { runPipeline } from "../pipeline";
+import { buildPrompt } from "../prompt";
 import type { RagContext } from "../types";
 import { createEmbedQuestionStep } from "./embedQuestion.step";
 import { createRewriteFollowUpStep, REWRITE_SYSTEM_PROMPT } from "./rewriteFollowUp.step";
@@ -10,6 +12,7 @@ import { createRewriteFollowUpStep, REWRITE_SYSTEM_PROMPT } from "./rewriteFollo
 const ORIGINAL_LOG_LEVEL = process.env.LOG_LEVEL;
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   if (ORIGINAL_LOG_LEVEL === undefined) {
     delete process.env.LOG_LEVEL;
@@ -212,4 +215,122 @@ describe("rewriteFollowUp step (PBI-030.1, #146)", () => {
     expect(serialized).not.toContain(rewritten);
     expect(serialized).not.toContain("club fee");
   });
+
+  it("unescapes echoed entities once without double-escaping downstream answer prompts", async () => {
+    const history: RagContext["history"] = [{ role: "user", text: "What about R&D budgets?" }];
+    const { model } = recordingModel(
+      "And the R&amp;D &quot;deadline&quot; for O&#39;Brien &apos;team&apos;?",
+    );
+    const ctx = await createRewriteFollowUpStep(model).run(
+      contextFor("And the deadline?", history),
+    );
+
+    expect(ctx.rewritten).toBe("And the R&D \"deadline\" for O'Brien 'team'?");
+    const answerPrompt = buildPrompt(ctx.rewritten ?? ctx.question, [
+      { chunkId: "c1", documentName: "handbook.pdf", text: "Budget rules.", page: 1, score: 0.9 },
+    ]);
+    expect(answerPrompt).toContain(
+      "Question: And the R&amp;D &quot;deadline&quot; for O'Brien 'team'?",
+    );
+    expect(answerPrompt).not.toContain("&amp;amp;");
+    expect(answerPrompt).not.toContain("&amp;quot;");
+
+    const singlePass = await createRewriteFollowUpStep(
+      recordingModel("What does &amp;lt;tag&amp;gt; mean?").model,
+    ).run(contextFor("What does it mean?", history));
+    expect(singlePass.rewritten).toBe("What does &lt;tag&gt; mean?");
+  });
+
+  it.each([
+    ["raw comparison operators", "Is x < 5 and y > 2 in the fee table?"],
+    ["entity-escaped comparison operators", "Is x &lt; 5 and y &gt; 2 in the fee table?"],
+    ["exact CHAT_QUESTION_MAX_LENGTH boundary", "q".repeat(CHAT_QUESTION_MAX_LENGTH)],
+  ])("accepts valid %s", async (_label, reply) => {
+    const ctx = await createRewriteFollowUpStep(recordingModel(reply).model).run(
+      contextFor("And that check?", [{ role: "user", text: "Check fee limits" }]),
+    );
+    expect(ctx.rewritten).toBe(unescapeExpected(reply));
+  });
+
+  it.each([
+    ["multiline preamble", "Here is the rewrite:\nWhat is the club fee?", "multiline"],
+    ["CRLF newline", "Line one\r\nLine two", "multiline"],
+    ["Unicode line separator", "Line one\u2028Line two", "multiline"],
+    ["Unicode paragraph separator", "Line one\u2029Line two", "multiline"],
+    ["raw XML wrapper tag", "<question>What is the club fee?</question>", "markup"],
+    ["closing turn tag", "What fee? </turn>", "markup"],
+    ["entity-encoded XML tag", "&lt;question&gt;What is the club fee?&lt;/question&gt;", "markup"],
+    ["over max length (1001)", "x".repeat(CHAT_QUESTION_MAX_LENGTH + 1), "too_long"],
+    ["4799 char verbose reply", "y".repeat(4799), "too_long"],
+  ])(
+    "falls back to original question and logs no prose for %s",
+    async (_label, reply, expectedReason) => {
+      process.env.LOG_LEVEL = "info";
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const infoSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+      const question = "Sensitive follow-up question?";
+
+      const ctx = await createRewriteFollowUpStep(recordingModel(reply).model).run(
+        contextFor(question, [{ role: "user", text: "Sensitive prior question" }]),
+      );
+
+      expect(ctx.rewritten).toBeUndefined();
+      expect(infoSpy).not.toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      const serialized = String(warnSpy.mock.calls[0][0]);
+      expect(JSON.parse(serialized)).toMatchObject({
+        level: "warn",
+        message: "chat.rewrite_followup_fallback",
+        rewritten: false,
+        reason: expectedReason,
+        historyMessages: 1,
+        questionLength: question.length,
+        rewrittenLength: 0,
+      });
+      expect(serialized).not.toContain("Sensitive");
+      expect(serialized).not.toContain("club fee");
+    },
+  );
+
+  it("falls back within timeoutMs without unhandled rejections or dangling timers", async () => {
+    vi.useFakeTimers();
+    process.env.LOG_LEVEL = "info";
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const infoSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    let rejectLate: ((reason?: unknown) => void) | undefined;
+    const stalledModel: LanguageModel = {
+      generate() {
+        return new Promise((_resolve, reject) => {
+          rejectLate = reject;
+        });
+      },
+    };
+
+    const runPromise = createRewriteFollowUpStep(stalledModel).run(
+      contextFor("Follow-up question?", [{ role: "user", text: "Earlier question" }]),
+    );
+
+    await vi.advanceTimersByTimeAsync(REWRITE_TIMEOUT_MS);
+    const ctx = await runPromise;
+
+    expect(ctx.rewritten).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(infoSpy).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(warnSpy.mock.calls[0][0]))).toMatchObject({
+      level: "warn",
+      message: "chat.rewrite_followup_fallback",
+      rewritten: false,
+      reason: "timeout",
+      rewrittenLength: 0,
+    });
+
+    // Rejecting after the deadline must not trigger an unhandledRejection.
+    rejectLate?.(new Error("late gateway abort"));
+    await Promise.resolve();
+  });
 });
+
+function unescapeExpected(value: string): string {
+  return value.replaceAll("&lt;", "<").replaceAll("&gt;", ">");
+}

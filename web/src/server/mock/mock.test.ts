@@ -1,3 +1,5 @@
+// @vitest-environment node
+// Server code: the default browser-like environment hides Set-Cookie headers, as a browser does.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { withErrorHandler } from "@/server/middlewares/withErrorHandler";
 import { mockRedirect } from "./guard";

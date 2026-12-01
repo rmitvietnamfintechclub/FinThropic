@@ -131,8 +131,6 @@ describe("search step", () => {
 
     expect(vectorCalls).toEqual([{ embedding: [0.6, 0.8], limit: VECTOR_SEARCH_LIMIT }]);
     expect(keywordCalls).toEqual([{ query: "What is KPI-7?", limit: KEYWORD_SEARCH_LIMIT }]);
-    expect(VECTOR_SEARCH_LIMIT).toBe(20);
-    expect(KEYWORD_SEARCH_LIMIT).toBe(20);
 
     expect(ctx.vectorMatches).toEqual([
       {
@@ -251,6 +249,9 @@ describe("search step", () => {
   });
 });
 
+// These tests use a fake scoped repository to verify step-level access wiring; the real SQL Row
+// Level Security guarantee is tested by the pgTAP suite (`supabase/tests/04_search_keyword.test.sql`
+// and `05_read_by_level.test.sql`).
 describe("AC3: access filter in both searches", () => {
   const ebmbOnlyCorpus: StoredChunk[] = [
     {
@@ -419,6 +420,69 @@ describe("search -> mergeRrf -> threshold pipeline integration", () => {
       page: 7,
       score: RELEVANCE_THRESHOLD + 0.12,
     });
+    expect(ctx.outcome).toBeUndefined();
+  });
+
+  it("keeps a vector-only top match across 20 + 20 candidates when 6 shared weak chunks outrank it by RRF", async () => {
+    const vectorPool: ChunkMatch[] = [
+      {
+        chunkId: "best",
+        documentId: "d-best",
+        documentName: "Membership rules.pdf",
+        text: "Specific club policy answer.",
+        page: 2,
+        score: 0.9,
+      },
+      ...Array.from({ length: 19 }, (_, idx) => ({
+        chunkId: `weak${idx + 1}`,
+        documentId: `d-weak-${idx + 1}`,
+        documentName: `Weak Doc ${idx + 1}.pdf`,
+        text: `Low-relevance filler ${idx + 1}`,
+        page: idx + 1,
+        score: 0.3,
+      })),
+    ];
+
+    const keywordPool: KeywordChunkMatch[] = Array.from({ length: 20 }, (_, idx) => {
+      const rank = idx + 1;
+      return rank <= 6
+        ? {
+            chunkId: `weak${rank}`,
+            documentId: `d-weak-${rank}`,
+            documentName: `Weak Doc ${rank}.pdf`,
+            text: `Low-relevance filler ${rank}`,
+            page: rank,
+            keywordRank: 0.9 - idx * 0.05,
+          }
+        : {
+            chunkId: `kw${rank}`,
+            documentId: `d-kw-${rank}`,
+            documentName: `Keyword Doc ${rank}.pdf`,
+            text: `Lexical match ${rank}`,
+            page: rank,
+            keywordRank: 0.5 - idx * 0.01,
+          };
+    });
+
+    const { repository } = fakeRepository(vectorPool, keywordPool);
+    const embedStub: RagStep = {
+      name: "embedQuestion",
+      async run(ctx) {
+        return { ...ctx, questionEmbedding: [1, 0] };
+      },
+    };
+
+    const ctx = await runPipeline({ question: "club policy rule", history: [] }, [
+      embedStub,
+      createSearchStep(() => repository),
+      mergeRrfStep,
+      thresholdStep,
+    ]);
+
+    expect(ctx.vectorMatches).toHaveLength(20);
+    expect(ctx.keywordMatches).toHaveLength(20);
+    expect(ctx.chunks).toHaveLength(MERGED_CONTEXT_LIMIT);
+    expect(ctx.chunks.some((c) => c.chunkId === "best" && c.score === 0.9)).toBe(true);
     expect(ctx.outcome).toBeUndefined();
   });
 });

@@ -25,7 +25,7 @@ export function buildPrompt(question: string, chunks: RagContext["chunks"]): str
 }
 
 /** Document text and the question cannot open or close a passage tag or break out of an attribute, so rule 4 keeps its frame. */
-function escapeMarkup(value: string): string {
+export function escapeMarkup(value: string): string {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

@@ -4,7 +4,12 @@ import { APPEARANCE_KEY, appearanceStore } from "@/common/ui/appearance/appearan
 import { ProfileMenu } from "./index";
 import { useProfileStore } from "./profile.store";
 
-const { loadPage } = vi.hoisted(() => ({ loadPage: vi.fn() }));
+const { loadPage, resizeAvatar } = vi.hoisted(() => ({
+  loadPage: vi.fn(),
+  resizeAvatar: vi.fn(async () => "data:image/jpeg;base64,AAAA"),
+}));
+// The test browser cannot draw pictures.
+vi.mock("./resizeAvatar", () => ({ resizeAvatar }));
 vi.mock("@/utils/loadPage", () => ({ loadPage }));
 
 const ACCOUNT = { name: "Sample Person", email: "member@example.com", role: "member" };
@@ -77,5 +82,24 @@ describe("ProfileMenu", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
     fireEvent.click(await screen.findByRole("radio", { name: "Dark" }));
     expect(window.localStorage.getItem(APPEARANCE_KEY)).toContain('"mode":"dark"');
+  });
+
+  it("uploads a photo, shows it, and refuses other kinds of file", async () => {
+    await openSettings();
+    const choose = (type: string) =>
+      fireEvent.change(screen.getByLabelText("Choose a profile photo"), {
+        target: { files: [new File(["x"], "me", { type })] },
+      });
+
+    choose("image/svg+xml");
+    expect(resizeAvatar).not.toHaveBeenCalled();
+
+    fetchMock.mockImplementationOnce(async () =>
+      Response.json({ ...ACCOUNT, avatarUrl: "data:image/jpeg;base64,AAAA" }),
+    );
+    choose("image/png");
+    await screen.findByRole("button", { name: "Change photo" });
+    expect(screen.getByRole("button", { name: "Remove photo" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toBe("/api/account/avatar");
   });
 });

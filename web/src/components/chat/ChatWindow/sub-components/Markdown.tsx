@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 // builds React elements: text from a model is never read as HTML, and links stay plain text.
 
 type Block =
-  | { kind: "paragraph" | "heading"; text: string }
+  | { kind: "paragraph"; text: string }
+  | { kind: "heading"; text: string }
   | { kind: "list"; ordered: boolean; items: string[] }
   | { kind: "table"; head: string[]; rows: string[][] };
 

@@ -123,7 +123,11 @@ describe("ChatWindow", () => {
     reply(() => stream({ type: "delta", text: "Half an answer" }));
     render(<ChatWindow />);
     ask("Hi");
-    await screen.findByText("The connection was interrupted. This answer is incomplete.");
+    await screen.findByRole("button", { name: "Retry" });
+    // Shown in the note, and announced to a screen reader.
+    expect(
+      screen.getAllByText("The connection was interrupted. This answer is incomplete."),
+    ).toHaveLength(2);
     expect(screen.getByText("Half an answer")).toBeInTheDocument();
 
     reply(() => stream({ type: "delta", text: "All" }, { type: "done", answer: ANSWER }));

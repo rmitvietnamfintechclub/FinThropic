@@ -54,16 +54,17 @@ describe("ConsentNotice", () => {
     ]);
   });
 
-  it.each(["member", "ebmb", "admin"])(
-    "saves a %s's accept and opens the chat with a fresh load",
-    async (role) => {
-      const fetchMock = answer({ "/api/consent": [200, { ...ACCEPTED, role }] });
-      renderNotice();
-      press("Accept");
-      await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/chat"));
-      expect(fetchMock.mock.calls[0][1]?.method).toBe("POST");
-    },
-  );
+  it.each([
+    ["member", "/chat"],
+    ["ebmb", "/chat"],
+    ["admin", "/admin"],
+  ])("saves a %s's accept and opens %s with a fresh load", async (role, home) => {
+    const fetchMock = answer({ "/api/consent": [200, { ...ACCEPTED, role }] });
+    renderNotice();
+    press("Accept");
+    await waitFor(() => expect(loadPage).toHaveBeenCalledWith(home));
+    expect(fetchMock.mock.calls[0][1]?.method).toBe("POST");
+  });
 
   it("stays on the notice when the accept cannot be saved", async () => {
     answer({ "/api/consent": [500] });

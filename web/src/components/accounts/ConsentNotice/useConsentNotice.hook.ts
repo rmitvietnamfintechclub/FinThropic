@@ -10,8 +10,8 @@ import { acceptNotice, signOut } from "./consentNotice.service";
 
 // State and event handlers of the privacy notice. No JSX.
 
-/** Where accepting leads (Frontend 3). */
-const AFTER_ACCEPT = "/chat";
+/** Where accepting leads: an Admin to the admin area, everyone else to the chat. */
+const afterAccept = (role: string) => (role === "admin" ? "/admin" : "/chat");
 
 const SIGN_IN = "/sign-in";
 const TOAST_ID = "consent";
@@ -55,9 +55,9 @@ export function useConsentNotice() {
   async function accept() {
     if (!start("accept")) return;
     try {
-      await acceptNotice();
+      const { role } = await acceptNotice();
       // A fresh load, so the server sees the saved acceptance. The buttons stay busy until then.
-      loadPage(AFTER_ACCEPT);
+      loadPage(afterAccept(role));
     } catch (error) {
       if (error instanceof HttpError && error.status === 401) {
         sendToSignIn("Your session has ended. Sign in again.");

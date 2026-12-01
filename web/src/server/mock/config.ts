@@ -22,6 +22,11 @@ export function mockEnabled(): boolean {
   return env.MOCK_AUTH_ENABLED && env.NODE_ENV !== "production";
 }
 
+/** Whether the made-up chat answers, in place of the real route. */
+export function mockChatEnabled(): boolean {
+  return mockEnabled() && getEnv().MOCK_CHAT_ENABLED !== false;
+}
+
 export function mockAccounts(): MockAccount[] {
   const raw = getEnv().MOCK_AUTH_ACCOUNTS;
   let json: unknown;

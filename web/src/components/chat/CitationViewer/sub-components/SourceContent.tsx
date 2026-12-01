@@ -24,6 +24,9 @@ export function SourceContent({ viewer }: { viewer: ReturnType<typeof useCitatio
       </p>
     );
   }
+  if (viewer.unsupported) {
+    return <p className="text-sm">Viewing sources isn&apos;t available yet.</p>;
+  }
   if (viewer.status === "failed" || !viewer.source) {
     return (
       <div className="flex flex-col items-start gap-3 text-sm">

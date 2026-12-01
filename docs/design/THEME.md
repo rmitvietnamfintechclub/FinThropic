@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.27, 1 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Version 1.29, 1 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -209,11 +209,11 @@ A Spotlight Card was used for a hero information card and removed with it. The b
 
 ## Dark mode
 
-Part of "Appearance" below (Frontend 3). It covers the chat only; the welcome, sign-in and privacy notice pages stay light, and the logo video is only shown with them. ADR 0006 still says the app is light only: **the Project Leader needs to agree this change.**
+Part of "Appearance" below (Frontend 3). It covers the chat and admin pages; the welcome, sign-in and privacy notice pages stay light, and the logo video is only shown with them. ADR 0006 still says the app is light only: **the Project Leader needs to agree this change.**
 
 ## Appearance
 
-A signed-in person chooses it in Settings. It is **saved in the browser** (not on the account), so people sharing a browser share it. `<AppearanceScope />` puts it on `<html>` on pages that follow it (today `/chat`), and removes it on leaving. `public/brand/appearance-gate.js` applies it before the first paint. The colours are in `globals.css`.
+A signed-in person chooses it in Settings. It is **saved in the browser** (not on the account), so people sharing a browser share it. `<AppearanceScope />` puts it on `<html>` on pages that follow it (`/chat` and `/admin`), and removes it on leaving. `public/brand/appearance-gate.js` applies it before the first paint. The colours are in `globals.css`.
 
 | Token | Light | Dark | Used for |
 | --- | --- | --- | --- |
@@ -231,6 +231,7 @@ A signed-in person chooses it in Settings. It is **saved in the browser** (not o
 | Forest | #B7E4C7 | #14532D | #15803D |
 | Plum | #E9D5FF | #581C87 | #8B3FD1 |
 
+- **Logo:** it has dark parts, so in dark mode it sits on a small white tile.
 - **Dark mode is softened (Frontend 3):** the page is a deep grey, between near-black and mid grey, and every "gold" and button colour is shown at **85%, mixed with the page colour**, so it does not dazzle. The table gives the colour before mixing. Text on them stays at full strength.
 - In chat code use these tokens, never `bg-white` or `text-white` on a button.
 - The three other theme colours are an exception to the club's three colours, only when a person chooses them. The default stays the club's.
@@ -368,3 +369,5 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 | 2026-12-01 | Version 1.25: appearance choices and dark mode for the chat |
 | 2026-12-01 | Version 1.26: softer dark mode: grey page, gold and buttons at 85% |
 | 2026-12-01 | Version 1.27: dark mode a little darker |
+| 2026-12-01 | Version 1.28: appearance also covers the admin pages |
+| 2026-12-01 | Version 1.29: logo on a white tile in dark mode |

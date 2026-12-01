@@ -8,12 +8,13 @@ import type { MockAccount } from "./config";
 interface Changes {
   names: Map<string, string>;
   passwords: Map<string, string>;
+  avatars: Map<string, string>;
 }
 
 const holder = globalThis as typeof globalThis & { mockAccountChanges?: Changes };
 
 function changes(): Changes {
-  holder.mockAccountChanges ??= { names: new Map(), passwords: new Map() };
+  holder.mockAccountChanges ??= { names: new Map(), passwords: new Map(), avatars: new Map() };
   return holder.mockAccountChanges;
 }
 
@@ -27,6 +28,14 @@ export const nameOf = (account: MockAccount) =>
 
 export const passwordOf = (account: MockAccount) =>
   changes().passwords.get(account.email) ?? account.password;
+
+export const avatarOf = (account: MockAccount) => changes().avatars.get(account.email) ?? null;
+
+/** Null removes the picture. */
+export function saveAvatar(email: string, image: string | null): void {
+  if (image) changes().avatars.set(email, image);
+  else changes().avatars.delete(email);
+}
 
 export const saveName = (email: string, name: string) => void changes().names.set(email, name);
 

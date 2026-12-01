@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.35, 1 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.37, 1 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -35,12 +35,12 @@ Screen numbers are those of #209. Paths marked * are proposals.
 | 2 | Sign-in | `/sign-in` | #211 | Claude Design |
 | 3 | Privacy notice and consent | `/consent` | #211 | Claude Design |
 | 4 | Chat | `/chat` | #210 | PR #247 |
-| 7 | Admin documents | `/admin/documents`* | #211 | none found |
-| 8 | Batch upload | `/admin/upload`* | #211 | none found |
-| 9 | Accounts | `/admin/accounts`* | #211 | Claude Design |
-| 10 | Audit log | `/admin/audit`* | #211 | Claude Design |
-| 11 | Unanswered questions | `/admin/unanswered`* | #211 | none found |
-| 12 | Roster import | `/admin/accounts/import`* | #211 | none found |
+| 7 | Admin documents | `/admin/documents` | #211 | none found |
+| 8 | Batch upload | `/admin/upload` | #211 | none found |
+| 9 | Accounts | `/admin/accounts` | #211 | Claude Design |
+| 10 | Audit log | `/admin/audit` | #211 | Claude Design |
+| 11 | Unanswered questions | `/admin/unanswered` | #211 | none found |
+| 12 | Roster import | `/admin/accounts/import` | #211 | none found |
 | 14 | Page not found | any unknown path | #210 | PR #247 |
 | 15 | No access | member opens `/admin` | #210 | PR #247 |
 | 16 | Session expired (page or dialog) | | #210 | PR #247 |
@@ -285,7 +285,7 @@ Sources: #19 (PBI-016), #108, #109, #211. Decline behaviour **approved by Fronte
 
 | Action or result | What happens |
 | --- | --- |
-| Accept | "Saving…", both buttons disabled; once saved, **everyone goes to `/chat`** (Frontend 3), with a fresh page load |
+| Accept | "Saving…", both buttons disabled; once saved, **an Admin goes to `/admin`, everyone else to `/chat`**, with a fresh page load |
 | Accept cannot be saved | stays on the notice; an error toast that stays; buttons usable again |
 | Accept with an ended session (401) | to `/sign-in`, with "Your session has ended. Sign in again." |
 | **Decline** | "Signing out…"; **signs out and returns to `/sign-in`; the person does not get in**. Toast: "You need to accept the privacy notice to use FinThropic." |
@@ -293,7 +293,7 @@ Sources: #19 (PBI-016), #108, #109, #211. Decline behaviour **approved by Fronte
 
 The decline toast stays until closed or a sign-in field changes. Signing in again shows the notice again.
 
-**Not built:** the real consent route (#108) and sign-out (#107). Locally the temporary mock saves the acceptance in a signed cookie until the browser closes or `/api/mock/reset` is opened; with the mock off, Accept shows the save error. **Open:** an Admin who has just accepted now lands on `/chat`, although signing in sends an Admin to `/admin`.
+**Not built:** the real consent route (#108) and sign-out (#107). Locally the temporary mock saves the acceptance in a signed cookie until the browser closes or `/api/mock/reset` is opened; with the mock off, Accept shows the save error.
 
 **Open:** route paths and responses (`contracts/accounts.dto.ts`, `contracts/auth.dto.ts`) are proposed. `docs/ARCHITECTURE.md` names Frontend 2 for this page; #109 names Frontend 3.
 
@@ -326,8 +326,9 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
   - **Closed:** a 64 px strip with "Open sidebar", "New chat" and the avatar. **No logo.** It starts open, and the choice lasts until the page is reloaded.
   - **Below 1024 px:** a slim top bar with "Open sidebar" and "New chat", without the logo. The sidebar opens as a drawer with the same content.
   - A failed sign-out keeps the person on the page and says so.
-- **Profile button, like Claude's web app (Frontend 3):** avatar, name and role at the bottom of the sidebar (the avatar alone when closed). It opens a menu with the email, **Settings** and **Sign out**. The avatar is the person's initials; there is no photo upload.
+- **Profile button, like Claude's web app (Frontend 3):** avatar, name and role at the bottom of the sidebar (the avatar alone when closed). It opens a menu with the email, **Settings** and **Sign out**. The avatar is the person's photo, or their initials without one.
 - **Settings dialog:** full screen below 640 px; otherwise 704 px wide with the tabs on the left.
+  - **Profile photo (member and Admin):** at the top of the Account tab, "Upload photo" or "Change photo", and "Remove photo". Choosing a file saves it at once. JPG, PNG or WebP up to 5 MB; no SVG. The browser keeps the centre square, makes it 256 px and re-saves it as JPEG, which drops hidden details such as where it was taken. It shows on the profile button; lists of accounts do not show it.
   - **Account:** the person may change the **display name** and the **password** (at least 8 characters, typed twice, different from the current one). **Email and role are read-only:** an Admin manages them. Problems follow the field rule: red border, with the words in a toast. Closing the dialog forgets what was typed. Status and semester are not shown.
   - **Appearance:** Mode (Light, Dark, System), Theme colour (Club, Ocean, Forest, Plum), Corners (Rounded, Square), Text size (Default, Large), and "Reset to default". Changes apply at once. See THEME.md, "Appearance".
 - **Question box:** React Bits **Prompt Bar**, white with a control border, round navy send button whose arrow becomes a stop square. No keyboard hint under the field (Frontend 3). Enter sends; Shift and Enter adds a line; Enter does nothing while an input method is composing. At most 1000 characters, with a counter from 800. An empty question sends nothing. Its sources, commands, model and effort pickers, attachments and dictation are removed: FinThropic has none of them. Its label is for screen readers only.
@@ -355,6 +356,35 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 **History:** navy "New chat", search by title, newest first, the open one gold. Delete asks first ("Delete conversation?", Cancel, red Delete). Empty: "No conversations yet", "Start a new chat to see it here."
 
 **Not final:** only `POST /api/chat` exists, and it neither streams nor keeps history. Streaming, citation places other than PDF pages, history, sources and ratings run on the local mock with **proposed** contracts (see `docs/ENDPOINTS.md`). The Markdown renderer is a small stand-in until PBI-011 (#90). The dialogs use Base UI directly, not shadcn's dialog.
+
+### Admin area, `/admin`
+
+Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, #135, #237, PBI-021, 022 and 031. There is **no approved wireframe**: #211 asks for greyscale Figma frames, and these screens were built in code first (Frontend 3). Admin only.
+
+**Open point of #211, tabs or routes. Proposal: separate routes with a side navigation.** Each screen has its own link to share, the back button returns to the last screen, and each route can be guarded and loaded on its own. `/admin` opens Documents. The Project Leader decides. (The two checks in "judge by" have not been tried in a browser yet.)
+
+**Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one gold with `aria-current`) and the profile button. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. No Chat link (open point). After signing in, and after accepting the notice, an Admin lands here.
+
+**Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
+
+| Screen | Route | What it has |
+| --- | --- | --- |
+| Documents | `/admin/documents` | search by name; filters for status, access level, and current or archived versions; name with version and what it replaces; access (EBMB is gold with a lock); status with the failure reason; owner and date. Change access, delete, Retry on failed files. Refreshes while a file is processing |
+| Upload files | `/admin/upload` | drop or choose; access level (**EBMB by default**); academic year or effective date (one is required); per file, an older version it replaces |
+| Accounts | `/admin/accounts` | search by name or email; role and status filters; create (name, email, role); change role; deactivate; reactivate; resend invitation (only before the first sign-in). Nobody can change their own role or status |
+| Import roster | `/admin/accounts/import` | choose a .csv; preview with New, Existing and Invalid counts and rows; create; saved result with the rows not created |
+| Audit log | `/admin/audit` | filters for who, action, from and to; read only; empty with and without filters |
+| Unanswered | `/admin/unanswered` | question and time, never who asked |
+
+**Batch upload states:** Queued, Uploading, Indexing (the documents list calls the same status Processing), Ready, Failed with Retry, Duplicate (flagged, the first copy kept), Refused with the reason (type, over 20 MB, empty, already in the list, more than 20 files). The statuses are asked again every 1.5 s, and announced when the batch is sent and finished.
+
+**Flows (#211 item 5):** upload a batch, watch it, retry the failed file; create an account, then deactivate it. Both run on the local mock.
+
+**Not final:**
+- Every admin route is a local mock with proposed shapes. No file content reaches the mock.
+- The roster upload format is open; the mock reads CSV only, though PBI-031 also asks for .xlsx.
+- **Unanswered questions needs a decision:** no issue or route defines it, and `docs/MODELS.md` lets Admins see monitoring numbers, not question text. Do not build the real one before the Project Leader decides, including what the privacy notice must say.
+- Pages are guarded only by the local mock. The real check belongs in the `(admin)` layout (#126, #138).
 
 
 ## Changes
@@ -397,3 +427,5 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | 2026-12-01 | Version 1.33: the show and hide sources button is removed; a source opens by its chip and closes with its close button |
 | 2026-12-01 | Version 1.34: left sidebar like Claude's web app, with the logo and sign-out inside it; no page header |
 | 2026-12-01 | Version 1.35: profile button and Settings dialog (Account and Appearance) |
+| 2026-12-01 | Version 1.36: admin area (six screens and shell); an Admin lands there after accepting the notice |
+| 2026-12-01 | Version 1.37: profile photo upload in the Account tab |

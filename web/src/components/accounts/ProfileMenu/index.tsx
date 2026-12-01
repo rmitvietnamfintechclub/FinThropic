@@ -30,7 +30,7 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
               : `${TRIGGER} w-full gap-3 p-1.5 text-left`
           }
         >
-          <Avatar name={name} />
+          <Avatar name={name} src={profile.account?.avatarUrl} />
           {compact ? null : (
             <>
               <span className="min-w-0 flex-1">

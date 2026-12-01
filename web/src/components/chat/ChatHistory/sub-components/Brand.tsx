@@ -8,7 +8,8 @@ export function Brand() {
         alt=""
         width={32}
         height={32}
-        className="size-8 object-contain"
+        // The logo has dark parts, so in dark mode it sits on a small white tile.
+        className="size-8 object-contain dark:rounded-lg dark:bg-white dark:p-0.5"
       />
       FinThropic
     </p>

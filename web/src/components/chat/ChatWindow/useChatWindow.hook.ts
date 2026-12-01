@@ -184,7 +184,10 @@ export function useChatWindow() {
       toast.show({
         id: "chat-rating",
         tone: "error",
-        title: "We could not save your feedback. Try again.",
+        title:
+          error instanceof HttpError && error.status === 501
+            ? "Feedback isn't available yet."
+            : "We could not save your feedback. Try again.",
         duration: 6000,
       });
     }

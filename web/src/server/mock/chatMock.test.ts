@@ -10,6 +10,7 @@ import {
   mockDeleteConversation,
   mockGetConversation,
   mockListConversations,
+  mockOr,
   mockRating,
 } from "./chatHandlers";
 import { resetMockChat } from "./chatStore";
@@ -17,6 +18,7 @@ import { CONSENT_COOKIE, SESSION_COOKIE, setCookie } from "./session";
 
 const env = vi.hoisted(() => ({
   MOCK_AUTH_ENABLED: true,
+  MOCK_CHAT_ENABLED: true,
   NODE_ENV: "development",
   SUPABASE_SECRET_KEY: "test-secret",
   MOCK_AUTH_ACCOUNTS: JSON.stringify([
@@ -41,6 +43,7 @@ const ask = (question: string) => call(mockChat, "/api/chat", consented(), { que
 
 beforeEach(() => {
   env.MOCK_AUTH_ENABLED = true;
+  env.MOCK_CHAT_ENABLED = true;
   mockDelays.answer = 0;
   mockDelays.word = 0;
   resetMockChat();
@@ -109,5 +112,25 @@ describe("mock chat answers", () => {
   it("says nothing about a source it does not allow", async () => {
     const response = await call(mockCitation, "/api/citations/unknown", consented());
     await expect(response.json()).resolves.toEqual({ available: false });
+  });
+});
+
+describe("with the real chat switched in (MOCK_CHAT_ENABLED=false)", () => {
+  beforeEach(() => {
+    env.MOCK_CHAT_ENABLED = false;
+  });
+
+  it("hands the question to the real route", async () => {
+    const real = vi.fn(async () => Response.json({ from: "real" }));
+    const response = await call(mockOr(mockChat, real), "/api/chat", "", { question: "Hi" });
+    await expect(response.json()).resolves.toEqual({ from: "real" });
+  });
+
+  it("shows no made-up history, and says that sources and ratings are not built", async () => {
+    const list = await call(mockListConversations, "/api/conversations", consented());
+    await expect(list.json()).resolves.toMatchObject({ items: [], total: 0 });
+    for (const handler of [mockCitation, mockRating, mockGetConversation]) {
+      expect((await call(handler, "/api/x/y", consented(), { x: 1 })).status).toBe(501);
+    }
   });
 });

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { CitationSourceDto } from "@/contracts/citations.dto";
 import { useChatStore } from "@/stores/chat.store";
+import { HttpError } from "@/utils/http";
 import { getCitationSource } from "./citationViewer.service";
 
 // State and event handlers of the source panel. No JSX.
@@ -11,6 +12,8 @@ interface Loaded {
   /** Which request this belongs to, so an older source is never shown for a newer citation. */
   key: string;
   source: CitationSourceDto | null;
+  /** No route opens sources yet (501). */
+  unsupported?: boolean;
 }
 
 export function useCitationViewer() {
@@ -28,8 +31,9 @@ export function useCitationViewer() {
       (source) => {
         if (!stale) setLoaded({ key: `${chunkId}:${attempt}`, source });
       },
-      () => {
-        if (!stale) setLoaded({ key: `${chunkId}:${attempt}`, source: null });
+      (error: unknown) => {
+        const unsupported = error instanceof HttpError && error.status === 501;
+        if (!stale) setLoaded({ key: `${chunkId}:${attempt}`, source: null, unsupported });
       },
     );
     return () => {
@@ -50,6 +54,7 @@ export function useCitationViewer() {
         ? ("ready" as const)
         : ("failed" as const),
     source: current?.source ?? null,
+    unsupported: current?.unsupported ?? false,
     retry: () => setAttempt((n) => n + 1),
   };
 }

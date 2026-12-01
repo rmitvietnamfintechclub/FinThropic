@@ -42,7 +42,7 @@ export function ChatWindow() {
                 Ask a question about your club documents.
               </p>
               <p className="text-ink-muted">
-                Answers come only from the club's documents, with sources.
+                Answers come only from the club&apos;s documents, with sources.
               </p>
               <p lang="vi" className="text-ink-muted">
                 Bạn có thể hỏi bằng tiếng Việt hoặc tiếng Anh.

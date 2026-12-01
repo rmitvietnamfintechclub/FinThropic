@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 /** The first letters of the first and last word of a name. */
 export function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -6,8 +8,30 @@ export function initialsOf(name: string): string {
   return letters.toLocaleUpperCase() || "?";
 }
 
-/** There is no photo upload: the avatar is the person's initials. */
-export function Avatar({ name, large = false }: { name: string; large?: boolean }) {
+/** The person's photo, or their initials when there is none. Decorative: the name is beside it. */
+export function Avatar({
+  name,
+  src,
+  large = false,
+}: {
+  name: string;
+  src?: string | null;
+  large?: boolean;
+}) {
+  const size = large ? 64 : 36;
+  if (src) {
+    return (
+      <Image
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        // Already small, and a data URL cannot go through the image optimiser.
+        unoptimized
+        className={`flex-none rounded-full object-cover ${large ? "size-16" : "size-9"}`}
+      />
+    );
+  }
   return (
     <span
       aria-hidden="true"

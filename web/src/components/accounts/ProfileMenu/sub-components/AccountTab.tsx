@@ -2,7 +2,7 @@ import { useId, type ComponentProps } from "react";
 import type { AccountDto } from "@/contracts/accounts.dto";
 import { ACCOUNT_NAME_MAX_LENGTH, NEW_PASSWORD_MIN_LENGTH } from "@/contracts/accounts.dto";
 import { useAccountForm, type PasswordField } from "../useAccountForm.hook";
-import { Avatar } from "./Avatar";
+import { AvatarEditor } from "./AvatarEditor";
 
 export const ROLE_NAMES: Record<AccountDto["role"], string> = {
   member: "Member",
@@ -57,13 +57,7 @@ export function AccountTab({ account }: { account: AccountDto }) {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex items-center gap-4">
-        <Avatar name={account.name} large />
-        <div className="min-w-0">
-          <p className="font-semibold [overflow-wrap:anywhere]">{account.name}</p>
-          <p className="text-sm text-ink-muted">Your picture shows your initials.</p>
-        </div>
-      </div>
+      <AvatarEditor account={account} />
 
       <form
         noValidate

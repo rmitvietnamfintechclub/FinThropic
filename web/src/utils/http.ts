@@ -77,3 +77,19 @@ export async function* readLines(response: Response): AsyncGenerator<string> {
     if (done) return;
   }
 }
+
+/** Sends a file straight to Storage at its signed URL: it never passes through our server. */
+export async function putFile(url: string, file: Blob): Promise<void> {
+  const response = await fetch(url, { method: "PUT", body: file });
+  if (!response.ok) throw new HttpError(response.status, "Upload failed");
+}
+
+/** "?a=1&b=2" from the values that are set. */
+export function queryString(values: Record<string, string | number | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(values)) {
+    if (value !== undefined && value !== "") query.set(name, String(value));
+  }
+  const text = query.toString();
+  return text ? `?${text}` : "";
+}

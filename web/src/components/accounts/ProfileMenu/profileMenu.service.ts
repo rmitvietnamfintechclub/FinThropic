@@ -25,6 +25,14 @@ export function updateAccount(change: UpdateAccountRequestDto): Promise<AccountD
   return getJson(API_ROUTES.account, accountDtoSchema, send("PATCH", change));
 }
 
+export function uploadAvatar(image: string): Promise<AccountDto> {
+  return getJson(API_ROUTES.accountAvatar, accountDtoSchema, send("POST", { image }));
+}
+
+export function removeAvatar(): Promise<AccountDto> {
+  return getJson(API_ROUTES.accountAvatar, accountDtoSchema, { method: "DELETE" });
+}
+
 export function changePassword(change: ChangePasswordRequestDto): Promise<null> {
   return getJson(API_ROUTES.accountPassword, changePasswordResponseDtoSchema, send("POST", change));
 }

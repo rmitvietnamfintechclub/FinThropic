@@ -1,7 +1,7 @@
 // Runs before the first paint, so a reload in dark mode does not flash white. It repeats the rules
 // of src/common/ui/appearance/appearanceStore.ts, only for the pages that follow the chosen look.
 (function () {
-  if (!/^\/chat(\/|$)/.test(location.pathname)) return;
+  if (!/^\/(chat|admin)(\/|$)/.test(location.pathname)) return;
   try {
     var saved = JSON.parse(localStorage.getItem("finthropic-appearance") || "{}") || {};
     var pick = function (value, choices) {
@@ -14,7 +14,7 @@
     root.setAttribute("data-accent", pick(saved.accent, ["club", "ocean", "forest", "plum"]));
     root.setAttribute("data-corners", pick(saved.corners, ["rounded", "square"]));
     root.setAttribute("data-text-size", pick(saved.textSize, ["default", "large"]));
-  } catch (error) {
+  } catch {
     // The page then starts in the default look.
   }
 })();

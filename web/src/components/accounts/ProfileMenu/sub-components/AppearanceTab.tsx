@@ -45,23 +45,25 @@ function Choice<K extends keyof Appearance>({
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 text-sm font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-2">
-        {(APPEARANCE_CHOICES[field] as readonly Appearance[K][]).map((choice) => (
-          <label
-            key={choice}
-            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-neutral-500 px-4 text-sm font-medium hover:bg-neutral-100 has-checked:border-ink has-checked:ring-1 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
-          >
-            <input
-              type="radio"
-              name={name}
-              className="peer sr-only"
-              checked={value === choice}
-              onChange={() => appearanceStore.set({ [field]: choice })}
-            />
-            {render(choice)}
-            {/* A tick as well as the border, so colour is not the only signal. */}
-            <Check aria-hidden className="invisible size-4 peer-checked:visible" />
-          </label>
-        ))}
+        {(APPEARANCE_CHOICES[field] as readonly string[] as readonly Appearance[K][]).map(
+          (choice) => (
+            <label
+              key={choice}
+              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-neutral-500 px-4 text-sm font-medium hover:bg-neutral-100 has-checked:border-ink has-checked:ring-1 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+            >
+              <input
+                type="radio"
+                name={name}
+                className="peer sr-only"
+                checked={value === choice}
+                onChange={() => appearanceStore.set({ [field]: choice })}
+              />
+              {render(choice)}
+              {/* A tick as well as the border, so colour is not the only signal. */}
+              <Check aria-hidden className="invisible size-4 peer-checked:visible" />
+            </label>
+          ),
+        )}
       </div>
     </fieldset>
   );
@@ -123,8 +125,8 @@ export function AppearanceTab() {
       />
       <div className="flex flex-col items-start gap-3 border-t border-neutral-200 pt-4">
         <p className="text-sm text-ink-muted">
-          Changes apply at once and are saved in this browser. They apply to the chat; the welcome
-          and sign-in pages keep the club colours.
+          Changes apply at once and are saved in this browser. They apply to the chat and admin
+          pages; the welcome and sign-in pages keep the club colours.
         </p>
         <button
           type="button"

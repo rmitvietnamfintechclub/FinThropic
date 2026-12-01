@@ -61,6 +61,12 @@ const schema = z
       .default("false")
       .transform((value) => value === "true"),
     MOCK_AUTH_ACCOUNTS: z.string().default(""),
+    // With the mock on: "false" sends questions to the real POST /api/chat (it needs the database,
+    // the AI key and CHAT_API_ENABLED=true) while sign-in and the other screens stay mocked.
+    MOCK_CHAT_ENABLED: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((value) => value === "true"),
     /** Set by Next.js: "development", "production" or "test". */
     NODE_ENV: z.string().optional(),
   })

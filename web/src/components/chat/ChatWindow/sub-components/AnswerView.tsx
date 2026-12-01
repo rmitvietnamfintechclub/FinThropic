@@ -3,7 +3,11 @@ import type { ChatAnswerDto, ChatCitationDto } from "@/contracts/chat.dto";
 import type { RatingDto } from "@/contracts/conversations.dto";
 import { Markdown } from "./Markdown";
 
-const placeOf = (citation: ChatCitationDto) => citation.label ?? `page ${citation.page}`;
+/** ", page 3", ", section 4 Budget", or nothing when the reply does not say where. */
+const placeOf = (citation: ChatCitationDto) => {
+  const place = citation.label ?? (citation.page ? `page ${citation.page}` : "");
+  return place ? `, ${place}` : "";
+};
 
 const FOCUS =
   "outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2";
@@ -112,7 +116,8 @@ export function AnswerView({
               >
                 <FileText aria-hidden className="size-4 flex-none text-brand-gold" />
                 <span className="min-w-0 [overflow-wrap:anywhere]">
-                  [{citation.number}] {citation.documentName}, {placeOf(citation)}
+                  [{citation.number}] {citation.documentName}
+                  {placeOf(citation)}
                 </span>
               </button>
             </li>

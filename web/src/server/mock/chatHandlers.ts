@@ -22,7 +22,7 @@ import {
   tableAnswer,
 } from "./chatData";
 import { breaksNow, conversationsOf, removeConversation } from "./chatStore";
-import { mockEnabled, type MockAccount } from "./config";
+import { mockChatEnabled, mockEnabled, type MockAccount } from "./config";
 import { SESSION_COOKIE, clearCookie, consentedEmails, sessionAccount } from "./session";
 
 // TEMPORARY MOCK of the chat routes. A word in the question picks the screen state; see
@@ -54,6 +54,15 @@ export const memberOnly =
     }
     return handler(request, { requestId, account });
   };
+
+/**
+ * With the real chat on, nothing real keeps history, opens sources or saves ratings yet. They say
+ * so, instead of showing made-up data beside real answers or claiming to have saved something.
+ */
+const mockChatOnly =
+  (handler: MemberHandler): MemberHandler =>
+  async (request, context) =>
+    mockChatEnabled() ? handler(request, context) : fail(501, "not_implemented", context.requestId);
 
 const lastSegment = (request: Request) =>
   decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
@@ -152,6 +161,9 @@ export const mockChat: Handler = memberOnly(async (request, { requestId, account
 });
 
 export const mockListConversations: Handler = memberOnly(async (request, { account }) => {
+  if (!mockChatEnabled()) {
+    return Response.json({ items: [], page: 1, pageSize: 20, total: 0 });
+  }
   const query = new URL(request.url).searchParams;
   const page = Math.max(1, Number(query.get("page")) || 1);
   const pageSize = Math.min(100, Math.max(1, Number(query.get("pageSize")) || 20));
@@ -167,39 +179,46 @@ export const mockListConversations: Handler = memberOnly(async (request, { accou
   );
 });
 
-export const mockGetConversation: Handler = memberOnly(async (request, { requestId, account }) => {
-  const found = conversationsOf(account.email).find((item) => item.id === lastSegment(request));
-  // Someone else's conversation looks exactly like one that does not exist.
-  return found
-    ? Response.json(conversationDtoSchema.parse(found))
-    : fail(404, "not_found", requestId);
-});
-
-export const mockDeleteConversation: Handler = memberOnly(
-  async (request, { requestId, account }) =>
-    removeConversation(account.email, lastSegment(request))
-      ? new Response(null, { status: 204 })
-      : fail(404, "not_found", requestId),
-);
-
-export const mockCitation: Handler = memberOnly(async (request) =>
-  Response.json(citationSourceDtoSchema.parse(findSource(lastSegment(request))), {
-    headers: { "Cache-Control": "no-store" },
+export const mockGetConversation: Handler = memberOnly(
+  mockChatOnly(async (request, { requestId, account }) => {
+    const found = conversationsOf(account.email).find((item) => item.id === lastSegment(request));
+    // Someone else's conversation looks exactly like one that does not exist.
+    return found
+      ? Response.json(conversationDtoSchema.parse(found))
+      : fail(404, "not_found", requestId);
   }),
 );
 
-export const mockRating: Handler = memberOnly(async (request, { account }) => {
-  const input = ratingRequestDtoSchema.parse(await request.json().catch(() => undefined));
-  for (const conversation of conversationsOf(account.email)) {
-    for (const turn of conversation.turns) {
-      if (turn.answer.requestId === input.requestId) turn.rating = input.rating;
-    }
-  }
-  return new Response(null, { status: 204 });
-});
+export const mockDeleteConversation: Handler = memberOnly(
+  mockChatOnly(async (request, { requestId, account }) =>
+    removeConversation(account.email, lastSegment(request))
+      ? new Response(null, { status: 204 })
+      : fail(404, "not_found", requestId),
+  ),
+);
 
-/** While the mock is on, it answers in place of the real route; otherwise the real one runs. */
+export const mockCitation: Handler = memberOnly(
+  mockChatOnly(async (request) =>
+    Response.json(citationSourceDtoSchema.parse(findSource(lastSegment(request))), {
+      headers: { "Cache-Control": "no-store" },
+    }),
+  ),
+);
+
+export const mockRating: Handler = memberOnly(
+  mockChatOnly(async (request, { account }) => {
+    const input = ratingRequestDtoSchema.parse(await request.json().catch(() => undefined));
+    for (const conversation of conversationsOf(account.email)) {
+      for (const turn of conversation.turns) {
+        if (turn.answer.requestId === input.requestId) turn.rating = input.rating;
+      }
+    }
+    return new Response(null, { status: 204 });
+  }),
+);
+
+/** While the mock chat is on, it answers in place of the real route; otherwise the real one. */
 export const mockOr =
   (mock: Handler, real: Handler): Handler =>
   (request, context) =>
-    mockEnabled() ? mock(request, context) : real(request, context);
+    mockChatEnabled() ? mock(request, context) : real(request, context);

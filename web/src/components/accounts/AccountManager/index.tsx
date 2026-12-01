@@ -1,12 +1,256 @@
-// Package entry: view only. Owner: Frontend 3. PBI-015, PBI-023.
-// Admin screens to create and deactivate accounts.
-// Add useAccountManager.hook.ts (state and handlers), accountManager.service.ts (routes, via utils/http.ts)
-// and sub-components/ here when the first feature needs them. Never import another package.
+"use client";
+
+import {
+  Ban,
+  CircleCheck,
+  FileUp,
+  Mail,
+  RotateCcw,
+  ShieldCheck,
+  UserPlus,
+  UserX,
+} from "lucide-react";
+import Link from "next/link";
+import { DataTable } from "@/common/ui/data/DataTable";
+import { SelectField, TextField } from "@/common/ui/data/Field";
+import { formatDateTime } from "@/common/ui/data/format";
+import { ConfirmDialog, Modal } from "@/common/ui/data/Modal";
+import { Badge, ListStates, PageHeader, Pager } from "@/common/ui/data/parts";
+import { RowMenu } from "@/common/ui/data/RowMenu";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/common/ui/data/styles";
+import { ACCOUNT_NAME_MAX_LENGTH, type UserRoleDto } from "@/contracts/accounts.dto";
+import type { UserFilters } from "./accountManager.service";
+import { ROLE_NAMES, useAccountManager } from "./useAccountManager.hook";
+
+const ROLE_OPTIONS = Object.entries(ROLE_NAMES).map(([value, label]) => ({ value, label }));
+
+// Package entry: view only. Owner: Frontend 3. PBI-023.2 (#137), wireframe screen 9 (#211).
 export function AccountManager() {
+  const screen = useAccountManager();
+  const { data, status, reload } = screen.list;
+
   return (
-    <section aria-label="AccountManager" className="rounded-lg border border-zinc-200 p-4">
-      <h2 className="font-medium">AccountManager</h2>
-      <p className="text-sm text-zinc-600">Placeholder. PBI-015, PBI-023.</p>
+    <section className="flex flex-col gap-5">
+      <PageHeader
+        title="Accounts"
+        description="Who may sign in, and what they may read. There is no self-registration."
+      >
+        <Link href="/admin/accounts/import" className={SECONDARY_BUTTON}>
+          <FileUp aria-hidden className="size-4" />
+          Import roster
+        </Link>
+        <button type="button" className={PRIMARY_BUTTON} onClick={screen.openForm}>
+          <UserPlus aria-hidden className="size-4" />
+          Create account
+        </button>
+      </PageHeader>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <TextField
+          label="Search by name or email"
+          type="search"
+          value={screen.filters.search}
+          onChange={(event) => screen.filter({ search: event.target.value })}
+        />
+        <SelectField
+          label="Role"
+          value={screen.filters.role}
+          onChange={(event) => screen.filter({ role: event.target.value as UserFilters["role"] })}
+          options={[{ value: "", label: "Any role" }, ...ROLE_OPTIONS]}
+        />
+        <SelectField
+          label="Status"
+          value={screen.filters.status}
+          onChange={(event) =>
+            screen.filter({ status: event.target.value as UserFilters["status"] })
+          }
+          options={[
+            { value: "", label: "Any status" },
+            { value: "active", label: "Active" },
+            { value: "deactivated", label: "Deactivated" },
+          ]}
+        />
+      </div>
+
+      <ListStates
+        status={status}
+        total={data?.total}
+        emptyTitle={screen.filtered ? "No account matches" : "No accounts yet"}
+        emptyHint={
+          screen.filtered ? "Change the search or the filters." : "Create the first account."
+        }
+        onRetry={reload}
+      >
+        {data && data.items.length > 0 ? (
+          <>
+            <DataTable
+              label="Accounts"
+              rows={data.items}
+              rowKey={(user) => user.id}
+              columns={[
+                {
+                  header: "Name",
+                  primary: true,
+                  cell: (user) => (
+                    <div className="flex min-w-0 flex-col">
+                      <span className="font-medium">
+                        {user.name}
+                        {user.email === screen.ownEmail ? " (you)" : ""}
+                      </span>
+                      <span className="text-xs text-ink-muted">{user.email}</span>
+                    </div>
+                  ),
+                },
+                { header: "Role", cell: (user) => ROLE_NAMES[user.role] },
+                {
+                  header: "Status",
+                  cell: (user) =>
+                    user.status === "active" ? (
+                      <Badge icon={CircleCheck}>Active</Badge>
+                    ) : (
+                      <Badge icon={Ban} tone="danger">
+                        Deactivated
+                      </Badge>
+                    ),
+                },
+                {
+                  header: "Last sign-in",
+                  cell: (user) =>
+                    user.lastSignInAt ? (
+                      formatDateTime(user.lastSignInAt)
+                    ) : (
+                      <span className="text-ink-muted">Never (invited)</span>
+                    ),
+                },
+                {
+                  header: "Actions",
+                  cell: (user) => {
+                    // Nobody changes their own role or status (409 on the server too).
+                    const own = user.email === screen.ownEmail;
+                    return (
+                      <div className="flex justify-end">
+                        <RowMenu
+                          label={`Actions for ${user.name}`}
+                          actions={[
+                            {
+                              label: "Change role",
+                              icon: ShieldCheck,
+                              disabled: own,
+                              onSelect: () => screen.openRole(user),
+                            },
+                            ...(user.status === "active" && !user.lastSignInAt
+                              ? [
+                                  {
+                                    label: "Resend invitation",
+                                    icon: Mail,
+                                    onSelect: () => screen.resend(user),
+                                  },
+                                ]
+                              : []),
+                            user.status === "active"
+                              ? {
+                                  label: "Deactivate account",
+                                  icon: UserX,
+                                  danger: true,
+                                  disabled: own,
+                                  onSelect: () => screen.askStatus(user),
+                                }
+                              : {
+                                  label: "Reactivate account",
+                                  icon: RotateCcw,
+                                  onSelect: () => screen.askStatus(user),
+                                },
+                          ]}
+                        />
+                      </div>
+                    );
+                  },
+                },
+              ]}
+            />
+            <Pager
+              page={data.page}
+              pageSize={data.pageSize}
+              total={data.total}
+              onPage={(page) => screen.filter({ page })}
+            />
+          </>
+        ) : null}
+      </ListStates>
+
+      <Modal
+        open={screen.creating}
+        title="Create account"
+        description="The person gets an invitation email to set their password."
+        onClose={screen.closeForm}
+      >
+        <form noValidate onSubmit={screen.create} className="flex flex-col gap-4">
+          <TextField
+            label="Name"
+            autoComplete="off"
+            maxLength={ACCOUNT_NAME_MAX_LENGTH}
+            invalid={screen.invalid === "name"}
+            value={screen.form.name}
+            onChange={(event) => screen.setForm({ name: event.target.value })}
+          />
+          <TextField
+            label="Email"
+            type="email"
+            autoComplete="off"
+            invalid={screen.invalid === "email"}
+            value={screen.form.email}
+            onChange={(event) => screen.setForm({ email: event.target.value })}
+          />
+          <SelectField
+            label="Role"
+            hint="Member reads Member documents. EBMB and Admin also read EBMB documents."
+            options={ROLE_OPTIONS}
+            value={screen.form.role}
+            onChange={(event) => screen.setForm({ role: event.target.value as UserRoleDto })}
+          />
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" className={SECONDARY_BUTTON} onClick={screen.closeForm}>
+              Cancel
+            </button>
+            <button type="submit" className={PRIMARY_BUTTON} disabled={screen.saving}>
+              {screen.saving ? "Creating…" : "Create account"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={screen.roleFor !== null}
+        title="Change role"
+        description={
+          screen.roleFor
+            ? `${screen.roleFor.name} (${screen.roleFor.email}). The role decides which documents they can read.`
+            : ""
+        }
+        onClose={screen.closeRole}
+      >
+        <SelectField
+          label="New role"
+          options={ROLE_OPTIONS}
+          value={screen.role}
+          onChange={(event) => screen.setRole(event.target.value as UserRoleDto)}
+        />
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={SECONDARY_BUTTON} onClick={screen.closeRole}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={PRIMARY_BUTTON}
+            disabled={screen.role === screen.roleFor?.role}
+            onClick={screen.confirmRole}
+          >
+            Change role
+          </button>
+        </div>
+      </Modal>
+
+      <ConfirmDialog {...screen.confirm} />
     </section>
   );
 }

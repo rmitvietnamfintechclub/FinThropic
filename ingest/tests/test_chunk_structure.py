@@ -90,7 +90,7 @@ def test_no_overlap_when_the_overlap_is_zero(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(chunk_module, "OVERLAP_TOKENS", 0)
     source = words(800, "w")
     chunks = chunk("doc", [Section(number=1, heading_path="Big", text=source)])
-    assert len(chunks) > 1
+    assert len(chunks) == 4
     assert " ".join(item.text for item in chunks) == source
 
 

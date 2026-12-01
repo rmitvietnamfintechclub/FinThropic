@@ -34,7 +34,10 @@ questions (`N01` to `N10`) without ever touching the 20 hold-out questions (`PBI
 We evaluated the 5 required configurations on the 4 canonical `Student Life Guidelines` PDFs only (`40` tuning plus `10`
 no-answer questions) using the pre-merge evaluation runner (`commit 2f570d380974`, before the `#280` to `#285` SQL
 keyword and top-6 fixes merged to `main`), with `google:gemini-embedding-001@768`, `k = 60`, and top-`6` context. These
-provisional numbers will be replaced before merge by a full-corpus (`472`-file EBMB) re-run on `main`:
+provisional numbers will be replaced before merge by a full-corpus re-run on `main` over the `472` downloaded
+supported EBMB files (`443` distinct by SHA-256: `422` parseable, of which `418` yield chunks and `4` produce `0`
+chunks, plus `21` skipped due to encryption, legacy Office format, or missing text layer; `5,158` chunks at `300` vs
+`3,450` at `500`):
 
 | Size / Overlap | Chunks | Avg chars | Recall@1 | Recall@5 | Recall@6 | MRR | KW zero-result |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -78,5 +81,5 @@ from `450` to `270` tokens (spreadsheet impact was not covered in the PDF-only p
   documents are re-chunked rather than skipped.
 - **Pre-fix observation to verify after `main` re-run:** at `commit 2f570d380974`, the remaining `4` Hybrid RRF misses at
   `300 / 10%` (`T06`, `T17`, `T32`, `T33`) ranked in vector top-5 (`vecRank` `2` to `5`) and fell outside top-6 under the
-  pre-fix evaluation keyword query; verify whether `#280` to `#285` on `main` and the full `472`-file EBMB sweep resolve
-  this before changing chunk size further.
+  pre-fix evaluation keyword query; verify whether `#280` to `#285` on `main` and the full EBMB sweep (`443` distinct
+  files, `422` parseable) resolve this before changing chunk size further.

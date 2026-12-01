@@ -8,8 +8,8 @@ describe("eval CLI config checks", () => {
     ).toThrow("AI_CHAT_FALLBACK_MODEL");
   });
 
-  it("allows --mode gateway when AI_CHAT_FALLBACK_MODEL is unset or blank", () => {
+  it("allows --mode gateway when AI_CHAT_FALLBACK_MODEL is unset", () => {
+    expect(() => assertGatewayEvalConfig({ AI_CHAT_FALLBACK_MODEL: undefined })).not.toThrow();
     expect(() => assertGatewayEvalConfig({})).not.toThrow();
-    expect(() => assertGatewayEvalConfig({ AI_CHAT_FALLBACK_MODEL: "   " })).not.toThrow();
   });
 });

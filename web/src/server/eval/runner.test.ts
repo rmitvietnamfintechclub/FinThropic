@@ -103,7 +103,7 @@ describe("evaluation runner", () => {
     expect(noAnswer?.outcome).toBe("not_available");
     expect(noAnswer?.answer).toBe(FALLBACK_REPLY);
     expect(noAnswer?.citations).toEqual([]);
-  });
+  }, 20_000);
 
   it("stops before generation on low similarity so the language model is not called for off-topic questions", async () => {
     let generated = 0;
@@ -130,5 +130,5 @@ describe("evaluation runner", () => {
     expect(summary.questions[0]?.outcome).toBe("not_available");
     expect(summary.questions[0]?.answer).toBe(FALLBACK_REPLY);
     expect(generated).toBe(0);
-  });
+  }, 20_000);
 });

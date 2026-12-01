@@ -81,10 +81,10 @@ Code: `web/src/server/modules/chat/rag/types.ts` (`RagContext`, `RagStep`) and `
 | Direction | Fields |
 | --- | --- |
 | In | `question`; `history`: earlier turns of the same conversation, `{role: "user" or "assistant", text}`, loaded by the server (#147) |
-| Added on the way | `rewritten` (follow-up made standalone), `questionEmbedding`, `vectorMatches`: `{chunkId, documentName, text, page, score}`, `keywordMatches`: `{chunkId, documentName, text, page, keywordRank}`, `chunks`: merged top 6 `{chunkId, documentName, text, page, score}` where `score` is the cosine similarity (higher is closer, `0` for keyword-only matches, never the RRF score), `timings` per step |
-| Out | `answer`; `citations`: `{number, chunkId, documentName, page}`, where `number` is the `[n]` marker and points at `chunks[number - 1]`; `outcome`: `answered` or `not_available` (the fallback reply, never with citations) |
+| Added on the way | `rewritten` (follow-up made standalone), `questionEmbedding`, `vectorMatches`: `{chunkId, documentName, text, page, score}` (`page` is `number \| null`, `null` for non-paged files), `keywordMatches`: `{chunkId, documentName, text, page, keywordRank}`, `chunks`: merged top 6 `{chunkId, documentName, text, page, score}` where `score` is the cosine similarity (higher is closer, `0` for keyword-only matches, never the RRF score; if RRF cuts the highest-cosine vector chunk, it replaces the 6th slot so generation retains it), `timings` per step |
+| Out | `answer`; `citations`: `{number, chunkId, documentName, page}` (`page` is `number \| null`, `null` for non-paged files), where `number` is the `[n]` marker and points at `chunks[number - 1]`; `outcome`: `answered` or `not_available` (the fallback reply, never with citations) |
 
-The chat controller turns the result into `ChatAnswerDto` (`web/src/contracts/chat.dto.ts`). Tests replace the AI provider with the fakes in `web/src/server/ai/adapters/fake.ts` (`fakeEmbedder`, `fakeWordEmbedder`, `fakeLanguageModel`, `fakeReranker`). open: citations carry only `page` today; `section`, `sheet` and `row` come with #87. open: a fake for the whole pipeline, so the chat screens can be tested without the steps.
+The chat controller turns the result into `ChatAnswerDto` (`web/src/contracts/chat.dto.ts`). Tests replace the AI provider with the fakes in `web/src/server/ai/adapters/fake.ts` (`fakeEmbedder`, `fakeWordEmbedder`, `fakeLanguageModel`, `fakeReranker`). open: citations carry only `page` (nullable for non-paged files) today; `section`, `sheet` and `row` come with #87. open: a fake for the whole pipeline, so the chat screens can be tested without the steps.
 
 ### Evaluation files
 

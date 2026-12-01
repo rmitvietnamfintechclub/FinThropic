@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
-import { getEnv } from "@/server/config/env";
+import { getEnv, type Env } from "@/server/config/env";
 import { PROMPT_VERSION } from "@/server/modules/chat";
 import {
   InputError,
@@ -24,11 +24,8 @@ const PRIVATE_DIR = resolve(REPO_ROOT, "fixtures/private/eval");
  * Refuse `--mode gateway` while `AI_CHAT_FALLBACK_MODEL` is set (#287), so eval results
  * never attribute fallback answers to `AI_CHAT_MODEL`.
  */
-export function assertGatewayEvalConfig(
-  // eslint-disable-next-line no-restricted-properties -- CLI guard for #287 fallback var before #287 adds it to env.ts
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): void {
-  if (env.AI_CHAT_FALLBACK_MODEL?.trim()) {
+export function assertGatewayEvalConfig(env: Pick<Env, "AI_CHAT_FALLBACK_MODEL"> = getEnv()): void {
+  if (env.AI_CHAT_FALLBACK_MODEL) {
     throw new Error(
       "Cannot run --mode gateway while AI_CHAT_FALLBACK_MODEL is set; unset it so every answer is attributed to AI_CHAT_MODEL.",
     );
@@ -63,14 +60,15 @@ const MODES = new Map<string, () => Promise<ModeAdapters>>([
   [
     "gateway",
     async () => {
-      assertGatewayEvalConfig();
+      const env = getEnv();
+      assertGatewayEvalConfig(env);
       const { gatewayEmbedder, gatewayLanguageModel, embeddingModelInfo } =
         await import("@/server/ai/adapters/gateway");
       const { model, dimensions } = embeddingModelInfo();
       return {
         embedder: gatewayEmbedder,
         embeddingModel: `${model}@${dimensions}`,
-        chatModel: getEnv().AI_CHAT_MODEL,
+        chatModel: env.AI_CHAT_MODEL,
         languageModel: gatewayLanguageModel,
       };
     },

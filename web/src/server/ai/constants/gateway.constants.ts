@@ -4,10 +4,26 @@ import "server-only";
  * Providers registered in adapters/gateway.ts. To add one: install `@ai-sdk/<name>`, add its name here, then the
  * type checker asks for its entry in PROVIDERS in that file.
  */
-export const AI_PROVIDERS = ["google"] as const;
+export const AI_PROVIDERS = ["google", "openai-compatible"] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
-/** "provider:model", for example "google:gemini-embedding-001". Set by AI_EMBEDDING_MODEL and AI_CHAT_MODEL. */
+/** "provider:model", for example "google:gemini-embedding-001". Set by AI_EMBEDDING_MODEL, AI_CHAT_MODEL and AI_CHAT_FALLBACK_MODEL. */
 export type AiModelId = `${AiProvider}:${string}`;
+
+/** Embedding models stay on Google so stored vectors and queries keep the same 768-dimension space. */
+export const AI_EMBEDDING_PROVIDERS = ["google"] as const;
+export type AiEmbeddingProvider = (typeof AI_EMBEDDING_PROVIDERS)[number];
+export type AiEmbeddingModelId = `${AiEmbeddingProvider}:${string}`;
+
+function parseModelId<T extends string>(
+  value: unknown,
+  providers: readonly T[],
+): { provider: T; model: string } | undefined {
+  if (typeof value !== "string" || /\s/.test(value)) return undefined;
+  const separator = value.indexOf(":");
+  const provider = providers.find((name) => name === value.slice(0, separator));
+  const model = value.slice(separator + 1);
+  return separator > 0 && provider && model ? { provider, model } : undefined;
+}
 
 /**
  * Splits "provider:model". Undefined when the provider is not registered, the model part is empty or the value holds
@@ -16,15 +32,18 @@ export type AiModelId = `${AiProvider}:${string}`;
 export function parseAiModelId(
   value: unknown,
 ): { provider: AiProvider; model: string } | undefined {
-  if (typeof value !== "string" || /\s/.test(value)) return undefined;
-  const separator = value.indexOf(":");
-  const provider = AI_PROVIDERS.find((name) => name === value.slice(0, separator));
-  const model = value.slice(separator + 1);
-  return separator > 0 && provider && model ? { provider, model } : undefined;
+  return parseModelId(value, AI_PROVIDERS);
+}
+
+/** Like parseAiModelId, restricted to providers registered for embeddings (AI_EMBEDDING_MODEL). */
+export function parseAiEmbeddingModelId(
+  value: unknown,
+): { provider: AiEmbeddingProvider; model: string } | undefined {
+  return parseModelId(value, AI_EMBEDDING_PROVIDERS);
 }
 
 // Draft models (PBI-004). PBI-020 and PBI-027 pick the final ones by measurement and set them in the environment.
-export const DEFAULT_EMBEDDING_MODEL: AiModelId = "google:gemini-embedding-001";
+export const DEFAULT_EMBEDDING_MODEL: AiEmbeddingModelId = "google:gemini-embedding-001";
 export const DEFAULT_CHAT_MODEL: AiModelId = "google:gemini-3.5-flash-lite";
 
 /** Matches the vector(768) column. Changing it needs a migration and a re-index. */

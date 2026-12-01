@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 
-const NAMES = ["SUPABASE_SECRET_KEY", "GEMINI_API_KEY"];
+const NAMES = ["SUPABASE_SECRET_KEY", "GEMINI_API_KEY", "OPENAI_COMPATIBLE_API_KEY"];
 const VALUES = (process.env.SECRET_CHECK_VALUES ?? "")
   .split(",")
   .map((value) => value.trim())

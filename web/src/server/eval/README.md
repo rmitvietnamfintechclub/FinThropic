@@ -33,6 +33,13 @@ bun run eval --mode gateway
 
 Terminal stdout reports IDs and numeric measurements only, never question or chunk prose. Each run outputs the six PBI-013 metrics (`correctAnswers`, `correctCitations`, `correctFallbacks`, `Recall@1`/`@5`/`@6`, `MRR`, and `keywordZeroResultRate`) plus a `faithfulnessReview` column (`citedSentences` / manual `supportedSentences`) to support human checking across 20–30 answers.
 
+- **Citation rule (`correctCitations`):** An answerable response passes when every `[n]` marker resolves to a retrieved chunk (`1 <= n <= retrievedChunks.length`) AND at least one cited chunk matches the gold location (even if other valid markers accompany it).
+- **Manual review & rescoring:** Free-text answers without `expectedFacts` stay `null` (`manualCorrect: null`) until reviewed, and `faithfulnessReview.supportedSentences` starts as `null`. After filling `manualCorrect` (`true`/`false`) or `supportedSentences` in a result JSON, recompute `scores` and `metrics` with:
+
+```sh
+bun run eval:rescore ../fixtures/private/eval/results/<result>.json
+```
+
 ## Unified `camelCase` JSONL schema
 
 Every chunk line provides `chunkId`, `documentName`, `text`, optional `embedText` (enriched text with document/section prefix from `EnrichStep`), and at least one location (`page`, `section`, `sheet` + `row`/`rowEnd`). Use `fixtures/private/eval/chunks.jsonl` for the multi-format export read by `bun run eval` (PDF, DOCX, XLSX, and CSV, where `page` is 1-based for PDFs); the page-only smoke runner `bun run eval:retrieval` reads `fixtures/private/eval/retrieval-chunks.jsonl` instead (`retrieval/README.md`).

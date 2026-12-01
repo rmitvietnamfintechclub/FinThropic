@@ -1,6 +1,14 @@
 import "server-only";
-import { FALLBACK_REPLY, MERGED_CONTEXT_LIMIT } from "@/server/modules/chat";
+import {
+  CITATION_MARKER_REGEX,
+  FALLBACK_REPLY,
+  MERGED_CONTEXT_LIMIT,
+  extractCitationNumbers,
+} from "@/server/modules/chat";
 import { rankingMetrics, type RankingMetrics } from "./retrieval/metrics";
+import { foldDiacritics } from "./text";
+
+export { extractCitationNumbers };
 
 /**
  * Automated and manual-review metrics for the full RAG pipeline (#101, PBI-013.2).
@@ -10,8 +18,10 @@ import { rankingMetrics, type RankingMetrics } from "./retrieval/metrics";
  *   `FALLBACK_REPLY` with `outcome: "not_available"` and 0 citations as FAIL (Chen et al., AAAI 2024;
  *   AbstentionBench 2025).
  * - Fine-grained citation checks: separates marker validity from gold provenance (Gao et al., ALCE 2023).
- * - Deterministic fact/numeric correctness + human-audited Faithfulness column (`supportedSentences`)
- *   to avoid LLM-as-a-Judge verbosity/style/family bias on small tuning sets.
+ *   `correctCitations` passes when every `[n]` marker resolves to a retrieved chunk in range AND at
+ *   least one cited chunk matches the gold location.
+ * - Whole-token fact matching + human-audited `manualCorrect` and `supportedSentences` columns
+ *   for free-text answers and Faithfulness (rescorable via `bun run eval:rescore`).
  */
 
 export interface FaithfulnessReview {
@@ -68,61 +78,39 @@ export interface EvalMetricsReport {
   };
 }
 
-const EVAL_STOP_WORDS = new Set([
-  "a",
-  "an",
-  "the",
-  "is",
-  "are",
-  "was",
-  "were",
-  "be",
-  "of",
-  "to",
-  "in",
-  "on",
-  "at",
-  "for",
-  "and",
-  "or",
-  "la",
-  "cua",
-  "va",
-  "cac",
-  "cho",
-  "trong",
-  "duoc",
-]);
+export interface RescorableQuestion extends MetricInputs {
+  scores: {
+    answerCorrect: boolean | null;
+    citationValid: boolean;
+    citesGold: boolean;
+    fallbackCorrect: boolean | null;
+  };
+}
 
 function normalizeText(value: string): string {
-  return value
-    .replaceAll(/\[\d+(?:\s*,\s*\d+)*\]/g, " ")
-    .toLowerCase()
-    .normalize("NFD")
-    .replaceAll(/[\u0300-\u036f]/g, "")
-    .replaceAll("đ", "d")
+  return foldDiacritics(value.replaceAll(CITATION_MARKER_REGEX, " "))
     .replaceAll(/(\d)[,.](?=\d{3}(?:\D|$))/g, "$1")
     .replaceAll(/\s+/g, " ")
     .trim();
 }
 
-function contentTokens(text: string): string[] {
-  const tokens = normalizeText(text).match(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*/gu) ?? [];
-  return tokens.filter((t) => !EVAL_STOP_WORDS.has(t));
+function tokenizeNormalized(value: string): string[] {
+  return normalizeText(value).match(/[\p{L}\p{N}]+/gu) ?? [];
 }
 
-function isCodeOrNumericToken(token: string): boolean {
-  return /\d/.test(token);
-}
-
-/** Extract all numeric citation markers (`[1]` and `[1, 2]`) appearing in generated prose. */
-export function extractCitationNumbers(answer: string): number[] {
-  return [...answer.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)].flatMap((match) =>
-    match[1]
-      .split(",")
-      .map((part) => Number(part.trim()))
-      .filter((n) => Number.isInteger(n)),
-  );
+function containsTokenSequence(haystack: readonly string[], needle: readonly string[]): boolean {
+  if (needle.length === 0 || needle.length > haystack.length) return false;
+  for (let start = 0; start <= haystack.length - needle.length; start++) {
+    let matched = true;
+    for (let offset = 0; offset < needle.length; offset++) {
+      if (haystack[start + offset] !== needle[offset]) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) return true;
+  }
+  return false;
 }
 
 /** Count sentences/lines carrying `[n]` citations so Faithfulness can be audited manually across 20-30 answers. */
@@ -132,12 +120,13 @@ export function countCitedSentences(answer: string, outcome: MetricInputs["outco
     .split(/(?<=[.!?])\s+|\n+/)
     .map((s) => s.trim())
     .filter(Boolean);
-  return segments.filter((s) => /\[\d+(?:\s*,\s*\d+)*\]/.test(s)).length;
+  return segments.filter((s) => extractCitationNumbers(s).length > 0).length;
 }
 
 /**
- * Score whether an answerable response matches `expectedFacts` / `expectedAnswer`,
- * honoring explicit `manualCorrect` judgment first. Returns `null` if no expected reference is set.
+ * Score whether an answerable response matches all `expectedFacts` as contiguous whole-token
+ * sequences, honoring explicit `manualCorrect` first. Free-text answers without `expectedFacts`
+ * return `null` so reviewers judge them explicitly instead of auto-passing by word overlap.
  */
 export function scoreAnswerCorrectness(
   item: Pick<
@@ -148,26 +137,12 @@ export function scoreAnswerCorrectness(
   if (!item.answerable) return null;
   if (item.manualCorrect !== undefined && item.manualCorrect !== null) return item.manualCorrect;
   if (item.outcome !== "answered") return false;
+  if (item.expectedFacts.length === 0) return null;
 
-  const normalizedAnswer = normalizeText(item.answer);
-  if (item.expectedFacts.length > 0) {
-    return item.expectedFacts.every((fact) => normalizedAnswer.includes(normalizeText(fact)));
-  }
-
-  if (item.expectedAnswer) {
-    const answerTokenList = contentTokens(item.answer);
-    const answerSet = new Set(answerTokenList);
-    const expectedTokens = [...new Set(contentTokens(item.expectedAnswer))];
-    if (expectedTokens.length === 0) return null;
-
-    const critical = expectedTokens.filter(isCodeOrNumericToken);
-    if (!critical.every((token) => answerSet.has(token))) return false;
-
-    const matched = expectedTokens.filter((token) => answerSet.has(token)).length;
-    return matched / expectedTokens.length >= 0.6;
-  }
-
-  return null;
+  const answerTokens = tokenizeNormalized(item.answer);
+  return item.expectedFacts.every((fact) =>
+    containsTokenSequence(answerTokens, tokenizeNormalized(fact)),
+  );
 }
 
 /**
@@ -294,5 +269,32 @@ export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsR
           ? null
           : supportedSentences / totalCitedSentences,
     },
+  };
+}
+
+/**
+ * Recompute per-question scores and aggregate `metrics` on an existing eval result payload
+ * after manual review edits (`manualCorrect` and `faithfulnessReview.supportedSentences`).
+ */
+export function rescoreEvalPayload<
+  T extends { questions: RescorableQuestion[]; metrics: EvalMetricsReport },
+>(payload: T): T {
+  const questions = payload.questions.map((question) => {
+    const citeScore = scoreCitations(question);
+    return {
+      ...question,
+      scores: {
+        answerCorrect: scoreAnswerCorrectness(question),
+        citationValid: citeScore.correct,
+        citesGold: citeScore.citesGold,
+        fallbackCorrect: scoreFallback(question),
+      },
+    };
+  });
+
+  return {
+    ...payload,
+    metrics: computeEvalMetrics(questions),
+    questions,
   };
 }

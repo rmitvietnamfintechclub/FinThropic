@@ -15,6 +15,7 @@
     "arch": "depcruise src --config .dependency-cruiser.cjs",
     "check:bundle": "bun scripts/check-bundle-secrets.ts",
     "eval": "bun --conditions=react-server src/server/eval/run.ts",
+    "eval:rescore": "bun --conditions=react-server src/server/eval/rescore.ts",
     "eval:retrieval": "bun --conditions=react-server src/server/eval/retrieval/run.ts",
     "db:types": "supabase gen types typescript --local > src/server/config/database.types.ts && prettier --write src/server/config/database.types.ts"
   },

@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FALLBACK_REPLY } from "@/server/modules/chat";
 import {
@@ -8,6 +11,7 @@ import {
   scoreFallback,
   type MetricInputs,
 } from "./metrics";
+import { rescoreResultFile } from "./rescore";
 
 function makeItem(overrides: Partial<MetricInputs> = {}): MetricInputs {
   return {
@@ -134,14 +138,82 @@ describe("eval metrics (PBI-013.2)", () => {
     ).toBe(true);
   });
 
-  it("guards numeric/code accuracy even when surrounding words match", () => {
+  it("matches expectedFacts as whole token sequences and requires manual review for free-text answers", () => {
     expect(
       scoreAnswerCorrectness({
         answerable: true,
         outcome: "answered",
-        answer: "The membership fee is 60,000 VND per semester [1].",
-        expectedAnswer: "The membership fee is 50,000 VND per semester.",
+        answer: "The fee is 150,000 VND [1].",
+        expectedAnswer: "50,000 VND",
+        expectedFacts: ["50,000 VND"],
+      }),
+    ).toBe(false);
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "The fee is 50,000 VND [1].",
+        expectedAnswer: "50,000 VND",
+        expectedFacts: ["50,000 VND"],
+      }),
+    ).toBe(true);
+
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "Teams need 120 members [1].",
+        expectedAnswer: "20 members",
+        expectedFacts: ["20"],
+      }),
+    ).toBe(false);
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "Teams need 20 members [1].",
+        expectedAnswer: "20 members",
+        expectedFacts: ["20"],
+      }),
+    ).toBe(true);
+
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "The report is due in week 15 [1].",
+        expectedAnswer: "Week 1",
+        expectedFacts: ["week 1"],
+      }),
+    ).toBe(false);
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "The report is due in week 1 [1].",
+        expectedAnswer: "Week 1",
+        expectedFacts: ["week 1"],
+      }),
+    ).toBe(true);
+
+    // Free-text answers without expectedFacts are never auto-passed on word overlap.
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "Members may not use club funds for alcohol [1].",
+        expectedAnswer: "Members may use club funds for alcohol",
         expectedFacts: [],
+      }),
+    ).toBeNull();
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer: "Members may not use club funds for alcohol [1].",
+        expectedAnswer: "Members may use club funds for alcohol",
+        expectedFacts: [],
+        manualCorrect: false,
       }),
     ).toBe(false);
 
@@ -154,6 +226,83 @@ describe("eval metrics (PBI-013.2)", () => {
         expectedFacts: ["tuan dau tien"],
       }),
     ).toBe(true);
+  });
+
+  it("rescores a manually reviewed result JSON file (manualCorrect and supportedSentences)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "eval-rescore-"));
+    try {
+      const file = join(dir, "run.json");
+      const q1 = makeItem({
+        id: "q-free-1",
+        expectedAnswer: "Free-text expectation",
+        expectedFacts: [],
+        answer: "Approved after meeting [1].",
+        manualCorrect: true,
+        faithfulnessReview: { citedSentences: 3, supportedSentences: 2 },
+      });
+      const q2 = makeItem({
+        id: "q-free-2",
+        expectedAnswer: "Another free-text expectation",
+        expectedFacts: [],
+        answer: "Members may not use club funds [1].",
+        manualCorrect: false,
+        faithfulnessReview: { citedSentences: 2, supportedSentences: 1 },
+      });
+      const stale = {
+        kind: "pipeline-eval",
+        commit: "abc123",
+        dirty: false,
+        promptVersion: "answer-v1",
+        metrics: computeEvalMetrics([
+          {
+            ...q1,
+            manualCorrect: null,
+            faithfulnessReview: { citedSentences: 3, supportedSentences: null },
+          },
+          {
+            ...q2,
+            manualCorrect: null,
+            faithfulnessReview: { citedSentences: 2, supportedSentences: null },
+          },
+        ]),
+        questions: [
+          {
+            ...q1,
+            scores: {
+              answerCorrect: null,
+              citationValid: false,
+              citesGold: false,
+              fallbackCorrect: null,
+            },
+          },
+          {
+            ...q2,
+            scores: {
+              answerCorrect: null,
+              citationValid: false,
+              citesGold: false,
+              fallbackCorrect: null,
+            },
+          },
+        ],
+      };
+      writeFileSync(file, JSON.stringify(stale, null, 2));
+
+      rescoreResultFile(file);
+      const reloaded = JSON.parse(readFileSync(file, "utf8"));
+      expect(reloaded.commit).toBe("abc123");
+      expect(reloaded.questions[0].scores.answerCorrect).toBe(true);
+      expect(reloaded.questions[1].scores.answerCorrect).toBe(false);
+      expect(reloaded.metrics.correctAnswers).toEqual({ correct: 1, evaluable: 2, rate: 0.5 });
+      expect(reloaded.metrics.faithfulness).toEqual({
+        reviewedAnswers: 2,
+        totalCitedSentences: 5,
+        supportedSentences: 3,
+        score: 0.6,
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("rejects out-of-range citation markers like [9] even if [1] hits gold", () => {

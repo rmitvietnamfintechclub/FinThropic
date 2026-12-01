@@ -12,7 +12,9 @@ How the app is deployed, rolled back and protected. Owner: Backend 2 (runbook), 
 
 Rules:
 - Preview and Production variables are separate in Vercel. A preview never holds a production key.
-- `NEXT_PUBLIC_*` values reach the browser; only the Supabase URL and anon key may be public. `SUPABASE_SECRET_KEY` and `GEMINI_API_KEY` stay on the server; `bun run check:bundle` fails the build if one reaches the browser output.
+- `NEXT_PUBLIC_*` values reach the browser; only the Supabase URL and anon key may be public. `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY` and `OPENAI_COMPATIBLE_API_KEY` stay on the server; `bun run check:bundle` fails the build if one reaches the browser output.
+- `OPENAI_COMPATIBLE_*` variables (`OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`) are local-only (fake test files or documents approved for external AI) and must NOT be set in Vercel Preview or Production until the Head of Technology approves the provider.
+- Evaluation and benchmark runs leave `AI_CHAT_FALLBACK_MODEL` unset so results stay single-model.
 - The ingest worker reads `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `GEMINI_API_KEY` at run time. They belong in the worker's environment (GitHub Actions secrets), never in `web/.env.local`, and the worker never uses the `NEXT_PUBLIC_` prefix, which only means something to a Next.js build. `SUPABASE_SECRET_KEY` is the `service_role` key and bypasses Row Level Security.
 - The app stops at start if a variable is missing or malformed (`server/config/env.ts`), so a misconfigured deploy fails loudly instead of running half-configured.
 
@@ -86,10 +88,10 @@ A database migration is not undone by a rollback. Migrations are forward only: f
 ## A secret leaked
 
 Act in this order; do not wait to find out whether someone used it.
-1. **Rotate** the key at its source: Supabase dashboard (API keys) or Google AI Studio (Gemini). The old key stops working.
+1. **Rotate** the key at its source: Supabase dashboard (API keys), Google AI Studio (Gemini) or the OpenAI-compatible provider/router (`OPENAI_COMPATIBLE_API_KEY`). The old key stops working.
 2. **Replace** it in Vercel (the right environment only) and redeploy; update local `.env.local` files.
 3. **Remove** it from wherever it appeared (chat, PR comment, log). If it was committed, rewriting history does not make it safe: the rotation in step 1 is what protects us.
-4. **Check** Supabase logs and the Gemini usage page for use since the leak.
+4. **Check** Supabase logs, the Gemini usage page and the OpenAI-compatible router logs (if configured) for use since the leak.
 5. **Record** what leaked, when, and what was rotated, and tell the Project Leader. Repeat for each environment the key was in.
 
 GitHub push protection blocks a push that contains a known secret format, and gitleaks in CI scans every pull request after the push (ADR 0013). If either fires: rotate first, then clean up.

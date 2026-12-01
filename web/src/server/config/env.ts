@@ -1,33 +1,79 @@
 import "server-only";
 import { z } from "zod";
 import {
+  type AiEmbeddingModelId,
   type AiModelId,
   DEFAULT_CHAT_MODEL,
   DEFAULT_EMBEDDING_MODEL,
+  parseAiEmbeddingModelId,
   parseAiModelId,
 } from "@/server/ai/constants/gateway.constants";
 
 // One place that knows which environment variables the app needs.
 // A missing or empty variable stops the app and names the variable (PBI-001, AC3).
 
-/** "provider:model" with a provider the AI gateway registers, so a typo fails at start-up, not on the first question. */
-const modelId = (fallback: AiModelId) =>
-  z.custom<AiModelId>((value) => parseAiModelId(value) !== undefined).default(fallback);
+/** Treats "" as undefined so empty placeholders in .env.example do not break start-up when optional vars are unset. */
+const optionalString = <T extends z.ZodType>(inner: T) =>
+  z.preprocess((value) => (value === "" ? undefined : value), inner.optional());
 
-const schema = z.object({
-  NEXT_PUBLIC_SUPABASE_URL: z.url(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
-  SUPABASE_SECRET_KEY: z.string().min(1),
-  GEMINI_API_KEY: z.string().min(1),
-  AI_EMBEDDING_MODEL: modelId(DEFAULT_EMBEDDING_MODEL),
-  AI_CHAT_MODEL: modelId(DEFAULT_CHAT_MODEL),
-  // Feature flag for POST /api/chat while it has no sign-in (PBI-004.5 until PBI-017 and PBI-018).
-  // Off unless set to "true", so production stays closed by default. Anything else fails at start-up.
-  CHAT_API_ENABLED: z
-    .enum(["true", "false"])
-    .default("false")
-    .transform((value) => value === "true"),
-});
+function isHttpsUrl(value: unknown): value is string {
+  if (typeof value !== "string" || /\s/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** "provider:model" with a chat provider the AI gateway registers, so a typo fails at start-up, not on the first question. */
+const chatModelId = z.custom<AiModelId>((value) => parseAiModelId(value) !== undefined);
+
+const schema = z
+  .object({
+    NEXT_PUBLIC_SUPABASE_URL: z.url(),
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
+    SUPABASE_SECRET_KEY: z.string().min(1),
+    GEMINI_API_KEY: z.string().min(1),
+    AI_EMBEDDING_MODEL: z
+      .custom<AiEmbeddingModelId>((value) => parseAiEmbeddingModelId(value) !== undefined)
+      .default(DEFAULT_EMBEDDING_MODEL),
+    AI_CHAT_MODEL: chatModelId.default(DEFAULT_CHAT_MODEL),
+    AI_CHAT_FALLBACK_MODEL: optionalString(chatModelId),
+    OPENAI_COMPATIBLE_BASE_URL: optionalString(z.custom<string>(isHttpsUrl)),
+    OPENAI_COMPATIBLE_API_KEY: optionalString(
+      z
+        .string()
+        .min(1)
+        .refine((value) => !/\s/.test(value)),
+    ),
+    // Feature flag for POST /api/chat while it has no sign-in (PBI-004.5 until PBI-017 and PBI-018).
+    // Off unless set to "true", so production stays closed by default. Anything else fails at start-up.
+    CHAT_API_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+  })
+  .superRefine((env, ctx) => {
+    const usesCompat = [env.AI_CHAT_MODEL, env.AI_CHAT_FALLBACK_MODEL].some(
+      (id) => id !== undefined && parseAiModelId(id)?.provider === "openai-compatible",
+    );
+    if (!usesCompat) return;
+    if (!env.OPENAI_COMPATIBLE_BASE_URL) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["OPENAI_COMPATIBLE_BASE_URL"],
+        message: "Required when AI_CHAT_MODEL or AI_CHAT_FALLBACK_MODEL uses openai-compatible",
+      });
+    }
+    if (!env.OPENAI_COMPATIBLE_API_KEY) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["OPENAI_COMPATIBLE_API_KEY"],
+        message: "Required when AI_CHAT_MODEL or AI_CHAT_FALLBACK_MODEL uses openai-compatible",
+      });
+    }
+  });
 
 export type Env = z.infer<typeof schema>;
 

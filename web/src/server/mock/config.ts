@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { roleDtoSchema } from "@/contracts/roles";
 import { getEnv } from "@/server/config/env";
 
 // TEMPORARY MOCK SIGN-IN, for testing the screens on a developer's machine. Delete this folder,
@@ -10,7 +11,7 @@ const accountsSchema = z.array(
   z.object({
     email: z.string().trim().toLowerCase().pipe(z.email()),
     password: z.string().min(1),
-    role: z.enum(["member", "ebmb", "admin"]),
+    role: roleDtoSchema,
   }),
 );
 

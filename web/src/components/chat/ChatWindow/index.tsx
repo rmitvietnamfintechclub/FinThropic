@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import PromptBar from "@/common/ui/PromptBar";
+import PromptBar from "./sub-components/PromptBar";
 import { CHAT_QUESTION_MAX_LENGTH } from "@/contracts/chat.dto";
 import { useChatStore } from "@/stores/chat.store";
 import { TurnView } from "./sub-components/TurnView";
-import { useChatWindow } from "./useChatWindow.hook";
+import { useChatWindow } from "./hooks/useChatWindow.hook";
 
 // Package entry: view only. Owner: Frontend 3. PBI-005, PBI-011, PBI-019, PBI-028, PBI-029.
 // The conversation and the question box, with every state of wireframe screen 4 (#210).
@@ -105,6 +105,7 @@ export function ChatWindow() {
             }
             busy={chat.busy}
             disabled={chat.disabled}
+            sendBlocked={chat.load === "loading"}
             maxLength={CHAT_QUESTION_MAX_LENGTH}
             onSend={(text) => {
               follow.current = true;

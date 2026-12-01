@@ -38,15 +38,19 @@ Page, Component package, Hook, Service, HTTP helper, backend Route. A package ne
 | Layer | Folder | Rule |
 | --- | --- | --- |
 | Page | `app/(guest)`, `(member)`, `(admin)` | route groups by role; the layout checks the role on the server; the page only composes packages and shared UI |
-| Component package | `components/<group>/<Package>/` | `index.tsx` view only, `sub-components/`, one hook, one service. The group is a business area with the same name as the backend module: `chat`, `documents`, `accounts`, `auth`, `audit` (plus `health` for the example) |
-| Hook | `use<Name>.hook.ts` | state and handlers, no JSX |
-| Service | `<name>.service.ts` | knows the routes, calls `utils/http.ts` with the contract schema; the response is parsed, unknown fields are dropped, a wrong type is an error |
+| Component package | `components/<group>/<Package>/` | `index.tsx` view only, `sub-components/`, `hooks/`, `services/` (ADR 0022, proposed). The group is a business area with the same name as the backend module: `chat`, `documents`, `accounts`, `auth`, `audit` (plus `admin` for the admin shell and screens with no module yet, and `health` for the example) |
+| Hook | `hooks/use<Name>.hook.ts` | state and handlers, no JSX |
+| Service | `services/<name>.service.ts` | knows the routes, calls `utils/http.ts` with the contract schema; the response is parsed, unknown fields are dropped, a wrong type is an error |
 | Contract (DTO on the wire) | `contracts/<module>.dto.ts` | one zod schema per response and the type inferred from it; used by the backend DTO and by the frontend service; imports only zod and other contracts |
-| Shared UI | `common/ui/` (shadcn/ui), `common/lib/` | no business logic, no data fetching (ADR 0006) |
+| Shared UI | `common/ui/` (shadcn/ui), `common/lib/` | no business logic, no data fetching (ADR 0006). A component used by one page lives in that package's `sub-components/` (ADR 0020, proposed) |
 
-Groups and packages: `chat/` (ChatWindow, CitationViewer), `documents/` (DocumentManager, UploadBatch), `accounts/` (AccountManager; ConsentNotice comes with PBI-016), `auth/` (SignIn and Welcome come with PBI-042 and PBI-043), `audit/` (AuditLog). Working example to copy: `health/HealthBadge`.
+Groups and packages: `chat/` (ChatWindow, ChatHistory, CitationViewer), `documents/` (DocumentManager, UploadBatch), `accounts/` (AccountManager, RosterImport, ConsentNotice, ProfileMenu), `auth/` (SignIn, Welcome), `audit/` (AuditLog), `admin/` (AdminShell, UnansweredQuestions). Working example to copy: `health/HealthBadge`.
 
 TypeScript types are erased at build time, so a cast such as `data as Health` checks nothing. Every service parses its response with the contract schema (`getJson(path, schema)`). Never spread a response into props and never use `dangerouslySetInnerHTML` (an ESLint rule fails on it). See ADR 0011.
+
+## Local mock (temporary, ADR 0019, proposed)
+
+Until the real routes exist, `web/src/server/mock/` answers them on a developer's machine, `web/src/proxy.ts` stands in for the page guards, and the mocked route files under `app/api/` call a mock handler instead of a module controller. It is off unless `MOCK_AUTH_ENABLED=true`, and always off in production, where the mocked routes answer 404. Each real route replaces its mock; the last one removes `server/mock/`, `proxy.ts`, the `MOCK_*` settings and this section. None may remain when the pilot starts. `docs/ENDPOINTS.md` lists what is mocked.
 
 ## Backend: six modules, five layers each
 

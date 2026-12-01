@@ -37,6 +37,7 @@ export async function getJson<S extends z.ZodType>(
       response.status,
       `Request to ${path} failed`,
       retryAfter > 0 ? retryAfter : undefined,
+      response.headers.get("x-request-id") ?? undefined,
     );
   }
   const parsed = schema.safeParse(body);

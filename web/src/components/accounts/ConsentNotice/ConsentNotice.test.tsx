@@ -4,8 +4,8 @@ import { Toaster } from "@/common/ui/toast/Toaster";
 import { toast } from "@/common/ui/toast/toastStore";
 import { ContractError } from "@/utils/http";
 import { ConsentNotice } from ".";
-import { acceptNotice } from "./consentNotice.service";
-import { DECLINED_MESSAGE, SIGN_OUT_UNCONFIRMED } from "./useConsentNotice.hook";
+import { acceptNotice } from "./services/consentNotice.service";
+import { DECLINED_MESSAGE, SIGN_OUT_UNCONFIRMED } from "./hooks/useConsentNotice.hook";
 
 // `replace` is the router (declining); `loadPage` is a fresh page load (accepting).
 const { replace, loadPage } = vi.hoisted(() => ({ replace: vi.fn(), loadPage: vi.fn() }));

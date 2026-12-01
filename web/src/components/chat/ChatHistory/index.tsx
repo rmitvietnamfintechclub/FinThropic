@@ -9,7 +9,7 @@ import { Brand } from "./sub-components/Brand";
 import { DeleteDialog } from "./sub-components/DeleteDialog";
 import { HistoryList } from "./sub-components/HistoryList";
 import { IconButton } from "./sub-components/IconButton";
-import { useChatHistory } from "./useChatHistory.hook";
+import { useChatHistory } from "./hooks/useChatHistory.hook";
 
 const HEAD = "flex flex-none items-center justify-between gap-2 py-2 pr-2 pl-4";
 const FOOT = "flex-none border-t border-neutral-200 p-3";

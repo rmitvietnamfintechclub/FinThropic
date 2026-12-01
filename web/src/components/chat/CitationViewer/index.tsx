@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useMediaQuery, WIDE_SCREEN } from "@/hooks/useMediaQuery";
 import { SourceContent } from "./sub-components/SourceContent";
-import { useCitationViewer } from "./useCitationViewer.hook";
+import { useCitationViewer } from "./hooks/useCitationViewer.hook";
 
 const CLOSE =
   "inline-grid size-11 cursor-pointer place-items-center rounded-full outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-ink";

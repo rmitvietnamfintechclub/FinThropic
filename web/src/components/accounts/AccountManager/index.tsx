@@ -19,8 +19,8 @@ import { Badge, ListStates, PageHeader, Pager } from "@/common/ui/data/parts";
 import { RowMenu } from "@/common/ui/data/RowMenu";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/common/ui/data/styles";
 import { ACCOUNT_NAME_MAX_LENGTH, type UserRoleDto } from "@/contracts/accounts.dto";
-import type { UserFilters } from "./accountManager.service";
-import { ROLE_NAMES, useAccountManager } from "./useAccountManager.hook";
+import type { UserFilters } from "./services/accountManager.service";
+import { ROLE_NAMES, useAccountManager } from "./hooks/useAccountManager.hook";
 
 const ROLE_OPTIONS = Object.entries(ROLE_NAMES).map(([value, label]) => ({ value, label }));
 

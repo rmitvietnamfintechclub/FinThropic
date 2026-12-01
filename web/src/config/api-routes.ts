@@ -10,7 +10,6 @@ export const API_ROUTES = {
   documents: "/api/documents", // planned, not built yet (#128 to #136)
   users: "/api/users", // planned, not built yet (#105, #106, #246)
   audit: "/api/audit", // planned, not built yet (#134)
-  unanswered: "/api/unanswered", // proposed, not decided
   chat: "/api/chat",
   conversations: "/api/conversations", // planned, not built yet (PBI-029)
   citations: "/api/citations", // planned, not built yet (#112)

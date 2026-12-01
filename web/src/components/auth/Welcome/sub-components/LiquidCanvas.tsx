@@ -1,6 +1,6 @@
 "use client";
 
-import { useLiquidReveal } from "../useWelcome.hook";
+import { useLiquidReveal } from "../hooks/useWelcome.hook";
 
 /** Decoration only: it never takes pointer events and is hidden from screen readers. */
 export function LiquidCanvas() {

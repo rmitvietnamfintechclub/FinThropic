@@ -5,7 +5,7 @@ import { ChevronsUpDown, LogOut, Settings } from "lucide-react";
 import { ROLE_NAMES } from "./sub-components/AccountTab";
 import { Avatar } from "./sub-components/Avatar";
 import { SettingsDialog } from "./sub-components/SettingsDialog";
-import { useProfileMenu } from "./useProfileMenu.hook";
+import { useProfileMenu } from "./hooks/useProfileMenu.hook";
 
 const TRIGGER =
   "flex cursor-pointer items-center rounded-2xl outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-ink data-popup-open:bg-neutral-100";

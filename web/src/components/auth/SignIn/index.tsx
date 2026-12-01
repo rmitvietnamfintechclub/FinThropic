@@ -6,9 +6,9 @@ import { FloatingLogo } from "@/common/ui/brand/FloatingLogo";
 import { Reveal } from "@/common/ui/brand/Reveal";
 import { Card } from "@/common/ui/card";
 import MaskedHeading, { type MaskedWord } from "@/common/ui/MaskedHeading";
-import SlingButton from "@/common/ui/SlingButton";
+import SlingButton from "./sub-components/SlingButton";
 import { TextField } from "./sub-components/TextField";
-import { useSignIn } from "./useSignIn.hook";
+import { useSignIn } from "./hooks/useSignIn.hook";
 
 // Outside the component, so the heading is not measured again on every key press.
 const TITLE: MaskedWord[][] = [

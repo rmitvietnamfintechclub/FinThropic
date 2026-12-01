@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { AccountDto } from "@/contracts/accounts.dto";
-import { getAccount } from "./profileMenu.service";
+import { getAccount } from "./services/profileMenu.service";
 
 // The signed-in person, shared by every copy of the profile button (sidebar, closed strip and
 // drawer), so it is asked for once and a new name shows everywhere. Used by this package only.

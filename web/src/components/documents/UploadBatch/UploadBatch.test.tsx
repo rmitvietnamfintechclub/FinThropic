@@ -1,0 +1,77 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { UploadBatch } from "./index";
+
+const BATCH = "00000000-0000-4000-8000-000000000001";
+const FILE = "00000000-0000-4000-8000-000000000002";
+
+/** A fake server. `fail` names the requests that fail, once each. */
+function server(fail: string[]) {
+  const calls: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (url, init) => {
+      const path = String(url);
+      const method = init?.method ?? "GET";
+      const name =
+        method === "PUT"
+          ? "put"
+          : path.endsWith("/uploaded")
+            ? "uploaded"
+            : path.endsWith("/retry")
+              ? "retry"
+              : method === "POST"
+                ? "create"
+                : path.includes("/batches/")
+                  ? "status"
+                  : "list";
+      if (name !== "list" && name !== "status") calls.push(name);
+      const failing = fail.indexOf(name);
+      if (failing >= 0) {
+        fail.splice(failing, 1);
+        return Response.json({ error: "internal_error" }, { status: 500 });
+      }
+      if (name === "list") return Response.json({ items: [], page: 1, pageSize: 100, total: 0 });
+      if (name === "create") {
+        const file = { name: "a.pdf", documentId: FILE, uploadUrl: "https://storage.test/a" };
+        return Response.json({ batchId: BATCH, files: [{ ...file, duplicateOf: null }] });
+      }
+      if (name === "status") return Response.json({ batchId: BATCH, files: [] });
+      return new Response(null, { status: name === "put" ? 200 : 204 });
+    }),
+  );
+  return calls;
+}
+
+function uploadOneFile() {
+  render(<UploadBatch />);
+  fireEvent.change(screen.getByLabelText("Choose files"), {
+    target: { files: [new File(["x"], "a.pdf")] },
+  });
+  fireEvent.change(screen.getByLabelText("Academic year"), { target: { value: "2026" } });
+  fireEvent.click(screen.getByRole("button", { name: "Upload 1 file" }));
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("UploadBatch", () => {
+  it("keeps the batch when starting the indexing fails, and can send that again", async () => {
+    const calls = server(["uploaded"]);
+    uploadOneFile();
+    fireEvent.click(await screen.findByRole("button", { name: "Start indexing" }));
+    await screen.findByText("Indexing");
+    // The batch is not created again.
+    expect(calls).toEqual(["create", "put", "uploaded", "uploaded"]);
+  });
+
+  it("sends the file again after a failed transfer, not only a retry", async () => {
+    const calls = server(["put"]);
+    uploadOneFile();
+    fireEvent.click(await screen.findByRole("button", { name: "Retry a.pdf" }));
+    await waitFor(() => expect(calls).toEqual(["create", "put", "uploaded", "put", "uploaded"]));
+    await screen.findByText("Indexing");
+  });
+});

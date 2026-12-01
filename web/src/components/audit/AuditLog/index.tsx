@@ -6,7 +6,7 @@ import { formatDateTime } from "@/common/ui/data/format";
 import { ListStates, PageHeader, Pager } from "@/common/ui/data/parts";
 import { SECONDARY_BUTTON } from "@/common/ui/data/styles";
 import { AUDIT_ACTIONS } from "@/contracts/audit.dto";
-import { useAuditLog } from "./useAuditLog.hook";
+import { useAuditLog } from "./hooks/useAuditLog.hook";
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 

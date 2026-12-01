@@ -1,7 +1,7 @@
 import { LoaderCircle } from "lucide-react";
 import { BUTTON_BASE, NAVY_SPECULAR, PLAIN_SPECULAR } from "@/common/ui/brand/buttonStyle";
 import SpecularButton from "@/common/ui/SpecularButton";
-import type { Choice } from "../useConsentNotice.hook";
+import type { Choice } from "../hooks/useConsentNotice.hook";
 
 const SIZE = { ...BUTTON_BASE, width: "100%" };
 

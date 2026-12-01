@@ -8,7 +8,7 @@ import { PageHeader } from "@/common/ui/data/parts";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/common/ui/data/styles";
 import { FILE_TYPES, MAX_BATCH_FILES, type AccessLevelDto } from "@/contracts/documents.dto";
 import { UploadRowView } from "./sub-components/UploadRowView";
-import { useUploadBatch } from "./useUploadBatch.hook";
+import { useUploadBatch } from "./hooks/useUploadBatch.hook";
 
 const ACCEPT = FILE_TYPES.map((type) => `.${type}`).join(",");
 
@@ -90,7 +90,11 @@ export function UploadBatch() {
         />
       </div>
 
-      {batch.started ? (
+      {batch.needsConfirm ? (
+        <p role="alert" className="rounded-2xl border border-danger p-4 text-sm">
+          The files were sent, but indexing has not started.
+        </p>
+      ) : batch.started && !batch.sending ? (
         <p className="rounded-2xl bg-brand-gold px-4 py-3 text-sm font-medium text-on-gold">
           {batch.finished ? "Batch finished. " : "Indexing. You can stay here and watch. "}
           {batch.counts.ready} ready, {batch.counts.processing} indexing, {batch.counts.failed}{" "}
@@ -118,7 +122,16 @@ export function UploadBatch() {
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        {batch.started ? (
+        {batch.needsConfirm ? (
+          <button
+            type="button"
+            className={PRIMARY_BUTTON}
+            disabled={batch.confirming}
+            onClick={batch.confirm}
+          >
+            {batch.confirming ? "Starting…" : "Start indexing"}
+          </button>
+        ) : batch.started && !batch.sending ? (
           <>
             <Link href="/admin/documents" className={PRIMARY_BUTTON}>
               View documents

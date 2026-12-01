@@ -1,9 +1,9 @@
 import { CircleAlert, CircleStop, PowerOff, RotateCcw, Unplug } from "lucide-react";
 import type { ReactNode } from "react";
-import ThoughtLine from "@/common/ui/ThoughtLine";
+import ThoughtLine from "./ThoughtLine";
 import type { ChatCitationDto } from "@/contracts/chat.dto";
 import type { RatingDto } from "@/contracts/conversations.dto";
-import type { Turn, TurnError } from "../useChatWindow.hook";
+import type { Turn, TurnError } from "../hooks/useChatWindow.hook";
 import { AnswerView } from "./AnswerView";
 import { Markdown } from "./Markdown";
 

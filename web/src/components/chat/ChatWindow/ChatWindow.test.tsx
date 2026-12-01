@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useChatStore } from "@/stores/chat.store";
 import { ChatWindow } from "./index";
@@ -158,5 +158,31 @@ describe("ChatWindow", () => {
     fireEvent.click(helpful);
     await screen.findByText("Feedback submitted");
     expect(helpful).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("sends nothing while a saved conversation is still opening", async () => {
+    const id = "5d1f8e2a-3c4b-4a6d-9e7f-1a2b3c4d5e6f";
+    let open: (response: Response) => void = () => {};
+    const fetchMock = vi.fn<typeof fetch>(() => new Promise((resolve) => (open = resolve)));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ChatWindow />);
+    act(() => useChatStore.getState().show(id));
+
+    ask("Too early");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(field()).toHaveValue("Too early");
+
+    await act(async () =>
+      open(
+        Response.json({
+          id,
+          title: "Saved",
+          turns: [{ question: "Saved question", answer: ANSWER, rating: null }],
+        }),
+      ),
+    );
+    await screen.findByText("Saved question");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   });
 });

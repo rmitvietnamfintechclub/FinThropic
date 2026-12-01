@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 type Block =
   | { kind: "paragraph"; text: string }
   | { kind: "heading"; text: string }
-  | { kind: "list"; ordered: boolean; items: string[] }
+  | { kind: "list"; ordered: boolean; start: number; items: string[] }
   | { kind: "table"; head: string[]; rows: string[][] };
 
 const BULLET = /^\s*[-*]\s+/;
@@ -44,9 +44,11 @@ function parse(source: string): Block[] {
     } else if (BULLET.test(line) || NUMBERED.test(line)) {
       const ordered = NUMBERED.test(line);
       const marker = ordered ? NUMBERED : BULLET;
+      // "2." on its own after a blank line must still read 2.
+      const start = ordered ? Number.parseInt(line, 10) : 1;
       const items: string[] = [];
       for (; marker.test(lines[i] ?? ""); i += 1) items.push(lines[i].replace(marker, ""));
-      blocks.push({ kind: "list", ordered, items });
+      blocks.push({ kind: "list", ordered, start, items });
     } else {
       const parts = [line];
       for (i += 1; lines[i]?.trim() && !startsBlock(lines[i]); i += 1) parts.push(lines[i]);
@@ -89,16 +91,15 @@ export function Markdown({ source, cite = () => null }: { source: string; cite?:
           );
         }
         if (block.kind === "list") {
-          const List = block.ordered ? "ol" : "ul";
-          return (
-            <List
-              key={index}
-              className={`flex flex-col gap-1 pl-5 ${block.ordered ? "list-decimal" : "list-disc"}`}
-            >
-              {block.items.map((item, row) => (
-                <li key={row}>{inline(item, cite)}</li>
-              ))}
-            </List>
+          const items = block.items.map((item, row) => <li key={row}>{inline(item, cite)}</li>);
+          return block.ordered ? (
+            <ol key={index} start={block.start} className="flex list-decimal flex-col gap-1 pl-5">
+              {items}
+            </ol>
+          ) : (
+            <ul key={index} className="flex list-disc flex-col gap-1 pl-5">
+              {items}
+            </ul>
           );
         }
         return (

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { roleDtoSchema } from "./roles";
 
 // Wire contract for signing in (PBI-042.1 frontend, PBI-015.3 backend). PROPOSED: the route is not
 // built yet (#107); its owner and the Project Leader must agree these shapes before it is. One
@@ -24,7 +25,7 @@ export type SignInRequestDto = z.infer<typeof signInRequestDtoSchema>;
 /** 200. The session itself is an HTTP-only cookie, never part of the body. */
 export const signInResponseDtoSchema = z.object({
   /** Decided by the server; the screen only uses it to choose where to go next. */
-  role: z.enum(["member", "ebmb", "admin"]),
+  role: roleDtoSchema,
 });
 
 export type SignInResponseDto = z.infer<typeof signInResponseDtoSchema>;

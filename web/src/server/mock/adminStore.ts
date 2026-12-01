@@ -2,12 +2,11 @@ import "server-only";
 import type { UserDto } from "@/contracts/accounts.dto";
 import type { AuditEventDto } from "@/contracts/audit.dto";
 import type { DocumentDto } from "@/contracts/documents.dto";
-import type { UnansweredDto } from "@/contracts/unanswered.dto";
 import { nameOf } from "./accountStore";
 import { mockAccounts } from "./config";
 
 // TEMPORARY MOCK DATA for the admin screens, in memory: it empties when the dev server restarts or
-// at /api/mock/reset. Every document, person and question is made up (the repository is public);
+// at /api/mock/reset. Every document and person is made up (the repository is public);
 // the only real accounts listed are the ones in the developer's own .env.local.
 
 /** How long "indexing" takes in the mock. Tests set it to 0. */
@@ -26,7 +25,6 @@ interface AdminState {
   batches: Map<string, string[]>;
   users: UserDto[];
   audit: AuditEventDto[];
-  unanswered: UnansweredDto[];
 }
 
 const holder = globalThis as typeof globalThis & { mockAdminState?: AdminState };
@@ -122,22 +120,11 @@ function seed(): AdminState {
     event(41, "role change", "van.mau@example.com"),
   ];
 
-  const question = (text: string, days: number): UnansweredDto => ({
-    id: crypto.randomUUID(),
-    question: text,
-    askedAt: ago(days, 3),
-  });
-
   return {
     documents,
     batches: new Map(),
     users,
     audit,
-    unanswered: [
-      question("What is the weather at the next club event?", 0),
-      question("Câu lạc bộ có chỗ gửi xe không?", 2),
-      question("clb co ho tro chi phi di lai khong", 4),
-    ],
   };
 }
 
@@ -161,6 +148,10 @@ export function adminState(): AdminState {
   }
   return state;
 }
+
+/** Deactivated on the accounts screen. The next request is refused, whatever the cookie says. */
+export const isDeactivated = (email: string) =>
+  adminState().users.some((user) => user.email === email && user.status === "deactivated");
 
 export function record(actor: string, action: string, target: string): void {
   adminState().audit.unshift({

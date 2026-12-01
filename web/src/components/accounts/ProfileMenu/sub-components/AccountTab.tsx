@@ -1,7 +1,7 @@
 import { useId, type ComponentProps } from "react";
 import type { AccountDto } from "@/contracts/accounts.dto";
 import { ACCOUNT_NAME_MAX_LENGTH, NEW_PASSWORD_MIN_LENGTH } from "@/contracts/accounts.dto";
-import { useAccountForm, type PasswordField } from "../useAccountForm.hook";
+import { useAccountForm, type PasswordField } from "../hooks/useAccountForm.hook";
 import { AvatarEditor } from "./AvatarEditor";
 
 export const ROLE_NAMES: Record<AccountDto["role"], string> = {

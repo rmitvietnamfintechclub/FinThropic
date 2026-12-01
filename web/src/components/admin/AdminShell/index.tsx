@@ -5,7 +5,7 @@ import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { AdminNav } from "./sub-components/AdminNav";
-import { useAdminShell } from "./useAdminShell.hook";
+import { useAdminShell } from "./hooks/useAdminShell.hook";
 
 const ICON_BUTTON =
   "inline-grid size-11 flex-none cursor-pointer place-items-center rounded-full outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-ink";

@@ -1,4 +1,5 @@
 import "server-only";
+import { isDeactivated } from "./adminStore";
 import { mockEnabled } from "./config";
 import { consentedEmails, sessionAccount } from "./session";
 
@@ -9,7 +10,7 @@ import { consentedEmails, sessionAccount } from "./session";
 export function mockRedirect(pathname: string, cookieHeader: string | null): string | null {
   if (!mockEnabled()) return null;
   const account = sessionAccount(cookieHeader);
-  if (!account) return "/sign-in";
+  if (!account || isDeactivated(account.email)) return "/sign-in";
   const consented = consentedEmails(cookieHeader).includes(account.email);
   if (pathname === "/consent") {
     // Already accepted: the notice is not shown again.

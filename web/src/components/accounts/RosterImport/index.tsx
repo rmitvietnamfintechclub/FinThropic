@@ -6,7 +6,7 @@ import { DataTable } from "@/common/ui/data/DataTable";
 import { Badge, PageHeader } from "@/common/ui/data/parts";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/common/ui/data/styles";
 import type { RosterRowDto } from "@/contracts/accounts.dto";
-import { useRosterImport } from "./useRosterImport.hook";
+import { useRosterImport } from "./hooks/useRosterImport.hook";
 
 const STATES = {
   new: { name: "New", icon: CircleCheck, tone: "gold" },

@@ -1,6 +1,6 @@
 import { FileSpreadsheet, FileText, Lock, type LucideIcon } from "lucide-react";
 import type { CitationPlaceDto } from "@/contracts/citations.dto";
-import type { useCitationViewer } from "../useCitationViewer.hook";
+import type { useCitationViewer } from "../hooks/useCitationViewer.hook";
 
 const KINDS: Record<CitationPlaceDto["type"], { name: string; icon: LucideIcon }> = {
   pdf: { name: "PDF", icon: FileText },

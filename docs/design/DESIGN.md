@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.37, 1 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.38, 1 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -374,7 +374,9 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | Accounts | `/admin/accounts` | search by name or email; role and status filters; create (name, email, role); change role; deactivate; reactivate; resend invitation (only before the first sign-in). Nobody can change their own role or status |
 | Import roster | `/admin/accounts/import` | choose a .csv; preview with New, Existing and Invalid counts and rows; create; saved result with the rows not created |
 | Audit log | `/admin/audit` | filters for who, action, from and to; read only; empty with and without filters |
-| Unanswered | `/admin/unanswered` | question and time, never who asked |
+| Unanswered | `/admin/unanswered` | **only a notice that it waits for a decision; no data** |
+
+**Recovering an upload:** if telling the server the files arrived fails, the batch is kept and "Start indexing" sends that again. Retry on a file that never arrived sends the file again. A list whose current page loses its last row goes back to the last page with rows.
 
 **Batch upload states:** Queued, Uploading, Indexing (the documents list calls the same status Processing), Ready, Failed with Retry, Duplicate (flagged, the first copy kept), Refused with the reason (type, over 20 MB, empty, already in the list, more than 20 files). The statuses are asked again every 1.5 s, and announced when the batch is sent and finished.
 
@@ -383,7 +385,7 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 **Not final:**
 - Every admin route is a local mock with proposed shapes. No file content reaches the mock.
 - The roster upload format is open; the mock reads CSV only, though PBI-031 also asks for .xlsx.
-- **Unanswered questions needs a decision:** no issue or route defines it, and `docs/MODELS.md` lets Admins see monitoring numbers, not question text. Do not build the real one before the Project Leader decides, including what the privacy notice must say.
+- **Unanswered questions needs a decision:** no issue or route defines it, and `docs/MODELS.md` lets Admins see monitoring numbers, not question text. There is no contract, route or data until the Project Leader decides, including what the privacy notice must say.
 - Pages are guarded only by the local mock. The real check belongs in the `(admin)` layout (#126, #138).
 
 
@@ -429,3 +431,4 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-01 | Version 1.35: profile button and Settings dialog (Account and Appearance) |
 | 2026-12-01 | Version 1.36: admin area (six screens and shell); an Admin lands there after accepting the notice |
 | 2026-12-01 | Version 1.37: profile photo upload in the Account tab |
+| 2026-12-01 | Version 1.38: review fixes (upload recovery, list paging, unanswered screen shows no data) |

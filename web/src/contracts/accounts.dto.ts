@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { roleDtoSchema } from "./roles";
 import { pageOf, pageQueryShape } from "./paging";
 
 // Wire contract for accepting the privacy notice (PBI-016.2 frontend, PBI-016.1 backend).
@@ -11,7 +12,7 @@ export const consentResponseDtoSchema = z.object({
   /** When the server saved the acceptance. ISO 8601, UTC. */
   consentAt: z.iso.datetime(),
   /** Decided by the server; the screen only uses it to choose where to go next. */
-  role: z.enum(["member", "ebmb", "admin"]),
+  role: roleDtoSchema,
 });
 
 export type ConsentResponseDto = z.infer<typeof consentResponseDtoSchema>;
@@ -49,7 +50,7 @@ export const avatarRequestDtoSchema = z.object({ image: avatarDataUrlSchema });
 export const accountDtoSchema = z.object({
   name: z.string().min(1).max(ACCOUNT_NAME_MAX_LENGTH),
   email: z.email(),
-  role: z.enum(["member", "ebmb", "admin"]),
+  role: roleDtoSchema,
   /** Null: no picture, so the initials are shown. */
   avatarUrl: avatarUrlSchema.nullable().default(null),
 });
@@ -81,7 +82,7 @@ export type ChangePasswordRequestDto = z.infer<typeof changePasswordRequestDtoSc
 //
 // PROPOSED: planned in docs/ENDPOINTS.md (#105, #106, #236, #237, #246), not built.
 
-export const userRoleDtoSchema = z.enum(["member", "ebmb", "admin"]);
+export const userRoleDtoSchema = roleDtoSchema;
 export const userStatusDtoSchema = z.enum(["active", "deactivated"]);
 
 /** Never password data. */

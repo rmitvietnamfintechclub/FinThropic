@@ -21,8 +21,8 @@ import { RowMenu } from "@/common/ui/data/RowMenu";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/common/ui/data/styles";
 import { formatDate } from "@/common/ui/data/format";
 import type { DocumentDto } from "@/contracts/documents.dto";
-import type { DocumentFilters } from "./documentManager.service";
-import { LEVEL_NAMES, useDocumentManager } from "./useDocumentManager.hook";
+import type { DocumentFilters } from "./services/documentManager.service";
+import { LEVEL_NAMES, useDocumentManager } from "./hooks/useDocumentManager.hook";
 
 const STATUS = {
   uploading: { name: "Uploading", icon: CloudUpload, tone: "plain" },

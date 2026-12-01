@@ -13,6 +13,7 @@ import {
   ratingRequestDtoSchema,
 } from "@/contracts/conversations.dto";
 import type { Handler } from "@/server/middlewares/withErrorHandler";
+import { isDeactivated } from "./adminStore";
 import {
   citedAnswer,
   findSource,
@@ -25,7 +26,7 @@ import { breaksNow, conversationsOf, removeConversation } from "./chatStore";
 import { mockChatEnabled, mockEnabled, type MockAccount } from "./config";
 import { SESSION_COOKIE, clearCookie, consentedEmails, sessionAccount } from "./session";
 
-// TEMPORARY MOCK of the chat routes. A word in the question picks the screen state; see
+// TEMPORARY MOCK of the chat routes. A #word in the question picks the screen state; see
 // docs/ENDPOINTS.md. Nothing here reads a document or calls an AI provider.
 
 /** Pauses that let the waiting and streaming screens be seen. Tests set them to 0. */
@@ -48,7 +49,8 @@ export const memberOnly =
     if (!mockEnabled()) return fail(404, "not_found", requestId);
     const cookies = request.headers.get("cookie");
     const account = sessionAccount(cookies);
-    if (!account) return fail(401, "unauthenticated", requestId);
+    // 401 for a deactivated account too (docs/ENDPOINTS.md).
+    if (!account || isDeactivated(account.email)) return fail(401, "unauthenticated", requestId);
     if (!consentedEmails(cookies).includes(account.email)) {
       return fail(403, "consent_required", requestId);
     }
@@ -133,19 +135,19 @@ export const mockChat: Handler = memberOnly(async (request, { requestId, account
   const vietnamese = looksVietnamese(input.question);
   await sleep(mockDelays.answer);
 
-  if (has(/\bmaintenance\b/)) return fail(404, "not_found", requestId);
-  if (has(/\bexpired\b/)) {
+  if (has(/#maintenance\b/)) return fail(404, "not_found", requestId);
+  if (has(/#expired\b/)) {
     return fail(401, "unauthenticated", requestId, { "Set-Cookie": clearCookie(SESSION_COOKIE) });
   }
-  if (has(/\berror\b/)) return fail(503, "ai_unavailable", requestId);
+  if (has(/#error\b/)) return fail(503, "ai_unavailable", requestId);
 
-  const broken = has(/\bbroken\b/);
-  const streaming = broken || has(/\bstream\b/);
-  const content = has(/\b(weather|thoi tiet)\b/)
+  const broken = has(/#broken\b/);
+  const streaming = broken || has(/#stream\b/);
+  const content = has(/#(weather|thoi tiet)\b/)
     ? notAvailableAnswer(vietnamese)
-    : has(/\brefused\b/)
+    : has(/#refused\b/)
       ? refusedAnswer()
-      : has(/\b(table|bang)\b/)
+      : has(/#(table|bang)\b/)
         ? tableAnswer(vietnamese)
         : streaming
           ? streamedAnswer(vietnamese)

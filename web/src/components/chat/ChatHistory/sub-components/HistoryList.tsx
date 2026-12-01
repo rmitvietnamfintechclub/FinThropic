@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
-import type { useChatHistory } from "../useChatHistory.hook";
+import type { useChatHistory } from "../hooks/useChatHistory.hook";
 
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-ink";
 

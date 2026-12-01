@@ -7,11 +7,15 @@ licence of the rest of the repository.
 
 Source: <https://github.com/DavidHDev/react-bits> (components from <https://reactbits.dev>).
 
-Files: `web/src/common/ui/SpecularButton.tsx`,
-`web/src/common/ui/SlingButton.tsx` and `web/src/common/ui/toast/SwipeToast.tsx` (adapted), and
-`web/src/common/ui/MaskedHeading.tsx` and `web/src/common/ui/GlassSurface.tsx` (both adapted), and
-`web/src/common/ui/PromptBar.tsx` and `web/src/common/ui/ThoughtLine.tsx` with its
-`thought-line.css` (all adapted).
+Files, all adapted:
+
+- `web/src/common/ui/`: `SpecularButton.tsx`, `MaskedHeading.tsx`, `GlassSurface.tsx` and
+  `toast/SwipeToast.tsx`
+- `web/src/components/auth/SignIn/sub-components/SlingButton.tsx`
+- `web/src/components/chat/ChatWindow/sub-components/`: `PromptBar.tsx`, and `ThoughtLine.tsx`
+  with its `thought-line.css`
+
+The licence decision for this public repository is open: `docs/adr/0021-react-bits-licence.md`.
 
 Use them only as part of this application. Do not sell, sublicense or redistribute them as
 components, alone, in a bundle or as a port.

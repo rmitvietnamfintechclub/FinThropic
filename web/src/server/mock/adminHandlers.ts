@@ -22,7 +22,6 @@ import {
   fileTypeOf,
   updateDocumentRequestDtoSchema,
 } from "@/contracts/documents.dto";
-import { unansweredListDtoSchema } from "@/contracts/unanswered.dto";
 import type { Handler } from "@/server/middlewares/withErrorHandler";
 import { nameOf } from "./accountStore";
 import { adminState, record, startIndexing, type MockDocument } from "./adminStore";
@@ -318,7 +317,7 @@ export const mockRosterSave = adminOnly(async (request, { requestId, account }) 
   );
 });
 
-// Audit log and unanswered questions -----------------------------------------
+// Audit log -----------------------------------------
 
 export const mockListAudit = adminOnly(async (request) => {
   const filter = auditQueryDtoSchema.parse(query(request));
@@ -333,11 +332,4 @@ export const mockListAudit = adminOnly(async (request) => {
     )
     .sort((a, b) => b.time.localeCompare(a.time));
   return Response.json(auditListDtoSchema.parse(paged(found, filter)));
-});
-
-export const mockListUnanswered = adminOnly(async (request) => {
-  const page = Math.max(1, Number(url(request).searchParams.get("page")) || 1);
-  return Response.json(
-    unansweredListDtoSchema.parse(paged(adminState().unanswered, { page, pageSize: 20 })),
-  );
 });

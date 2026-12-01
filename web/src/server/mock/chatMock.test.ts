@@ -13,6 +13,8 @@ import {
   mockOr,
   mockRating,
 } from "./chatHandlers";
+import { adminState, resetMockAdmin } from "./adminStore";
+import { mockRedirect } from "./guard";
 import { resetMockChat } from "./chatStore";
 import { CONSENT_COOKIE, SESSION_COOKIE, setCookie } from "./session";
 
@@ -47,6 +49,7 @@ beforeEach(() => {
   mockDelays.answer = 0;
   mockDelays.word = 0;
   resetMockChat();
+  resetMockAdmin();
 });
 
 const ALL: Handler[] = [
@@ -77,7 +80,7 @@ describe("mock chat permissions", () => {
 });
 
 describe("mock chat answers", () => {
-  it.each(["What does the team do?", "ban cong nghe lam gi", "Show a table", "weather"])(
+  it.each(["What does the team do?", "ban cong nghe lam gi", "Show a #table", "#weather"])(
     "matches the answer contract for %s",
     async (question) => {
       expect(chatAnswerDtoSchema.safeParse(await (await ask(question)).json()).success).toBe(true);
@@ -85,16 +88,16 @@ describe("mock chat answers", () => {
   );
 
   it.each([
-    ["error", 503],
-    ["maintenance", 404],
-    ["expired", 401],
+    ["#error", 503],
+    ["#maintenance", 404],
+    ["#expired", 401],
   ])("answers %s with %i", async (question, status) => {
     expect((await ask(question)).status).toBe(status);
   });
 
   it("breaks a stream once, then finishes it on retry", async () => {
-    expect(await (await ask("broken")).text()).not.toContain('"done"');
-    expect(await (await ask("broken")).text()).toContain('"done"');
+    expect(await (await ask("#broken")).text()).not.toContain('"done"');
+    expect(await (await ask("#broken")).text()).toContain('"done"');
   });
 
   it("keeps a new conversation in the history until it is deleted", async () => {
@@ -132,5 +135,28 @@ describe("with the real chat switched in (MOCK_CHAT_ENABLED=false)", () => {
     for (const handler of [mockCitation, mockRating, mockGetConversation]) {
       expect((await call(handler, "/api/x/y", consented(), { x: 1 })).status).toBe(501);
     }
+  });
+});
+
+describe("ordinary questions never trigger a test state", () => {
+  it.each([
+    "what is the maintenance process of the club?",
+    "report an error in a budget",
+    "is the offer expired?",
+    "show the table of weather data",
+  ])("answers %s normally", async (question) => {
+    const response = await ask(question);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ outcome: "answered" });
+  });
+});
+
+describe("a deactivated account", () => {
+  it("is refused on its next request, whatever its cookie says", async () => {
+    const user = adminState().users.find((item) => item.email === "member@example.com");
+    expect((await ask("Hi")).status).toBe(200);
+    user!.status = "deactivated";
+    expect((await ask("Hi")).status).toBe(401);
+    expect(mockRedirect("/chat", consented())).toBe("/sign-in");
   });
 });

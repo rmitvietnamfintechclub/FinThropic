@@ -14,7 +14,7 @@ import { formatBytes } from "@/common/ui/data/format";
 import { Badge } from "@/common/ui/data/parts";
 import { CONTROL, SECONDARY_BUTTON } from "@/common/ui/data/styles";
 import type { DocumentDto } from "@/contracts/documents.dto";
-import type { UploadRow } from "../useUploadBatch.hook";
+import type { UploadRow } from "../hooks/useUploadBatch.hook";
 
 const STATES = {
   queued: { name: "Queued", icon: Clock, tone: "plain" },

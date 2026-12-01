@@ -21,23 +21,29 @@ export type ChatRequestDto = z.infer<typeof chatRequestDtoSchema>;
 
 // Response -------------------------------------------------------------------
 
-export const chatCitationDtoSchema = z.object({
-  /** The [n] marker in `text` that this citation resolves, so the screen can link them. */
-  number: z.int().positive(),
-  /** The chunk the fact came from; PBI-010 and PBI-019 open and re-check it by this id. */
-  chunkId: z.uuid(),
-  documentName: z.string().min(1),
-  /**
-   * PDF page (from 1). Null for files without pages (DOCX, XLSX, CSV), as the real route sends
-   * it. Left out by a reply that names the place with `label` instead.
-   */
-  page: z.int().positive().nullable().optional(),
-  /**
-   * PROPOSED (the v2 shape in docs/ENDPOINTS.md, PBI-010): the place as the screen shows it, for
-   * the other file types, for example "section 3.2 Budget" or "sheet Events, rows 4 to 9".
-   */
-  label: z.string().min(1).optional(),
-});
+export const chatCitationDtoSchema = z
+  .object({
+    /** The [n] marker in `text` that this citation resolves, so the screen can link them. */
+    number: z.int().positive(),
+    /** The chunk the fact came from; PBI-010 and PBI-019 open and re-check it by this id. */
+    chunkId: z.uuid(),
+    documentName: z.string().min(1),
+    /**
+     * PDF page (from 1). Null for files without pages (DOCX, XLSX, CSV), as the real route sends
+     * it. Left out by a reply that names the place with `label` instead.
+     */
+    page: z.int().positive().nullable().optional(),
+    /**
+     * PROPOSED (the v2 shape in docs/ENDPOINTS.md, PBI-010): the place as the screen shows it, for
+     * the other file types, for example "section 3.2 Budget" or "sheet Events, rows 4 to 9".
+     */
+    label: z.string().min(1).optional(),
+  })
+  // It says where it points: a page (null for a file without pages) or a label.
+  .refine((citation) => citation.page !== undefined || citation.label !== undefined, {
+    message: "a citation needs a page, even null, or a label",
+    path: ["page"],
+  });
 
 export const chatAnswerDtoSchema = z
   .object({

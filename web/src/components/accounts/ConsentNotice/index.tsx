@@ -7,7 +7,7 @@ import { Card } from "@/common/ui/card";
 import MaskedHeading, { type MaskedWord } from "@/common/ui/MaskedHeading";
 import { NOTICE_IS_PLACEHOLDER, NOTICE_SECTIONS } from "./noticeContent";
 import { ChoiceButtons } from "./sub-components/ChoiceButtons";
-import { useConsentNotice } from "./useConsentNotice.hook";
+import { useConsentNotice } from "./hooks/useConsentNotice.hook";
 
 // Outside the component, so the heading is not measured again on every render.
 const TITLE: MaskedWord[][] = [

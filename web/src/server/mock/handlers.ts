@@ -3,7 +3,7 @@ import { consentResponseDtoSchema } from "@/contracts/accounts.dto";
 import { signInRequestDtoSchema, signInResponseDtoSchema } from "@/contracts/auth.dto";
 import type { Handler } from "@/server/middlewares/withErrorHandler";
 import { passwordOf, resetMockAccounts } from "./accountStore";
-import { adminState, resetMockAdmin } from "./adminStore";
+import { isDeactivated, resetMockAdmin } from "./adminStore";
 import { resetMockChat } from "./chatStore";
 import { mockAccounts, mockEnabled } from "./config";
 import {
@@ -43,10 +43,8 @@ export const mockSignIn = onlyWhenEnabled(async (request, { requestId }) => {
   // The same answer for an unknown email and a wrong password.
   if (!account) return refuse(requestId);
   // Deactivated on the accounts screen: the sign-in page has its own message for 403.
-  const deactivated = adminState().users.some(
-    (user) => user.email === account.email && user.status === "deactivated",
-  );
-  if (deactivated) return Response.json({ error: "forbidden", requestId }, { status: 403 });
+  if (isDeactivated(account.email))
+    return Response.json({ error: "forbidden", requestId }, { status: 403 });
   const headers = new Headers({ "Set-Cookie": setCookie(SESSION_COOKIE, account.email) });
   if (ASK_CONSENT_ON_EVERY_SIGN_IN) headers.append("Set-Cookie", clearCookie(CONSENT_COOKIE));
   return Response.json(signInResponseDtoSchema.parse({ role: account.role }), { headers });

@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.29, 1 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Version 1.30, 1 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -158,7 +158,7 @@ The centre of the welcome hero shows the **FinThropic logo** from the intro vide
 | `finthropic-logo.png` | Its last frame, white removed (624 x 477) | Centre of the welcome hero, floating |
 | `fintech-club-mark.png` | Club mark only, transparent (167 x 167) | Header |
 | `fintech-club-logo.png` | Club mark and "FINTECH CLUB", transparent | Not used now |
-| `Screenshot 2026-12-01 153100.png` | The club logo original, added by Frontend 3 | Source only |
+| `docs/design/assets/fintech-club-logo-original.png` | The club logo original, added by Frontend 3. Not served by the app | Source only |
 
 - The logo keeps its own colours (orange and navy). They are not interface colours.
 - **Hero size (width):** 36 rem (576 px) from 1280 px, 28 rem from 1024 px, 24 rem from 640 px, and up to 18 rem on phones. The 624 px source is now shown near its full width, so it is soft on high-density screens.
@@ -190,7 +190,7 @@ The centre of the welcome hero shows the **FinThropic logo** from the intro vide
 
 ## React Bits components (welcome page)
 
-From [reactbits.dev](https://reactbits.dev), copied into `web/src/common/ui/`. Licence: MIT + Commons Clause (`THIRD_PARTY_NOTICES.md`). It adds no package.
+From [reactbits.dev](https://reactbits.dev), copied into `web/src/common/ui/`, or into the package of the one page that uses them. Licence: MIT + Commons Clause (`THIRD_PARTY_NOTICES.md`). It adds no package.
 
 **Specular Button** (`SpecularButton.tsx`): every button on the welcome page.
 
@@ -277,7 +277,7 @@ Get the Project Leader's agreement before a pull request applies this theme. A l
 
 ## Sling Button (sign-in page only)
 
-Adapted from React Bits (`common/ui/SlingButton.tsx`); no added package.
+Adapted from React Bits (`components/auth/SignIn/sub-components/SlingButton.tsx`); no added package.
 
 | Part | Value |
 | --- | --- |
@@ -335,7 +335,7 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 - **Navy, buttons only:** send and stop, "New chat", and the citation chips. Chips have white text and a gold document icon, so they look pressable and differ from the gold question; a gold ring marks the open one.
 - **Red:** the border and icon of an error note, and the Delete button in its dialog. Words and an icon go with it.
 - **Prompt Bar** (React Bits, adapted): round white box, control border, ink outline when focused.
-- **Thought Line** (React Bits, adapted): ink, no gold on white; with reduced motion there is no shimmer.
+- **Thought Line** (React Bits, adapted): ink, no gold on white; with reduced motion nothing moves.
 
 ## Changes
 
@@ -371,3 +371,4 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 | 2026-12-01 | Version 1.27: dark mode a little darker |
 | 2026-12-01 | Version 1.28: appearance also covers the admin pages |
 | 2026-12-01 | Version 1.29: logo on a white tile in dark mode |
+| 2026-12-01 | Version 1.30: one-page components moved into their packages; no motion at all in Thought Line with reduced motion |

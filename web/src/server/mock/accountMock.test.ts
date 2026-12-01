@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { accountDtoSchema, avatarRequestDtoSchema } from "@/contracts/accounts.dto";
 import { withErrorHandler, type Handler } from "@/server/middlewares/withErrorHandler";
+import * as account from "./accountHandlers";
 import { mockGetAccount, mockRemoveAvatar, mockSaveAvatar } from "./accountHandlers";
 import { resetMockAccounts } from "./accountStore";
 import { CONSENT_COOKIE, SESSION_COOKIE, setCookie } from "./session";
@@ -62,5 +63,11 @@ describe("mock profile photo", () => {
     expect(accountDtoSchema.safeParse({ ...account, avatarUrl: "//evil.test/a" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("mock account permissions", () => {
+  it.each(Object.entries(account))("%s refuses a guest", async (_name, handler) => {
+    expect((await call(handler, "", {})).status).toBe(401);
   });
 });

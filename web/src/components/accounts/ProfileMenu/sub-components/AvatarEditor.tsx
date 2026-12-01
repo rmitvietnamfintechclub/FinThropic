@@ -2,7 +2,7 @@ import { Trash2, Upload } from "lucide-react";
 import { useRef } from "react";
 import { SECONDARY_BUTTON } from "@/common/ui/data/styles";
 import { AVATAR_SOURCE_TYPES, type AccountDto } from "@/contracts/accounts.dto";
-import { useAvatarUpload } from "../useAvatarUpload.hook";
+import { useAvatarUpload } from "../hooks/useAvatarUpload.hook";
 import { Avatar } from "./Avatar";
 
 /** The profile photo: upload, replace or remove. Choosing a file saves it at once. */

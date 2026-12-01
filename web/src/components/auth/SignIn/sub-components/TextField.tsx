@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode, Ref } from "react";
-import { Input } from "@/common/ui/input";
-import { Label } from "@/common/ui/label";
+import { Input } from "./input";
+import { Label } from "./label";
 
 // Theme styling for the shared input: white, a border that reaches 3:1, an ink focus outline, and
 // 16 px text so phones do not zoom on focus (docs/design/THEME.md).

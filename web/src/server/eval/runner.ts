@@ -3,7 +3,15 @@ import type { Embedder, LanguageModel } from "@/server/ai/ports";
 import { createRagSteps, runPipeline, type RagChunk } from "@/server/modules/chat";
 import type { SearchRepository } from "@/server/modules/documents";
 import { matchesGold, type EvalChunkRow, type EvalGold, type EvalQuestionRow } from "./inputs";
-import { RECALL_AT } from "./retrieval/constants";
+import {
+  computeEvalMetrics,
+  countCitedSentences,
+  scoreAnswerCorrectness,
+  scoreCitations,
+  scoreFallback,
+  type EvalMetricsReport,
+  type FaithfulnessReview,
+} from "./metrics";
 import { createSqlEvalSearchRepository, type EvalSearchRepository } from "./sqlSearch";
 
 export { extractiveFakeLanguageModel } from "./fakeModel";
@@ -17,6 +25,13 @@ export interface EvalRetrievedChunk {
   row: number | null;
   score: number;
   matchesGold: boolean;
+}
+
+export interface EvalQuestionScores {
+  answerCorrect: boolean | null;
+  citationValid: boolean;
+  citesGold: boolean;
+  fallbackCorrect: boolean | null;
 }
 
 export interface EvalQuestionResult {
@@ -43,6 +58,9 @@ export interface EvalQuestionResult {
     matchesGold: boolean;
   }[];
   retrievedChunks: EvalRetrievedChunk[];
+  manualCorrect: boolean | null;
+  faithfulnessReview: FaithfulnessReview;
+  scores: EvalQuestionScores;
   timings: Record<string, number>;
 }
 
@@ -51,11 +69,7 @@ export interface EvalRunSummary {
   questionCount: number;
   answerableCount: number;
   noAnswerCount: number;
-  retrievalSummary: {
-    recallAt: Record<string, number>;
-    mrr: number;
-    keywordZeroResultRate: number;
-  };
+  metrics: EvalMetricsReport;
   questions: EvalQuestionResult[];
 }
 
@@ -96,7 +110,7 @@ function goldHitRank(
 
 /**
  * Run every evaluation question through the real `createRagSteps` + `runPipeline` answering
- * pipeline and record retrieved chunks, answers, citations, timings, and per-location gold hits.
+ * pipeline and score retrieval, correctness, citations, fallbacks, and Faithfulness slots.
  */
 export async function runEvaluation(
   chunks: EvalChunkRow[],
@@ -157,24 +171,59 @@ export async function runEvaluation(
         };
       });
 
+      const outcome = ctx.outcome ?? "not_available";
+      const answer = ctx.answer ?? "";
+      const answerable = question.gold !== null;
+      const expectedAnswer = question.expectedAnswer ?? null;
+      const expectedFacts = question.expectedFacts ?? [];
+      const firstHitRank = goldHitRank(ctx.chunks, question.gold, chunkById);
+      const top1VectorSimilarity = vectorMatches[0]?.score ?? 0;
+
+      const citeScore = scoreCitations({
+        answerable,
+        outcome,
+        answer,
+        retrievedChunks,
+        citations,
+      });
+      const scores: EvalQuestionScores = {
+        answerCorrect: scoreAnswerCorrectness({
+          answerable,
+          outcome,
+          answer,
+          expectedAnswer,
+          expectedFacts,
+          manualCorrect: null,
+        }),
+        citationValid: citeScore.correct,
+        citesGold: citeScore.citesGold,
+        fallbackCorrect: scoreFallback({ answerable, outcome, answer, citations }),
+      };
+
       results.push({
         id: question.id,
         gold: question.gold,
-        answerable: question.gold !== null,
+        answerable,
         language: question.language,
         typedWithoutDiacritics: question.typedWithoutDiacritics,
-        expectedAnswer: question.expectedAnswer ?? null,
-        expectedFacts: question.expectedFacts ?? [],
-        firstHitRank: goldHitRank(ctx.chunks, question.gold, chunkById),
+        expectedAnswer,
+        expectedFacts,
+        firstHitRank,
         vectorHitRank: goldHitRank(vectorMatches, question.gold, chunkById),
         keywordHitRank: goldHitRank(keywordMatches, question.gold, chunkById),
         vectorResultCount: vectorMatches.length,
         keywordResultCount: keywordMatches.length,
-        top1VectorSimilarity: vectorMatches[0]?.score ?? 0,
-        outcome: ctx.outcome ?? "not_available",
-        answer: ctx.answer ?? "",
+        top1VectorSimilarity,
+        outcome,
+        answer,
         citations,
         retrievedChunks,
+        manualCorrect: null,
+        faithfulnessReview: {
+          citedSentences: countCitedSentences(answer, outcome),
+          supportedSentences: null,
+        },
+        scores,
         timings: ctx.timings,
       });
     }
@@ -182,31 +231,13 @@ export async function runEvaluation(
     await ownedRepository?.close();
   }
 
-  const answerable = results.filter((r) => r.answerable);
-  const answerableCount = answerable.length;
-  const share = (hits: number, denom: number) => (denom === 0 ? 0 : hits / denom);
-  const recallAt: Record<string, number> = {};
-  for (const k of RECALL_AT) {
-    recallAt[`@${k}`] = share(
-      answerable.filter((r) => r.firstHitRank !== null && r.firstHitRank <= k).length,
-      answerableCount,
-    );
-  }
-  const mrr = share(
-    answerable.reduce((sum, r) => sum + (r.firstHitRank === null ? 0 : 1 / r.firstHitRank), 0),
-    answerableCount,
-  );
-  const keywordZeroResultRate = share(
-    results.filter((r) => r.keywordResultCount === 0).length,
-    results.length,
-  );
-
+  const metrics = computeEvalMetrics(results);
   return {
     chunkCount: chunks.length,
     questionCount: results.length,
-    answerableCount,
-    noAnswerCount: results.length - answerableCount,
-    retrievalSummary: { recallAt, mrr, keywordZeroResultRate },
+    answerableCount: metrics.ranking.answerableCount,
+    noAnswerCount: results.length - metrics.ranking.answerableCount,
+    metrics,
     questions: results,
   };
 }

@@ -1,0 +1,366 @@
+import "server-only";
+import {
+  CITATION_MARKER_REGEX,
+  FALLBACK_REPLY,
+  MERGED_CONTEXT_LIMIT,
+  extractCitationNumbers,
+} from "@/server/modules/chat";
+import { rankingMetrics, type RankingMetrics } from "./retrieval/metrics";
+import { foldDiacritics } from "./text";
+
+export { extractCitationNumbers };
+
+/**
+ * Automated and manual-review metrics for the full RAG pipeline (#101, PBI-013.2).
+ *
+ * Design notes from literature:
+ * - Strict abstention scoring (AC2): `correctFallbacks` treats any no-answer reply other than exact
+ *   `FALLBACK_REPLY` with `outcome: "not_available"` and 0 citations as FAIL (Chen et al., AAAI 2024;
+ *   AbstentionBench 2025).
+ * - Fine-grained citation checks: separates marker validity from gold provenance (Gao et al., ALCE 2023).
+ *   `correctCitations` passes when every `[n]` marker resolves to a retrieved chunk in range AND at
+ *   least one cited chunk matches the gold location.
+ * - Whole-token fact matching + human-audited `manualCorrect` and `supportedSentences` columns
+ *   for free-text answers and Faithfulness (rescorable via `bun run eval:rescore`).
+ */
+
+export interface FaithfulnessReview {
+  /** Number of `[n]`-cited sentences/claims emitted in `answer`. */
+  citedSentences: number;
+  /** Manually verified count of cited sentences supported by their cited chunk (filled for 20-30 answers). */
+  supportedSentences: number | null;
+}
+
+export interface MetricInputs {
+  id: string;
+  answerable: boolean;
+  outcome: "answered" | "not_available";
+  answer: string;
+  expectedAnswer: string | null;
+  expectedFacts: string[];
+  firstHitRank: number | null;
+  top1VectorSimilarity: number;
+  keywordResultCount: number;
+  retrievedChunks: { chunkId: string; matchesGold: boolean }[];
+  citations: { number: number; chunkId: string; matchesGold: boolean }[];
+  manualCorrect?: boolean | null;
+  faithfulnessReview?: FaithfulnessReview;
+}
+
+export interface EvalMetricsReport {
+  correctAnswers: { correct: number; evaluable: number; rate: number | null };
+  correctCitations: {
+    correct: number;
+    answerable: number;
+    rate: number;
+    validMarkerRate: number;
+    goldCitedRate: number;
+  };
+  correctFallbacks: {
+    correct: number;
+    noAnswerCount: number;
+    rate: number | null;
+    falseFallbackCount: number;
+  };
+  ranking: RankingMetrics;
+  keywordZeroResultRate: {
+    zeroCount: number;
+    total: number;
+    rate: number;
+    answerableZeroRate: number;
+    noAnswerZeroRate: number;
+  };
+  faithfulness: {
+    reviewedAnswers: number;
+    totalCitedSentences: number;
+    supportedSentences: number;
+    score: number | null;
+  };
+}
+
+export interface RescorableQuestion extends MetricInputs {
+  scores: {
+    answerCorrect: boolean | null;
+    citationValid: boolean;
+    citesGold: boolean;
+    fallbackCorrect: boolean | null;
+  };
+}
+
+const NUMBER_BODY_REGEX = /^[0-9]+(?:[.,][0-9]+)*$/;
+const DATE_LIKE_REGEX = /^[0-9]{1,2}[.,][0-9]{1,2}[.,][0-9]{4}$/;
+
+function normalizeText(value: string): string {
+  return foldDiacritics(value.replaceAll(CITATION_MARKER_REGEX, " "))
+    .replaceAll("\u2212", "-")
+    .replaceAll(/(\d)\s+%/g, "$1%")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+}
+
+function canonicalNumberToken(token: string): string {
+  const sign = token.startsWith("-") ? "-" : "";
+  const unsigned = sign ? token.slice(1) : token;
+  const hasPercent = unsigned.endsWith("%");
+  const body = hasPercent ? unsigned.slice(0, -1) : unsigned;
+  if (!NUMBER_BODY_REGEX.test(body) || DATE_LIKE_REGEX.test(body)) {
+    return token;
+  }
+
+  const separators = body.match(/[.,]/g);
+  if (!separators) {
+    return token;
+  }
+
+  const parts = body.split(/[.,]/);
+  const first = parts[0];
+  const last = parts.at(-1);
+  if (!first || !last) {
+    return token;
+  }
+
+  const suffix = hasPercent ? "%" : "";
+  const isPureGrouping =
+    parts.length >= 2 &&
+    first.length >= 1 &&
+    first.length <= 3 &&
+    !first.startsWith("0") &&
+    parts.slice(1).every((part) => part.length === 3) &&
+    new Set(separators).size === 1;
+  if (isPureGrouping) {
+    return `${sign}${parts.join("")}${suffix}`;
+  }
+
+  if (separators.length === 1) {
+    return `${sign}${first}.${last}${suffix}`;
+  }
+
+  const grouping = parts.slice(0, -1);
+  const groupSeps = separators.slice(0, -1);
+  const firstGroup = grouping[0];
+  const decimalSep = separators.at(-1);
+  const isMixedGroupingAndDecimal =
+    firstGroup !== undefined &&
+    decimalSep !== undefined &&
+    firstGroup.length >= 1 &&
+    firstGroup.length <= 3 &&
+    !firstGroup.startsWith("0") &&
+    grouping.slice(1).every((part) => part.length === 3) &&
+    new Set(groupSeps).size === 1 &&
+    groupSeps[0] !== decimalSep &&
+    last.length > 0;
+  if (isMixedGroupingAndDecimal) {
+    return `${sign}${grouping.join("")}.${last}${suffix}`;
+  }
+
+  return token;
+}
+
+function tokenizeNormalized(value: string): string[] {
+  const rawTokens =
+    normalizeText(value).match(
+      /(?<![\p{L}\p{N}%])-[0-9]+(?:[.,][0-9]+)*%?|[0-9]+(?:[.,][0-9]+)*%?|\p{L}+/gu,
+    ) ?? [];
+  return rawTokens.map(canonicalNumberToken);
+}
+
+function containsTokenSequence(haystack: readonly string[], needle: readonly string[]): boolean {
+  if (needle.length === 0 || needle.length > haystack.length) return false;
+  for (let start = 0; start <= haystack.length - needle.length; start++) {
+    let matched = true;
+    for (let offset = 0; offset < needle.length; offset++) {
+      if (haystack[start + offset] !== needle[offset]) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) return true;
+  }
+  return false;
+}
+
+/** Count sentences/lines carrying `[n]` citations so Faithfulness can be audited manually across 20-30 answers. */
+export function countCitedSentences(answer: string, outcome: MetricInputs["outcome"]): number {
+  if (outcome !== "answered") return 0;
+  const segments = answer
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return segments.filter((s) => extractCitationNumbers(s).length > 0).length;
+}
+
+/**
+ * Score whether an answerable response matches all `expectedFacts` as contiguous whole-token
+ * sequences, honoring explicit `manualCorrect` first. Free-text answers without `expectedFacts`
+ * return `null` so reviewers judge them explicitly instead of auto-passing by word overlap.
+ */
+export function scoreAnswerCorrectness(
+  item: Pick<
+    MetricInputs,
+    "answerable" | "outcome" | "answer" | "expectedAnswer" | "expectedFacts" | "manualCorrect"
+  >,
+): boolean | null {
+  if (!item.answerable) return null;
+  if (item.manualCorrect !== undefined && item.manualCorrect !== null) return item.manualCorrect;
+  if (item.outcome !== "answered") return false;
+  if (item.expectedFacts.length === 0) return null;
+
+  const answerTokens = tokenizeNormalized(item.answer);
+  return item.expectedFacts.every((fact) =>
+    containsTokenSequence(answerTokens, tokenizeNormalized(fact)),
+  );
+}
+
+/**
+ * Validate `[n]` citations on an answerable response: every `[n]` must point to a retrieved
+ * chunk in range AND at least one cited chunk must match the gold location.
+ */
+export function scoreCitations(
+  item: Pick<MetricInputs, "answerable" | "outcome" | "answer" | "retrievedChunks" | "citations">,
+): { correct: boolean; hasValidMarkers: boolean; citesGold: boolean } {
+  if (!item.answerable || item.outcome !== "answered") {
+    return { correct: false, hasValidMarkers: false, citesGold: false };
+  }
+  const numbers = extractCitationNumbers(item.answer);
+  const hasValidMarkers =
+    numbers.length > 0 && numbers.every((n) => n >= 1 && n <= item.retrievedChunks.length);
+  const citesGold = item.citations.some((c) => c.matchesGold);
+  return {
+    correct: hasValidMarkers && citesGold,
+    hasValidMarkers,
+    citesGold,
+  };
+}
+
+/** Strict AC2 check: a no-answer question passes ONLY when returning exact `FALLBACK_REPLY` with zero citations. */
+export function scoreFallback(
+  item: Pick<MetricInputs, "answerable" | "outcome" | "answer" | "citations">,
+): boolean | null {
+  if (item.answerable) return null;
+  return (
+    item.outcome === "not_available" &&
+    item.answer === FALLBACK_REPLY &&
+    item.citations.length === 0
+  );
+}
+
+export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsReport {
+  const answerable = items.filter((i) => i.answerable);
+  const noAnswer = items.filter((i) => !i.answerable);
+  const share = (num: number, den: number) => (den === 0 ? 0 : num / den);
+
+  let evaluableAnswers = 0;
+  let correctAnswers = 0;
+  let validMarkerCount = 0;
+  let goldCitedCount = 0;
+  let correctCitationCount = 0;
+  let falseFallbackCount = 0;
+
+  for (const item of answerable) {
+    if (item.outcome === "not_available") falseFallbackCount += 1;
+    const ansScore = scoreAnswerCorrectness(item);
+    if (ansScore !== null) {
+      evaluableAnswers += 1;
+      if (ansScore) correctAnswers += 1;
+    }
+    const citeScore = scoreCitations(item);
+    if (citeScore.hasValidMarkers) validMarkerCount += 1;
+    if (citeScore.citesGold) goldCitedCount += 1;
+    if (citeScore.correct) correctCitationCount += 1;
+  }
+
+  let correctFallbackCount = 0;
+  for (const item of noAnswer) {
+    if (scoreFallback(item)) correctFallbackCount += 1;
+  }
+
+  const ranking = rankingMetrics(
+    items.map((item) => ({
+      answerable: item.answerable,
+      firstHitRank: item.firstHitRank,
+      top1Similarity: item.top1VectorSimilarity,
+    })),
+    [1, 5, MERGED_CONTEXT_LIMIT],
+  );
+
+  const zeroTotal = items.filter((i) => i.keywordResultCount === 0).length;
+  const zeroAnswerable = answerable.filter((i) => i.keywordResultCount === 0).length;
+  const zeroNoAnswer = noAnswer.filter((i) => i.keywordResultCount === 0).length;
+
+  let reviewedAnswers = 0;
+  let totalCitedSentences = 0;
+  let supportedSentences = 0;
+  for (const item of items) {
+    const review = item.faithfulnessReview;
+    if (review && review.supportedSentences !== null) {
+      reviewedAnswers += 1;
+      totalCitedSentences += review.citedSentences;
+      supportedSentences += Math.min(review.supportedSentences, review.citedSentences);
+    }
+  }
+
+  return {
+    correctAnswers: {
+      correct: correctAnswers,
+      evaluable: evaluableAnswers,
+      rate: evaluableAnswers === 0 ? null : correctAnswers / evaluableAnswers,
+    },
+    correctCitations: {
+      correct: correctCitationCount,
+      answerable: answerable.length,
+      rate: share(correctCitationCount, answerable.length),
+      validMarkerRate: share(validMarkerCount, answerable.length),
+      goldCitedRate: share(goldCitedCount, answerable.length),
+    },
+    correctFallbacks: {
+      correct: correctFallbackCount,
+      noAnswerCount: noAnswer.length,
+      rate: noAnswer.length === 0 ? null : correctFallbackCount / noAnswer.length,
+      falseFallbackCount,
+    },
+    ranking,
+    keywordZeroResultRate: {
+      zeroCount: zeroTotal,
+      total: items.length,
+      rate: share(zeroTotal, items.length),
+      answerableZeroRate: share(zeroAnswerable, answerable.length),
+      noAnswerZeroRate: share(zeroNoAnswer, noAnswer.length),
+    },
+    faithfulness: {
+      reviewedAnswers,
+      totalCitedSentences,
+      supportedSentences,
+      score:
+        reviewedAnswers === 0 || totalCitedSentences === 0
+          ? null
+          : supportedSentences / totalCitedSentences,
+    },
+  };
+}
+
+/**
+ * Recompute per-question scores and aggregate `metrics` on an existing eval result payload
+ * after manual review edits (`manualCorrect` and `faithfulnessReview.supportedSentences`).
+ */
+export function rescoreEvalPayload<
+  T extends { questions: RescorableQuestion[]; metrics: EvalMetricsReport },
+>(payload: T): T {
+  const questions = payload.questions.map((question) => {
+    const citeScore = scoreCitations(question);
+    return {
+      ...question,
+      scores: {
+        answerCorrect: scoreAnswerCorrectness(question),
+        citationValid: citeScore.correct,
+        citesGold: citeScore.citesGold,
+        fallbackCorrect: scoreFallback(question),
+      },
+    };
+  });
+
+  return {
+    ...payload,
+    metrics: computeEvalMetrics(questions),
+    questions,
+  };
+}

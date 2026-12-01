@@ -7,6 +7,7 @@ import { DefaultChatService } from "./services/chat.service";
 
 export type * from "./interfaces/chat.interface";
 export { FALLBACK_REPLY, RELEVANCE_THRESHOLD } from "./constants/chat.constants";
+export { CITATION_MARKER_REGEX, extractCitationNumbers } from "./rag/citations";
 export { createRagSteps, runPipeline, type RagPipelineDeps } from "./rag/pipeline";
 export { PROMPT_VERSION } from "./rag/prompt";
 export type { KeywordMatch, RagChunk, RagContext, RagStep } from "./rag/types";

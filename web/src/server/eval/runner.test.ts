@@ -92,6 +92,13 @@ describe("evaluation runner", () => {
       expect(result?.citations.some((c) => c.matchesGold)).toBe(true);
     }
 
+    expect(summary.questions.find((q) => q.id === "q-pdf")?.citations[0]?.page).toBe(2);
+    for (const nonPdfId of ["q-docx", "q-xlsx", "q-csv"]) {
+      const nonPdf = summary.questions.find((q) => q.id === nonPdfId);
+      expect(nonPdf?.citations[0]?.page).toBeNull();
+      expect(nonPdf?.retrievedChunks[0]?.page).toBeNull();
+    }
+
     const noAnswer = summary.questions.find((q) => q.id === "q-none");
     expect(noAnswer?.outcome).toBe("not_available");
     expect(noAnswer?.answer).toBe(FALLBACK_REPLY);

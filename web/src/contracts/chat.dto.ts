@@ -27,8 +27,8 @@ export const chatCitationDtoSchema = z.object({
   /** The chunk the fact came from; PBI-010 and PBI-019 open and re-check it by this id. */
   chunkId: z.uuid(),
   documentName: z.string().min(1),
-  /** PDF page, from 1. Sections, sheets and rows for other file types come with PBI-010. */
-  page: z.int().positive(),
+  /** PDF page (from 1), or null for non-paged files (DOCX/XLSX/CSV). Sections, sheets and rows come with PBI-010. */
+  page: z.int().positive().nullable(),
 });
 
 export const chatAnswerDtoSchema = z

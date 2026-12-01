@@ -12,7 +12,7 @@ function baseMatchFields(row: {
   document_id: string;
   document_name: string;
   chunk_text: string;
-  page: number;
+  page: number | null;
 }) {
   return {
     chunkId: row.chunk_id,

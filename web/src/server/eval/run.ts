@@ -20,6 +20,21 @@ import { extractiveFakeLanguageModel, runEvaluation, type EvalRunSummary } from 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const PRIVATE_DIR = resolve(REPO_ROOT, "fixtures/private/eval");
 
+/**
+ * Refuse `--mode gateway` while `AI_CHAT_FALLBACK_MODEL` is set (#287), so eval results
+ * never attribute fallback answers to `AI_CHAT_MODEL`.
+ */
+export function assertGatewayEvalConfig(
+  // eslint-disable-next-line no-restricted-properties -- CLI guard for #287 fallback var before #287 adds it to env.ts
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): void {
+  if (env.AI_CHAT_FALLBACK_MODEL?.trim()) {
+    throw new Error(
+      "Cannot run --mode gateway while AI_CHAT_FALLBACK_MODEL is set; unset it so every answer is attributed to AI_CHAT_MODEL.",
+    );
+  }
+}
+
 function git(args: string[]): string | null {
   try {
     return execFileSync("git", args, { cwd: REPO_ROOT, encoding: "utf8" }).trim();
@@ -48,6 +63,7 @@ const MODES = new Map<string, () => Promise<ModeAdapters>>([
   [
     "gateway",
     async () => {
+      assertGatewayEvalConfig();
       const { gatewayEmbedder, gatewayLanguageModel, embeddingModelInfo } =
         await import("@/server/ai/adapters/gateway");
       const { model, dimensions } = embeddingModelInfo();

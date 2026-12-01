@@ -23,7 +23,7 @@ export interface ChunkMatch {
   documentId: string;
   documentName: string;
   text: string;
-  page: number;
+  page: number | null;
   score: number;
 }
 
@@ -36,7 +36,7 @@ export interface KeywordChunkMatch {
   documentId: string;
   documentName: string;
   text: string;
-  page: number;
+  page: number | null;
   keywordRank: number;
 }
 

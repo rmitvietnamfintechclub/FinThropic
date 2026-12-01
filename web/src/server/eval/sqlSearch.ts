@@ -1,0 +1,161 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
+import type { ChunkMatch, KeywordChunkMatch, SearchRepository } from "@/server/modules/documents";
+import type { EvalChunkRow } from "./inputs";
+import { cosine } from "./retrieval/metrics";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
+const KEYWORD_MIGRATION_PATH = resolve(REPO_ROOT, "supabase/migrations/0006_search_keyword.sql");
+const MAX_SQL_MATCH_COUNT = 50;
+
+export interface EvalSearchRepository extends SearchRepository {
+  close(): Promise<void>;
+}
+
+/**
+ * Derive a deterministic RFC 4122 v4-formatted UUID from an arbitrary eval ID so production
+ * Postgres `uuid` columns and `search_chunks_keyword` run unmodified.
+ */
+function deterministicUuid(key: string): string {
+  const bytes = createHash("sha256").update(key).digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.subarray(0, 16).toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+const BOOTSTRAP_SQL = `
+  do $$ begin create role anon; exception when duplicate_object then null; end $$;
+  do $$ begin create role authenticated; exception when duplicate_object then null; end $$;
+  do $$ begin create role service_role; exception when duplicate_object then null; end $$;
+  create schema if not exists extensions;
+  create extension if not exists unaccent with schema extensions;
+  create function public.immutable_unaccent(input text)
+  returns text
+  language sql
+  immutable
+  parallel safe
+  strict
+  set search_path = ''
+  as $$
+    select extensions.unaccent('extensions.unaccent'::regdictionary, input)
+  $$;
+  create table public.documents (
+    id uuid primary key,
+    name text not null,
+    status text not null
+  );
+  create table public.chunks (
+    id uuid primary key,
+    document_id uuid not null references public.documents(id),
+    page integer,
+    text text not null,
+    fts_unaccent tsvector generated always as (to_tsvector('simple', public.immutable_unaccent(text))) stored
+  );
+  create index chunks_fts_unaccent_idx on public.chunks using gin (fts_unaccent);
+`;
+
+/**
+ * In-process Postgres (`PGlite`) + exact cosine `SearchRepository` executing the real
+ * `supabase/migrations/0006_search_keyword.sql` (`search_chunks_keyword` / `ts_rank_cd`) so
+ * evaluation measures production keyword ranking without requiring Docker or a remote Supabase DB.
+ */
+export async function createSqlEvalSearchRepository(
+  chunks: readonly EvalChunkRow[],
+  chunkVectors: readonly number[][],
+): Promise<EvalSearchRepository> {
+  if (chunks.length !== chunkVectors.length) {
+    throw new Error(
+      `chunk count (${chunks.length}) does not match vector count (${chunkVectors.length})`,
+    );
+  }
+
+  const db = new PGlite({ extensions: { unaccent } });
+  const chunkByUuid = new Map<string, EvalChunkRow>();
+  const indexed = chunks.map((chunk, index) => ({ chunk, vector: chunkVectors[index] }));
+
+  try {
+    await db.exec(BOOTSTRAP_SQL);
+    await db.exec(readFileSync(KEYWORD_MIGRATION_PATH, "utf8"));
+
+    await db.transaction(async (tx) => {
+      const docUuids = new Map<string, string>();
+      for (const { chunk } of indexed) {
+        if (!docUuids.has(chunk.documentName)) {
+          const docId = deterministicUuid(`doc:${chunk.documentName}`);
+          docUuids.set(chunk.documentName, docId);
+          await tx.query("insert into public.documents (id, name, status) values ($1, $2, $3)", [
+            docId,
+            chunk.documentName,
+            "ready",
+          ]);
+        }
+        const chunkUuid = deterministicUuid(`chunk:${chunk.chunkId}`);
+        chunkByUuid.set(chunkUuid, chunk);
+        await tx.query(
+          "insert into public.chunks (id, document_id, page, text) values ($1, $2, $3, $4)",
+          [chunkUuid, docUuids.get(chunk.documentName)!, chunk.page ?? null, chunk.text],
+        );
+      }
+    });
+  } catch (error) {
+    await db.close();
+    throw error;
+  }
+
+  let closed = false;
+  return {
+    async searchVector(embedding, limit) {
+      const cap = Math.max(0, Math.floor(limit));
+      if (!Number.isFinite(cap) || cap === 0) return [];
+      return indexed
+        .map(({ chunk, vector }) => ({
+          chunkId: chunk.chunkId,
+          documentId: chunk.documentName,
+          documentName: chunk.documentName,
+          text: chunk.text,
+          page: chunk.page ?? null,
+          score: cosine(embedding, vector),
+        }))
+        .sort((a, b) => b.score - a.score || a.chunkId.localeCompare(b.chunkId))
+        .slice(0, cap) satisfies ChunkMatch[];
+    },
+
+    async searchKeyword(query, limit) {
+      const cap = Math.min(MAX_SQL_MATCH_COUNT, Math.floor(limit));
+      if (!Number.isFinite(cap) || cap < 1) return [];
+      const { rows } = await db.query<{
+        chunk_id: string;
+        document_id: string;
+        document_name: string;
+        chunk_text: string;
+        page: number | null;
+        keyword_rank: number;
+      }>(
+        "select chunk_id, document_id, document_name, chunk_text, page, keyword_rank from public.search_chunks_keyword($1, $2)",
+        [query, cap],
+      );
+      return rows.map((row): KeywordChunkMatch => {
+        const stored = chunkByUuid.get(row.chunk_id);
+        return {
+          chunkId: stored?.chunkId ?? row.chunk_id,
+          documentId: stored?.documentName ?? row.document_id,
+          documentName: row.document_name,
+          text: row.chunk_text,
+          page: row.page ?? null,
+          keywordRank: Number(row.keyword_rank),
+        };
+      });
+    },
+
+    async close() {
+      if (closed) return;
+      closed = true;
+      await db.close();
+    },
+  };
+}

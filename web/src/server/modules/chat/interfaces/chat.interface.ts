@@ -5,7 +5,7 @@ export interface Citation {
   number: number;
   chunkId: string;
   documentName: string;
-  page: number;
+  page: number | null;
 }
 
 export interface ChatService {

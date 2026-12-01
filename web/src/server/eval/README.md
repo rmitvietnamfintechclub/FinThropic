@@ -1,10 +1,10 @@
 # Full pipeline evaluation (PBI-013)
 
-End-to-end evaluation over the tuning and no-answer question sets (#100–#102). Unlike the retrieval smoke test (`retrieval/README.md`), this runner executes the real answering pipeline (`session -> rewriteFollowUp -> embedQuestion -> search (vector + keyword) -> mergeRrf -> rerank -> threshold -> generate -> checkCitations -> stream`) through `chat/index.ts`.
+End-to-end evaluation over the tuning and no-answer question sets (#100–#102). Unlike the retrieval smoke test (`retrieval/README.md`), this runner executes the real answering pipeline (`session -> rewriteFollowUp -> embedQuestion -> search (vector + keyword) -> mergeRrf -> rerank -> threshold -> generate -> checkCitations -> stream`) through `chat/index.ts`, backed by exact cosine vector search and the production SQL keyword function (`supabase/migrations/0006_search_keyword.sql`) running inside in-process Postgres (`PGlite`).
 
 ## Privacy boundary
 
-Real club documents, tuning questions, embedding caches, and result JSON files stay under `fixtures/private/eval/` (git-ignored). Only the synthetic `web/src/server/eval/example/` files are committed. Never include real club documents, private question text, or chunk text in commits or CI logs.
+Real club documents, tuning questions, embedding caches, and result JSON files stay under `fixtures/private/eval/` (git-ignored). Only the synthetic `web/src/server/eval/example/` files are committed. Never include real club documents, private question text, or chunk text in commits or CI logs. Running `--mode gateway` against real club documents requires an approved API key tier per `#73` and `#141`, and refuses to run while `AI_CHAT_FALLBACK_MODEL` is set so every answer is attributed to `AI_CHAT_MODEL`.
 
 ## Run it
 
@@ -58,32 +58,24 @@ From `ingest/` inside its virtual environment, export PDF/DOCX/XLSX/CSV chunks f
 python - <<'PY'
 import json, pathlib
 from models.chunk import Context
-from steps.chunk import chunk
+from steps.chunk import ChunkStep
 from steps.enrich import EnrichStep
-from steps.parse import parse
-from steps.parse_docx import parse_docx
-from steps.parse_sheet import parse_sheet
+from steps.parse import ParseStep
 
 docs = pathlib.Path("../fixtures/private/docs")
 out = pathlib.Path("../fixtures/private/eval/chunks.jsonl")
 out.parent.mkdir(parents=True, exist_ok=True)
-enrich = EnrichStep()
+steps = (ParseStep(), ChunkStep(), EnrichStep())
 
 with out.open("w", encoding="utf-8") as f:
     for path in sorted(docs.iterdir()):
-        suffix = path.suffix.lower()
-        if suffix == ".pdf":
-            units = parse(str(path))
-        elif suffix == ".docx":
-            units = parse_docx(str(path))
-        elif suffix in {".xlsx", ".csv"}:
-            units = parse_sheet(str(path))
-        else:
+        if path.suffix.lower() not in {".pdf", ".docx", ".xlsx", ".csv"}:
             continue
-        ctx = Context(document_id=path.name, storage_path=str(path), file_type=suffix.lstrip("."))
-        ctx.chunks = chunk(path.name, units)
-        enrich.run(ctx)
-        for c in ctx.chunks:
+        ctx = Context(document_id=path.name, path=str(path), title=path.name)
+        for step in steps:
+            step.run(ctx)
+        for i, c in enumerate(ctx.chunks):
+            embed_text = ctx.embed_texts[i] if i < len(ctx.embed_texts) else c.text
             row = {
                 "chunkId": f"{path.name}#{c.chunk_index}",
                 "documentName": path.name,
@@ -92,7 +84,7 @@ with out.open("w", encoding="utf-8") as f:
                 "sheet": c.sheet,
                 "row": c.row,
                 "text": c.text,
-                "embedText": c.enriched_text,
+                "embedText": embed_text,
             }
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 PY

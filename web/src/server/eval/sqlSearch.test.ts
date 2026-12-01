@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import type { EvalChunkRow } from "./inputs";
+import { createSqlEvalSearchRepository } from "./sqlSearch";
+
+const chunks: EvalChunkRow[] = [
+  {
+    chunkId: "c-kpi",
+    documentName: "handbook.pdf",
+    page: 1,
+    text: "KPI-7 tracks new members joining each semester.",
+  },
+  {
+    chunkId: "c-fee",
+    documentName: "handbook.pdf",
+    page: 2,
+    text: "Kinh phí hội viên là 200.000 đồng mỗi học kỳ.",
+  },
+  {
+    chunkId: "c-inv",
+    documentName: "policy.docx",
+    section: "Quỹ đầu tư",
+    text: "Quỹ đầu tư và dự án của câu lạc bộ do ban điều hành quản lý.",
+  },
+  {
+    chunkId: "c-noise",
+    documentName: "budget.xlsx",
+    sheet: "2026",
+    row: 7,
+    text: "[2026, rows 7-7]\nQuarter | Value\nQ1 | 7",
+  },
+];
+
+const vectors = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+  [0.2, 0.2, 0.2],
+];
+
+describe("sqlEvalSearchRepository (Postgres 0006_search_keyword)", () => {
+  it("ranks vector matches by exact cosine descending and preserves nullable page", async () => {
+    const repo = await createSqlEvalSearchRepository(chunks, vectors);
+    try {
+      const matches = await repo.searchVector([0, 0.9, 0.1], 2);
+      expect(matches.map((m) => [m.chunkId, m.page])).toEqual([
+        ["c-fee", 2],
+        ["c-noise", null],
+      ]);
+    } finally {
+      await repo.close();
+    }
+  });
+
+  it("runs production SQL ts_rank_cd to prioritize hyphenated acronyms over stray digit hits", async () => {
+    const repo = await createSqlEvalSearchRepository(chunks, vectors);
+    try {
+      const matches = await repo.searchKeyword("What does KPI-7 mean?", 5);
+      expect(matches[0]?.chunkId).toBe("c-kpi");
+      expect(matches[0]?.page).toBe(1);
+      expect(matches[0]?.keywordRank).toBeGreaterThan(0);
+    } finally {
+      await repo.close();
+    }
+  });
+
+  it("matches Vietnamese queries typed without diacritics via immutable_unaccent", async () => {
+    const repo = await createSqlEvalSearchRepository(chunks, vectors);
+    try {
+      const matches = await repo.searchKeyword("kinh phi hoi vien", 5);
+      expect(matches[0]?.chunkId).toBe("c-fee");
+    } finally {
+      await repo.close();
+    }
+  });
+
+  it("drops stop words before removing diacritics so đầu tư and dự án keep their terms and non-PDF page stays null", async () => {
+    const repo = await createSqlEvalSearchRepository(chunks, vectors);
+    try {
+      const invMatches = await repo.searchKeyword("đầu tư", 5);
+      expect(invMatches).toHaveLength(1);
+      expect(invMatches[0]?.chunkId).toBe("c-inv");
+      expect(invMatches[0]?.page).toBeNull();
+
+      const projMatches = await repo.searchKeyword("dự án", 5);
+      expect(projMatches[0]?.chunkId).toBe("c-inv");
+      expect(projMatches[0]?.page).toBeNull();
+    } finally {
+      await repo.close();
+    }
+  });
+
+  it("returns no keyword hits for blank or stop-word-only queries", async () => {
+    const repo = await createSqlEvalSearchRepository(chunks, vectors);
+    try {
+      expect(await repo.searchKeyword("là của và những được không", 5)).toEqual([]);
+      expect(await repo.searchKeyword("   ", 5)).toEqual([]);
+    } finally {
+      await repo.close();
+    }
+  });
+});

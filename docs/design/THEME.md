@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.18, 1 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Version 1.20, 1 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -279,6 +279,10 @@ The welcome page keeps the Specular Button.
 
 The welcome logo has no empty state.
 
+## Buttons on the privacy notice
+
+**Accept** is the navy Specular Button. **Decline** is its secondary look: white body, ink text, grey `#737373` edge, same gold light and size, so declining is as easy as accepting. **Here the specular light shows only on the button under the pointer** (Frontend 3): none at rest and none on a nearby button. At rest, Accept is plain navy and Decline is white with its grey edge. Elsewhere the light also glows at rest and reacts to a nearby pointer. The placeholder label is gold with ink text.
+
 ## Toasts (all pages)
 
 Adapted from React Bits Swipe Toast (`common/ui/toast/`); no added package.
@@ -319,3 +323,5 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 | 2026-12-01 | Version 1.16: sign-in progress logo |
 | 2026-12-01 | Version 1.17: water fill from the bottom |
 | 2026-12-01 | Version 1.18: Swipe Toast |
+| 2026-12-01 | Version 1.19: secondary Specular Button for Decline |
+| 2026-12-01 | Version 1.20: on the privacy notice, the light shows on hover only |

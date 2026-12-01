@@ -1,9 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { toast } from "@/common/ui/toast/toastStore";
+import { loadPage } from "@/utils/loadPage";
+import { TOAST_IDS } from "@/config/toast-ids";
 import { signInRequestDtoSchema, type SignInResponseDto } from "@/contracts/auth.dto";
 import { signIn } from "./signIn.service";
 import { useFinished } from "./useFinished.hook";
@@ -27,7 +28,6 @@ export const FIELD_ERROR_MS = 3000;
 const TOAST_ID = "sign-in";
 
 export function useSignIn() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordShown, setPasswordShown] = useState(false);
@@ -47,14 +47,30 @@ export function useSignIn() {
   const passwordField = useFinished(password, password.length > 0);
   const progress = (emailField.done ? 0.5 : 0) + (passwordField.done ? 0.5 : 0);
 
-  // A message belongs to this form: it does not follow the person to another page.
-  useEffect(() => () => toast.dismiss(TOAST_ID), []);
+  // Next.js keeps a page you leave. On leaving, drop the password, the busy state and this form's
+  // message, so the form never comes back stuck on "Signing in" with a password still in it.
+  const resetPassword = passwordField.reset;
+  const leave = useRef(() => {});
+  useEffect(() => {
+    leave.current = () => {
+      toast.dismiss(TOAST_ID);
+      sending.current = false;
+      setBusy(false);
+      setPassword("");
+      setPasswordShown(false);
+      setFieldErrors({});
+      resetPassword();
+    };
+  });
+  useEffect(() => () => leave.current(), []);
 
   /**
    * Any edit removes the messages on screen. The exception is a timed lock: its message explains
    * why the button is disabled, so it stays until the wait is over.
    */
   function clearMessages() {
+    // A message left for this page (for example after declining the privacy notice) goes too.
+    toast.dismiss(TOAST_IDS.signInNotice);
     if (locked) return;
     toast.dismiss(TOAST_ID);
     setFieldErrors({});
@@ -101,11 +117,12 @@ export function useSignIn() {
     sending.current = true;
     setBusy(true);
     toast.dismiss(TOAST_ID);
+    toast.dismiss(TOAST_IDS.signInNotice);
     setFieldErrors({});
     try {
       const { role } = await signIn(parsed.data);
-      // The button stays busy until the next page replaces this one.
-      router.replace(HOME_BY_ROLE[role]);
+      // A fresh load, because who is signed in has changed. The button stays busy until then.
+      loadPage(HOME_BY_ROLE[role]);
     } catch (error) {
       const next = problemFrom(error);
       // Without a known wait the form stays usable; the server keeps refusing until it is over.

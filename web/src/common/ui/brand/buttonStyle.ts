@@ -16,6 +16,14 @@ export const NAVY_SPECULAR = {
   autoAnimate: false,
 } satisfies SpecularButtonProps;
 
+/** The secondary button: white with ink text, and a grey edge that stays visible on white. */
+export const PLAIN_SPECULAR = {
+  ...NAVY_SPECULAR,
+  tint: "#ffffff",
+  textColor: "#171717",
+  baseColor: "#737373",
+} satisfies SpecularButtonProps;
+
 /** The component's own focus outline is the text colour (white), which a white page would hide. */
 export const BUTTON_BASE = {
   height: 48,

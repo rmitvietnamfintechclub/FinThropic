@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.21, 1 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.26, 1 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -241,7 +241,7 @@ Sources: #24 (PBI-042), #125, #127, and the sign-in frame of the team's Claude D
 
 A field is **finished** when its value is acceptable (a well-formed email; a non-empty password) and the person pauses for 0.7 s or leaves the field, or sends the form. Making a field unacceptable empties its half again. Each field is worth half, in either order. Full colour means the form is complete, **not that the sign-in succeeded**; after wrong details the password is cleared and the logo returns to half. The logo is decoration: nothing depends on it.
 
-**Card** (white, divider edge, 32 px radius): Masked Heading "Sign in to / FinThropic" ("Sign in" navy), "Use your club account.", email, password with a show and hide control, **Sling Button** with "Sign in" under it (no other instruction text), and "Accounts are created by the club's Executive Board." **No register link.**
+**Card** (white, divider edge, 32 px radius): Masked Heading "Use your group account" ("Use your" navy; Frontend 3's wording, no line under it), email, password with a show and hide control, **Sling Button** with "Sign in" under it (no other instruction text), and "Accounts are created by the club's Executive Board." **No register link.**
 
 All messages below are toasts; there is no message box in the card.
 
@@ -261,6 +261,8 @@ All messages below are toasts; there is no message box in the card.
 
 Success: Member and EBMB go to `/chat`, Admin to `/admin`.
 
+**Testing locally:** a temporary mock (`web/src/server/mock/`, see `docs/ENDPOINTS.md`) stands in for sign-in, sign-out, consent and the redirects between the pages. `/api/mock/reset` starts again.
+
 **Not built:** "Forgot password?" (the wireframe shows it; `/forgot-password` is #238 and does not exist, so there is no link yet). The sign-in route itself (#107) does not exist, so **every real attempt currently shows "Sign-in isn't available"**. Redirecting signed-out visitors from `/chat` and `/admin` is #126.
 
 **Open:**
@@ -268,6 +270,32 @@ Success: Member and EBMB go to `/chat`, Admin to `/admin`.
 - The request and response in `web/src/contracts/auth.dto.ts` are proposed; agree them with the owner of #107 and the Project Leader.
 - `docs/ENDPOINTS.md` says a deactivated account gets 401; the wireframe expects 403 to show its own message. With 401 the person sees "Email or password is wrong." The server must send 403 only after a correct password.
 - #125 asks for the shadcn `Button`; the page uses the Sling Button (Frontend 3's choice).
+
+## Page specification: privacy notice, `/consent`
+
+Sources: #19 (PBI-016), #108, #109, #211. Decline behaviour **approved by Frontend 3** on 1 December.
+
+**When it appears:** after a successful sign-in, when the person has not accepted yet, before any other page of the app. Not after every sign-in. The server decides (#108, #126).
+
+**For now, in mock mode only (Frontend 3): every sign-in shows the notice**, to test the screen. This is temporary and differs from the rule above: set `ASK_CONSENT_ON_EVERY_SIGN_IN` to false in `web/src/server/mock/handlers.ts` to change it back.
+
+**Layout:** **no header** (Frontend 3); one white card centred on the page (672 px at most): Masked Heading "Privacy notice" ("Privacy" navy), one line of introduction, the notice in its own scrolling box, a line saying what declining does, then **Decline** and **Accept**. On phones the buttons stack with Accept on top.
+
+**Text:** **mock content only**, under a gold "Placeholder text. This is not the final privacy notice." label. It names no real data practice. Replace `ConsentNotice/noticeContent.ts` and set `NOTICE_IS_PLACEHOLDER` to false. **Do not launch with the mock text: nobody can consent to it.** #108 and #109 list what the real notice must say; it needs approval, and Vietnamese if asked.
+
+| Action or result | What happens |
+| --- | --- |
+| Accept | "Saving…", both buttons disabled; once saved, **everyone goes to `/chat`** (Frontend 3), with a fresh page load |
+| Accept cannot be saved | stays on the notice; an error toast that stays; buttons usable again |
+| Accept with an ended session (401) | to `/sign-in`, with "Your session has ended. Sign in again." |
+| **Decline** | "Signing out…"; **signs out and returns to `/sign-in`; the person does not get in**. Toast: "You need to accept the privacy notice to use FinThropic." |
+| Decline when sign-out fails | still returns to `/sign-in`; the toast also says sign-out was not confirmed |
+
+The decline toast stays until closed or a sign-in field changes. Signing in again shows the notice again.
+
+**Not built:** the real consent route (#108) and sign-out (#107). Locally the temporary mock saves the acceptance in a signed cookie until the browser closes or `/api/mock/reset` is opened; with the mock off, Accept shows the save error. **Open:** an Admin who has just accepted now lands on `/chat`, although signing in sends an Admin to `/admin`.
+
+**Open:** route paths and responses (`contracts/accounts.dto.ts`, `contracts/auth.dto.ts`) are proposed. `docs/ARCHITECTURE.md` names Frontend 2 for this page; #109 names Frontend 3.
 
 ## Wireframe rules (#210 and #211)
 
@@ -305,3 +333,8 @@ Built screens must match the approved wireframe at 360 px and 1280 px. A differe
 | 2026-12-01 | Version 1.19: the sign-in logo fills with colour as the fields are finished |
 | 2026-12-01 | Version 1.20: the colour rises from the bottom with a water-wave surface and flowing bands |
 | 2026-12-01 | Version 1.21: Swipe Toast for every message on the site |
+| 2026-12-01 | Version 1.22: privacy notice page; Decline returns to sign-in without letting the person in |
+| 2026-12-01 | Version 1.23: sign-in heading is "Use your group account" |
+| 2026-12-01 | Version 1.24: temporary local mock for clicking through sign-in and consent |
+| 2026-12-01 | Version 1.25: no header on the privacy notice; Accept always opens `/chat`; fresh page loads after sign-in and accept |
+| 2026-12-01 | Version 1.26: for now the mock shows the notice at every sign-in |

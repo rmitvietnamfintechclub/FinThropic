@@ -28,3 +28,8 @@ export const signInResponseDtoSchema = z.object({
 });
 
 export type SignInResponseDto = z.infer<typeof signInResponseDtoSchema>;
+
+// Sign-out -------------------------------------------------------------------
+
+/** 204 from signing out: there is no body, which the HTTP helper reads as null. PROPOSED (#107). */
+export const signOutResponseDtoSchema = z.null();

@@ -4,8 +4,8 @@ import { Toaster } from "@/common/ui/toast/Toaster";
 import { toast, TOAST_EXIT_MS } from "@/common/ui/toast/toastStore";
 import { SignIn } from ".";
 
-const replace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("@/utils/loadPage", () => ({ loadPage: replace }));
 
 function answer(status: number, body: unknown = {}, headers?: Record<string, string>) {
   const fetchMock = vi
@@ -47,7 +47,7 @@ describe("SignIn", () => {
   it("has one heading, the account line and no way to register", () => {
     renderSignIn();
     expect(screen.getByRole("heading", { level: 1 }).textContent?.trim()).toBe(
-      "Sign in to FinThropic",
+      "Use your group account",
     );
     expect(
       screen.getByText("Accounts are created by the club's Executive Board."),

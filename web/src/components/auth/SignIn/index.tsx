@@ -16,8 +16,8 @@ const TITLE: MaskedWord[][] = [
     { text: "Use", fill: NAVY },
     { text: "your", fill: NAVY },
     { text: "group", fill: INK },
-    { text: "account", fill: INK }
-  ]
+    { text: "account", fill: INK },
+  ],
 ];
 
 // Package entry: view only. Sign-in form (PBI-042.1, PBI-042.3). Design: docs/design/DESIGN.md.

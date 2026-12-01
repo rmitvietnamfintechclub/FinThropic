@@ -218,8 +218,26 @@ describe("eval compare (#102)", () => {
     expect(regress.changes.citationRegressed).toEqual(["q-1"]);
     expect(regress.changes.fallbackRegressed).toEqual(["q-1"]);
     const regressText = formatComparison(regress);
+    expect(regressText).toMatch(/Correct answers\s+n\/a.*n\/a\s+n\/a/);
     expect(regressText).toMatch(/Recall@1\s+100\.0%.*0\.0%.*-100\.0 pp\s+worse/);
     expect(regressText).toMatch(/KW zero-result rate\s+0\.0%.*100\.0%.*\+100\.0 pp\s+worse/);
+
+    const baseNullCandMeasured = compareRuns(
+      singleQuestionBase,
+      makeRun({
+        questionCount: 1,
+        answerableCount: 1,
+        noAnswerCount: 0,
+        metrics: {
+          ...singleQuestionCand.metrics,
+          correctAnswers: { correct: 1, evaluable: 1, rate: 1 },
+        },
+        questions: singleQuestionCand.questions,
+      }),
+    );
+    expect(formatComparison(baseNullCandMeasured)).toMatch(
+      /Correct answers\s+n\/a.*100\.0%.*n\/a\s+n\/a/,
+    );
   });
 
   it("refuses differing question ID sets even with allowMismatch, and flags metadata mismatches cleanly", () => {
@@ -369,7 +387,20 @@ describe("eval compare (#102)", () => {
 
       // Explicit rerun suffix and direct file paths continue selecting the exact file requested.
       expect(resolveResultPath(`${prefix}-2`, dir, () => null)).toBe(run2Path);
+      expect(resolveResultPath(`${commit}-2`, dir, () => null)).toBe(run2Path);
+      expect(resolveResultPath("7b6d5f-2", dir, () => null)).toBe(run2Path);
       expect(resolveResultPath(run1Path, dir, () => null)).toBe(run1Path);
+
+      // Missing explicit reruns must throw instead of silently falling back to the newest rerun.
+      expect(() => resolveResultPath(`${prefix}-9`, dir, () => null)).toThrow(
+        `No eval result file found for "${prefix}-9"`,
+      );
+      expect(() => resolveResultPath(`${commit}-9`, dir, () => null)).toThrow(
+        `No eval result file found for "${commit}-9"`,
+      );
+      expect(() => resolveResultPath(`${prefix}-9.json`, dir, () => null)).toThrow(
+        `No eval result file found for "${prefix}-9.json"`,
+      );
 
       // If `--force` overwrote the base file more recently than `-3`, `createdAt` still wins.
       writeFileSync(
@@ -418,6 +449,12 @@ describe("eval compare (#102)", () => {
       expect(() => resolveResultPath("", dir, () => null)).toThrow("cannot be empty");
       expect(() => resolveResultPath(dir, dir, () => null)).toThrow("No eval result file found");
       expect(() => resolveResultPath("abc", dir, () => null)).toThrow("Ambiguous result prefix");
+      expect(() => resolveResultPath("abcdef123456-9", dir, () => null)).toThrow(
+        'No eval result file found for "abcdef123456-9"',
+      );
+      expect(() => resolveResultPath("abcdefabcdef-9", dir, () => null)).toThrow(
+        'No eval result file found for "abcdefabcdef-9"',
+      );
       expect(() => resolveResultPath("missing-ref", join(dir, "missing"), () => null)).toThrow(
         'No eval result file found for "missing-ref"',
       );

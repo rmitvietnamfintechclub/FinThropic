@@ -183,6 +183,14 @@ async function main(): Promise<number> {
   const questions = loadQuestions(questionsPath, noAnswerPath);
   checkEvalInputs(chunks, questions);
 
+  const commit = git(["rev-parse", "HEAD"]) ?? "unknown";
+  const dirty = (git(["status", "--porcelain"]) ?? "") !== "";
+  const outPath = resolveOutputPath(
+    resolve(PRIVATE_DIR, `results/${commit.slice(0, 12)}.json`),
+    values.out,
+    values.force,
+  );
+
   const adapters = await load();
   const cache = new EmbeddingCache(values["no-cache"] ? null : resolve(values.cache));
   const embedder = cachedEmbedder(adapters.embedder, adapters.embeddingModel, cache);
@@ -191,14 +199,6 @@ async function main(): Promise<number> {
     embedder,
     languageModel: adapters.languageModel,
   });
-
-  const commit = git(["rev-parse", "HEAD"]) ?? "unknown";
-  const dirty = (git(["status", "--porcelain"]) ?? "") !== "";
-  const outPath = resolveOutputPath(
-    resolve(PRIVATE_DIR, `results/${commit.slice(0, 12)}.json`),
-    values.out,
-    values.force,
-  );
 
   const payload = {
     kind: "pipeline-eval",

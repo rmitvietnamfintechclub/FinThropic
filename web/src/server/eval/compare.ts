@@ -241,6 +241,46 @@ function findMatchingResult(prefix: string, resultsDir: string): string | null {
   return scored[0].fullPath;
 }
 
+function findExplicitRerun(
+  rawBase: string,
+  shortBase: string,
+  rerunNum: number,
+  resultsDir: string,
+): string | null {
+  if (!isDirectory(resultsDir)) return null;
+
+  for (const base of rawBase === shortBase ? [rawBase] : [rawBase, shortBase]) {
+    const exactFile = resolve(resultsDir, `${base}-${rerunNum}.json`);
+    if (isRegularFile(exactFile)) return exactFile;
+  }
+
+  const allJson = readdirSync(resultsDir).filter(
+    (name) => name.endsWith(".json") && isRegularFile(resolve(resultsDir, name)),
+  );
+  const matching = allJson.filter((name) => {
+    const parsed = parseRerunName(name);
+    return (
+      parsed.rerunIndex === rerunNum &&
+      (parsed.stem.startsWith(shortBase) ||
+        (rawBase !== shortBase && parsed.stem.startsWith(rawBase)))
+    );
+  });
+  if (matching.length === 0) return null;
+
+  const exactStemMatches = matching.filter((name) => {
+    const { stem } = parseRerunName(name);
+    return stem === rawBase || stem === shortBase;
+  });
+  const candidates = exactStemMatches.length > 0 ? exactStemMatches : matching;
+  const distinctStems = new Set(candidates.map((name) => parseRerunName(name).stem));
+  if (distinctStems.size > 1) {
+    throw new Error(
+      `Ambiguous result prefix "${shortBase}-${rerunNum}" in ${resultsDir}: ${candidates.sort().join(", ")}`,
+    );
+  }
+  return resolve(resultsDir, candidates[0]);
+}
+
 /**
  * Resolve a run reference to a stored JSON file path: accepts a direct file path,
  * a commit id/prefix under `resultsDir`, or a git ref (`HEAD~1`, `HEAD`, branch name).
@@ -260,6 +300,25 @@ export function resolveResultPath(
   const direct = resolve(trimmed);
   if (isRegularFile(direct)) return direct;
 
+  if (trimmed.endsWith(".json")) {
+    const exactInDir = isDirectory(resultsDir) ? resolve(resultsDir, trimmed) : null;
+    if (exactInDir && isRegularFile(exactInDir)) return exactInDir;
+    throw new Error(`No eval result file found for "${trimmed}" (checked path and ${resultsDir})`);
+  }
+
+  const rerunMatch = /^(.+)-(\d+)$/.exec(trimmed);
+  const commit = resolveGitRef(trimmed);
+  if (rerunMatch && !commit) {
+    const rawBase = rerunMatch[1];
+    const rerunNum = Number(rerunMatch[2]);
+    const shortBase = /^[0-9a-f]{13,40}$/i.test(rawBase) ? rawBase.slice(0, 12) : rawBase;
+    const byExplicitRerun = findExplicitRerun(rawBase, shortBase, rerunNum, resultsDir);
+    if (byExplicitRerun) return byExplicitRerun;
+    throw new Error(
+      `No eval result file found for "${trimmed}" (checked explicit rerun in ${resultsDir})`,
+    );
+  }
+
   const byRef = findMatchingResult(trimmed, resultsDir);
   if (byRef) return byRef;
 
@@ -268,7 +327,6 @@ export function resolveResultPath(
     if (byShortRef) return byShortRef;
   }
 
-  const commit = resolveGitRef(trimmed);
   if (commit) {
     const byShort = findMatchingResult(commit.slice(0, 12), resultsDir);
     if (byShort) return byShort;
@@ -600,7 +658,8 @@ function fmtDelta(row: MetricDeltaRow): string {
 }
 
 function fmtDirection(row: MetricDeltaRow): string {
-  if (row.delta === null || Math.abs(row.delta) < 1e-12) return "same";
+  if (row.delta === null) return "n/a";
+  if (Math.abs(row.delta) < 1e-12) return "same";
   const improved = row.lowerIsBetter ? row.delta < 0 : row.delta > 0;
   return improved ? "better" : "worse";
 }

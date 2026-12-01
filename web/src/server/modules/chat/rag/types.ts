@@ -1,5 +1,21 @@
 import "server-only";
 
+/**
+ * One retrieved chunk passed to generation and relevance thresholding.
+ * `score` is always the cosine similarity `1 - (embedding <=> query)` (higher is closer),
+ * or `0` if found only by keyword search; never the raw distance and never the RRF score.
+ */
+export interface RagChunk {
+  chunkId: string;
+  documentName: string;
+  text: string;
+  page: number;
+  score: number;
+}
+
+/** One ranked match from keyword search (`keywordRank` orders the lexical list only). */
+export type KeywordMatch = Omit<RagChunk, "score"> & { keywordRank: number };
+
 /** What flows through the answering pipeline. Each step reads it and returns it with fields added. */
 export interface RagContext {
   question: string;
@@ -7,12 +23,11 @@ export interface RagContext {
   rewritten?: string;
   /** The question as a normalized vector (task "query"), set by the embedQuestion step for vector search. */
   questionEmbedding?: number[];
-  /**
-   * `score` is the cosine similarity of the chunk to the question, higher is closer:
-   * `1 - (embedding <=> query)` in pgvector; never the raw distance and never the RRF score.
-   * `documentName` is the name shown in a citation; vector search (#66) fills it.
-   */
-  chunks: { chunkId: string; documentName: string; text: string; page: number; score: number }[];
+  /** Ranked vector matches produced by the search step before RRF fusion (#85). */
+  vectorMatches?: RagChunk[];
+  /** Ranked keyword matches produced by the search step before RRF fusion (#85). */
+  keywordMatches?: KeywordMatch[];
+  chunks: RagChunk[];
   answer?: string;
   /** `number` is the `[n]` marker in the answer; the passage it names is `chunks[number - 1]`. */
   citations: { number: number; chunkId: string; documentName: string; page: number }[];

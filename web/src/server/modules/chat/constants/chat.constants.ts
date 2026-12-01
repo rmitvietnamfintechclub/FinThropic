@@ -12,3 +12,9 @@ export const RELEVANCE_THRESHOLD = 0.5;
 
 /** How many chunks vector search returns for one question (the SQL function allows 1 to 50). */
 export const VECTOR_SEARCH_LIMIT = 8;
+
+/** Reciprocal Rank Fusion smoothing constant (PBI-009 AC2): score = sum of 1 / (RRF_K + rank). */
+export const RRF_K = 60;
+
+/** Maximum post-fusion chunks passed to generation, balancing context recall against prompt noise. */
+export const MERGED_CONTEXT_LIMIT = 6;

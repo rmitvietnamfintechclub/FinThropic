@@ -21,15 +21,29 @@ export type ChatRequestDto = z.infer<typeof chatRequestDtoSchema>;
 
 // Response -------------------------------------------------------------------
 
-export const chatCitationDtoSchema = z.object({
-  /** The [n] marker in `text` that this citation resolves, so the screen can link them. */
-  number: z.int().positive(),
-  /** The chunk the fact came from; PBI-010 and PBI-019 open and re-check it by this id. */
-  chunkId: z.uuid(),
-  documentName: z.string().min(1),
-  /** PDF page (from 1), or null for non-paged files (DOCX/XLSX/CSV). Sections, sheets and rows come with PBI-010. */
-  page: z.int().positive().nullable(),
-});
+export const chatCitationDtoSchema = z
+  .object({
+    /** The [n] marker in `text` that this citation resolves, so the screen can link them. */
+    number: z.int().positive(),
+    /** The chunk the fact came from; PBI-010 and PBI-019 open and re-check it by this id. */
+    chunkId: z.uuid(),
+    documentName: z.string().min(1),
+    /**
+     * PDF page (from 1). Null for files without pages (DOCX, XLSX, CSV), as the real route sends
+     * it. Left out by a reply that names the place with `label` instead.
+     */
+    page: z.int().positive().nullable().optional(),
+    /**
+     * PROPOSED (the v2 shape in docs/ENDPOINTS.md, PBI-010): the place as the screen shows it, for
+     * the other file types, for example "section 3.2 Budget" or "sheet Events, rows 4 to 9".
+     */
+    label: z.string().min(1).optional(),
+  })
+  // A citation always says where in the document it points.
+  .refine((citation) => citation.page !== undefined || citation.label !== undefined, {
+    message: "a citation needs a page or a label",
+    path: ["page"],
+  });
 
 export const chatAnswerDtoSchema = z
   .object({
@@ -39,6 +53,8 @@ export const chatAnswerDtoSchema = z
     outcome: z.enum(["answered", "not_available"]),
     /** The same id as the x-request-id header, so a member can quote it when reporting a problem. */
     requestId: z.string().min(1),
+    /** PROPOSED (open in docs/ENDPOINTS.md, #147): set when the server keeps the conversation. */
+    conversationId: z.uuid().optional(),
   })
   // A fallback reply never cites anything: a citation there would point at a source that was
   // judged not relevant.
@@ -49,3 +65,17 @@ export const chatAnswerDtoSchema = z
 
 export type ChatCitationDto = z.infer<typeof chatCitationDtoSchema>;
 export type ChatAnswerDto = z.infer<typeof chatAnswerDtoSchema>;
+
+// Streaming ------------------------------------------------------------------
+
+/**
+ * PROPOSED for PBI-028, not agreed: with Content-Type application/x-ndjson, one event per line.
+ * "delta" adds text; "done" carries the final, checked answer. A stream that ends without "done"
+ * is broken. Only the local mock sends it today; the real route answers with one JSON object.
+ */
+export const chatStreamEventDtoSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("delta"), text: z.string() }),
+  z.object({ type: z.literal("done"), answer: chatAnswerDtoSchema }),
+]);
+
+export type ChatStreamEventDto = z.infer<typeof chatStreamEventDtoSchema>;

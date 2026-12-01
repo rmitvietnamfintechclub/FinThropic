@@ -9,7 +9,9 @@ Source: <https://github.com/DavidHDev/react-bits> (components from <https://reac
 
 Files: `web/src/common/ui/SpecularButton.tsx`,
 `web/src/common/ui/SlingButton.tsx` and `web/src/common/ui/toast/SwipeToast.tsx` (adapted), and
-`web/src/common/ui/MaskedHeading.tsx` and `web/src/common/ui/GlassSurface.tsx` (both adapted).
+`web/src/common/ui/MaskedHeading.tsx` and `web/src/common/ui/GlassSurface.tsx` (both adapted), and
+`web/src/common/ui/PromptBar.tsx` and `web/src/common/ui/ThoughtLine.tsx` with its
+`thought-line.css` (all adapted).
 
 Use them only as part of this application. Do not sell, sublicense or redistribute them as
 components, alone, in a bundle or as a port.

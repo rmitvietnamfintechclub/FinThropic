@@ -10,6 +10,21 @@ One row per route. Update it in the same PR that changes a route.
 
 **Temporary mock, local development only:** `POST /api/auth/sign-in`, `POST /api/auth/sign-out`, `POST /api/consent` and `GET /api/mock/reset` are served by `web/src/server/mock/` so the screens can be clicked through. They answer 404 unless `MOCK_AUTH_ENABLED=true`, and always in a production build. For now the mock forgets the acceptance at every sign-in, so the notice always shows. Their shapes are proposals, not the agreed routes; the rows below stay planned until #107 and #108.
 
+**Temporary mock of the chat (same switch):** while it is on, `POST /api/chat` is answered by `web/src/server/mock/chatHandlers.ts` instead of the real route (set `MOCK_AUTH_ENABLED=false` to use the real one). It needs a mock session (401) that accepted the notice (403 `consent_required`). All its content is made up, and its history is kept in memory. A word in the question picks the state, with or without Vietnamese accents: `table`, `weather` (not available), `stream`, `broken` (breaks once, then Retry works), `error` (503), `maintenance` (404, switched off), `refused` (a source that cannot be opened), `expired` (401). Anything else gives a cited answer.
+
+**Proposed for the chat screen, not agreed:**
+
+| Route or field | Shape (contract in `web/src/contracts/`) | Status |
+| --- | --- | --- |
+| `POST /api/chat` reply | citations gain `label` and `page` becomes optional (one of the two is required); the reply gains optional `conversationId` | the v2 row below plans the first; the second is its open point (#147) |
+| `POST /api/chat` streaming | `application/x-ndjson`, `{type:"delta",text}` then `{type:"done",answer}`; ending without `done` is a broken stream | proposal for PBI-028 |
+| `GET`, `DELETE /api/conversations...` | `conversations.dto.ts` | planned below |
+| `GET /api/conversations/:id` | `{id, title, turns: [{question, answer, rating}]}`, needed to reopen | new proposal |
+| `GET /api/citations/:id` | `citations.dto.ts`: `{available:false}`, or the document name, place and passage | the shape is open below |
+| `POST /api/ratings` | `{requestId, rating: "up"/"down"}`, 204 | new proposal; the `messages` table stores -1 or 1 |
+| `GET`, `PATCH /api/account` | `{name, email, role}`; `PATCH` takes only `{name}`; the person comes from the session (`accounts.dto.ts`) | new proposal for the settings dialog; no issue yet |
+| `POST /api/account/password` | `{currentPassword, newPassword}` (new: 8 to 200, different), 204; 400 for a wrong current password | new proposal; the real one needs a rate limit and should end other sessions. The mock keeps changes in memory until a restart or `/api/mock/reset` |
+
 Every route needs a permission test (who may call it, who may not).
 
 ## Shared conventions

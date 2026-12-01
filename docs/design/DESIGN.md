@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.26, 1 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.35, 1 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -108,7 +108,7 @@ Use shadcn/ui (`base-nova`) from `web/src/common/ui/` (ADR 0006). To change one 
 | Destructive button | Error fill, white text, always followed by a confirm dialog |
 | Link | Ink, underlined |
 | Card or panel | Gold fill with ink text for short content; white with a divider border for long content |
-| Citation chip | Gold fill, ink text: `[1] document name, page 3` |
+| Citation chip | Navy button, white text, gold document icon: `[1] document name, page 3`. A gold ring while its source is open |
 | Selected navigation item | Gold fill, ink text, plus `aria-current` |
 | Input | White, control border, visible label above. A placeholder is never the label |
 | Table | White, divider lines, ink text |
@@ -307,6 +307,56 @@ The decline toast stays until closed or a sign-in field changes. Signing in agai
 
 Built screens must match the approved wireframe at 360 px and 1280 px. A difference, including the theme colours, is agreed in the pull request.
 
+### Chat, `/chat`
+
+Source: #210 items 1 to 3 and the member part of item 4; #70, #71, #118. Wireframes: PR #247 (**changes requested, not approved yet**). Member and EBMB only.
+
+**Layout:** the page fills the screen; only the conversation, the history list and the source scroll, and the question box stays at the bottom.
+
+| Width | History | Source panel |
+| --- | --- | --- |
+| from 1024 px | sidebar, 288 px | beside the chat, 352 px (416 px from 1280 px) |
+| below 640 px | full-screen drawer from "History" | full screen |
+| 640 to 1023 px | 320 px drawer | 448 px sheet over the chat |
+
+This answers the #210 open point with its recommendation (overlay below 1024 px). It has **not** been checked at 768 px yet.
+
+- **Left sidebar, like Claude's web app (Frontend 3):** there is no header across the page.
+  - **Open (from 1024 px, 288 px wide):** logo and "FinThropic" with a close button at the top; "New chat", search and history in the middle; the profile button at the bottom.
+  - **Closed:** a 64 px strip with "Open sidebar", "New chat" and the avatar. **No logo.** It starts open, and the choice lasts until the page is reloaded.
+  - **Below 1024 px:** a slim top bar with "Open sidebar" and "New chat", without the logo. The sidebar opens as a drawer with the same content.
+  - A failed sign-out keeps the person on the page and says so.
+- **Profile button, like Claude's web app (Frontend 3):** avatar, name and role at the bottom of the sidebar (the avatar alone when closed). It opens a menu with the email, **Settings** and **Sign out**. The avatar is the person's initials; there is no photo upload.
+- **Settings dialog:** full screen below 640 px; otherwise 704 px wide with the tabs on the left.
+  - **Account:** the person may change the **display name** and the **password** (at least 8 characters, typed twice, different from the current one). **Email and role are read-only:** an Admin manages them. Problems follow the field rule: red border, with the words in a toast. Closing the dialog forgets what was typed. Status and semester are not shown.
+  - **Appearance:** Mode (Light, Dark, System), Theme colour (Club, Ocean, Forest, Plum), Corners (Rounded, Square), Text size (Default, Large), and "Reset to default". Changes apply at once. See THEME.md, "Appearance".
+- **Question box:** React Bits **Prompt Bar**, white with a control border, round navy send button whose arrow becomes a stop square. No keyboard hint under the field (Frontend 3). Enter sends; Shift and Enter adds a line; Enter does nothing while an input method is composing. At most 1000 characters, with a counter from 800. An empty question sends nothing. Its sources, commands, model and effort pickers, attachments and dictation are removed: FinThropic has none of them. Its label is for screen readers only.
+- **Waiting:** React Bits **Thought Line**, "Searching club documents…" with a pulsing sparkle, shimmer and timer; "Writing the answer…" while streaming; afterwards a quiet "Answered in 2.4s" ("Searched for" when nothing was found). No list of thinking steps: the server reports none.
+- **Question:** gold bubble on the right. **Answer:** plain text on white.
+
+| State | What the screen shows |
+| --- | --- |
+| New chat | "Ask a question about your club documents.", that answers come only from them, and a Vietnamese line |
+| Waiting | Thought Line; the send button stops the request |
+| Cited answer | `[n]` markers in the text and navy chips with a document icon, `[n] document name, page` (or section, sheet and row, row) |
+| Markdown, wide table | the table scrolls inside its own box |
+| Not available | grey note with the reply and "Try rephrasing your question or contact a club administrator."; no chips |
+| Service error | red-bordered note, "The assistant cannot answer right now. Try again.", request id, Retry; never the not-found wording |
+| Too many questions | the wait time if known, Retry |
+| Streaming | the text so far under the Thought Line |
+| Broken stream | the partial text, "The connection was interrupted. This answer is incomplete.", Retry. The wireframe says the partial answer is saved; it is not, so the screen does not say so |
+| Stopped | "You stopped this answer.", Retry |
+| Switched off (404) | a note, a gold line above the box, and the box disabled |
+| Rated | thumbs up or down, then gold on the choice and "Feedback submitted" |
+| Session ended (401) | to `/sign-in` with "Your session has ended. Sign in again." |
+
+**Source panel:** gold card with the document name, file type and place; the cited passage below. PDF page, DOCX section, XLSX sheet and row, CSV row. Refused or deleted: only "Access unavailable". Every opening asks the server again. Escape closes it, and focus returns to the chip.
+
+**History:** navy "New chat", search by title, newest first, the open one gold. Delete asks first ("Delete conversation?", Cancel, red Delete). Empty: "No conversations yet", "Start a new chat to see it here."
+
+**Not final:** only `POST /api/chat` exists, and it neither streams nor keeps history. Streaming, citation places other than PDF pages, history, sources and ratings run on the local mock with **proposed** contracts (see `docs/ENDPOINTS.md`). The Markdown renderer is a small stand-in until PBI-011 (#90). The dialogs use Base UI directly, not shadcn's dialog.
+
+
 ## Changes
 
 | Date | Change |
@@ -338,3 +388,12 @@ Built screens must match the approved wireframe at 360 px and 1280 px. A differe
 | 2026-12-01 | Version 1.24: temporary local mock for clicking through sign-in and consent |
 | 2026-12-01 | Version 1.25: no header on the privacy notice; Accept always opens `/chat`; fresh page loads after sign-in and accept |
 | 2026-12-01 | Version 1.26: for now the mock shows the notice at every sign-in |
+| 2026-12-01 | Version 1.27: chat page with Prompt Bar, Thought Line, source panel, history and member header |
+| 2026-12-01 | Version 1.28: citation chips are navy with a document icon |
+| 2026-12-01 | Version 1.29: Prompt Bar in its original style; keyboard hint removed |
+| 2026-12-01 | Version 1.30: back to the white and navy Prompt Bar; the keyboard hint stays removed |
+| 2026-12-01 | Version 1.31: header button to show and hide the source panel |
+| 2026-12-01 | Version 1.32: header button to show and hide the chat history sidebar |
+| 2026-12-01 | Version 1.33: the show and hide sources button is removed; a source opens by its chip and closes with its close button |
+| 2026-12-01 | Version 1.34: left sidebar like Claude's web app, with the logo and sign-out inside it; no page header |
+| 2026-12-01 | Version 1.35: profile button and Settings dialog (Account and Appearance) |

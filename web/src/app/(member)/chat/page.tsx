@@ -1,12 +1,25 @@
+import type { Metadata } from "next";
+import { AppearanceScope } from "@/common/ui/appearance/AppearanceScope";
+import { ProfileMenu } from "@/components/accounts/ProfileMenu";
+import { ChatHistory } from "@/components/chat/ChatHistory";
 import { ChatWindow } from "@/components/chat/ChatWindow";
 import { CitationViewer } from "@/components/chat/CitationViewer";
 
-// Member area. The layout of this route group will check the role on the server (PBI-042.2).
+export const metadata: Metadata = { title: "Chat | FinThropic" };
+
+// Member area. The layout of this route group will check the role on the server (PBI-042.2;
+// locally the temporary mock in proxy.ts). The page fills the screen: only the lists scroll.
 export default function ChatPage() {
   return (
-    <main className="mx-auto grid max-w-4xl gap-4 p-8">
-      <ChatWindow />
-      <CitationViewer />
-    </main>
+    <div className="flex h-svh flex-col overflow-hidden bg-surface text-ink lg:flex-row">
+      {/* This page follows the look chosen in Settings. */}
+      <AppearanceScope />
+      {/* The page hands the profile button to the sidebar: a package never imports another. */}
+      <ChatHistory account={<ProfileMenu />} compactAccount={<ProfileMenu compact />} />
+      <main className="flex min-h-0 min-w-0 flex-1">
+        <ChatWindow />
+        <CitationViewer />
+      </main>
+    </div>
   );
 }

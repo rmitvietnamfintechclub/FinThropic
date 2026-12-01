@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.20, 1 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Version 1.27, 1 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -209,7 +209,34 @@ A Spotlight Card was used for a hero information card and removed with it. The b
 
 ## Dark mode
 
-Not designed. The app is light only (ADR 0006). The logo video has a white background, so dark mode would need a second video.
+Part of "Appearance" below (Frontend 3). It covers the chat only; the welcome, sign-in and privacy notice pages stay light, and the logo video is only shown with them. ADR 0006 still says the app is light only: **the Project Leader needs to agree this change.**
+
+## Appearance
+
+A signed-in person chooses it in Settings. It is **saved in the browser** (not on the account), so people sharing a browser share it. `<AppearanceScope />` puts it on `<html>` on pages that follow it (today `/chat`), and removes it on leaving. `public/brand/appearance-gate.js` applies it before the first paint. The colours are in `globals.css`.
+
+| Token | Light | Dark | Used for |
+| --- | --- | --- | --- |
+| `surface` | #FFFFFF | #1A1A1A | page, panels, dialogs |
+| `ink` / `ink-muted` | #171717 / #525252 | #E6E6E6 / #B0B0B0 | text |
+| `on-gold` | #171717 | #171717 | text on the "gold" surfaces |
+| `on-navy` | #FFFFFF | #FFFFFF | text on buttons |
+| `danger` | #B91C1C | #F87171 | error text and borders |
+| neutral 50 to 500 | Tailwind | #202020, #282828, #333333, #444444, #868686 | hovers, dividers, control borders |
+
+| Theme colour | "Gold" surfaces | Buttons, light | Buttons, dark |
+| --- | --- | --- | --- |
+| Club (default) | #E4B550 | #020D65 | #4355C9 |
+| Ocean | #A5D8F3 | #075985 | #0369A1 |
+| Forest | #B7E4C7 | #14532D | #15803D |
+| Plum | #E9D5FF | #581C87 | #8B3FD1 |
+
+- **Dark mode is softened (Frontend 3):** the page is a deep grey, between near-black and mid grey, and every "gold" and button colour is shown at **85%, mixed with the page colour**, so it does not dazzle. The table gives the colour before mixing. Text on them stays at full strength.
+- In chat code use these tokens, never `bg-white` or `text-white` on a button.
+- The three other theme colours are an exception to the club's three colours, only when a person chooses them. The default stays the club's.
+- **Corners, Square:** radii become small, pill buttons and fields too; round pictures stay round.
+- **Text size, Large:** the root size becomes 112.5%.
+- **Not measured yet:** contrast of these colours in the browser.
 
 ## Tokens in code
 
@@ -300,6 +327,15 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 
 **Form fields:** 48 px high, white, control border, 16 px text, ink focus outline; errors in the error colour under the field.
 
+## Chat
+
+- **White:** the page, the answers, the panels and the question box.
+- **Gold, with ink text:** the question bubble, the open conversation, the source card, the "switched off" line and the chosen rating.
+- **Navy, buttons only:** send and stop, "New chat", and the citation chips. Chips have white text and a gold document icon, so they look pressable and differ from the gold question; a gold ring marks the open one.
+- **Red:** the border and icon of an error note, and the Delete button in its dialog. Words and an icon go with it.
+- **Prompt Bar** (React Bits, adapted): round white box, control border, ink outline when focused.
+- **Thought Line** (React Bits, adapted): ink, no gold on white; with reduced motion there is no shimmer.
+
 ## Changes
 
 | Date | Change |
@@ -325,3 +361,10 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 | 2026-12-01 | Version 1.18: Swipe Toast |
 | 2026-12-01 | Version 1.19: secondary Specular Button for Decline |
 | 2026-12-01 | Version 1.20: on the privacy notice, the light shows on hover only |
+| 2026-12-01 | Version 1.21: chat colours, Prompt Bar and Thought Line |
+| 2026-12-01 | Version 1.22: citation chips are navy with a document icon |
+| 2026-12-01 | Version 1.23: Prompt Bar keeps its original colours |
+| 2026-12-01 | Version 1.24: Prompt Bar back to white and navy; no exception |
+| 2026-12-01 | Version 1.25: appearance choices and dark mode for the chat |
+| 2026-12-01 | Version 1.26: softer dark mode: grey page, gold and buttons at 85% |
+| 2026-12-01 | Version 1.27: dark mode a little darker |

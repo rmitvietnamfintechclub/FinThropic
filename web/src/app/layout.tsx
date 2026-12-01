@@ -31,6 +31,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Must run before the first paint (see the file); 0.5 KB, same origin, cached. */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script src="/brand/intro-gate.js" />
+        {/* The chosen look of the signed-in pages, also before the first paint. */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/brand/appearance-gate.js" />
       </head>
       <body className="min-h-full flex flex-col">
         <IntroSplash src="/brand/finthropic-logo-reveal.mp4" />

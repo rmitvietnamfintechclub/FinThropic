@@ -1,0 +1,60 @@
+/* Thought Line (see ThoughtLine.tsx). Plain CSS with prefixed names: CSS Modules do not work. */
+
+.thought-line:not([data-working]) {
+  opacity: 0.7;
+  transition: opacity 350ms ease;
+}
+
+.thought-line:not([data-working]) .thought-line-glyph {
+  opacity: 0.7;
+}
+
+.thought-line[data-working] .thought-line-glyph {
+  animation: thought-line-pulse 1.6s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+}
+
+.thought-line[data-working] .thought-line-label {
+  /* The dimmest part stays dark enough to read on white. */
+  background-image: linear-gradient(
+    100deg,
+    var(--color-ink-muted) 30%,
+    var(--color-ink) 50%,
+    var(--color-ink-muted) 70%
+  );
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: thought-line-shimmer 1.8s linear infinite;
+}
+
+@keyframes thought-line-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes thought-line-shimmer {
+  from {
+    background-position: 125% 0;
+  }
+  to {
+    background-position: -125% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thought-line[data-working] .thought-line-label {
+    background-image: none;
+    color: inherit;
+    animation: none;
+  }
+
+  .thought-line[data-working] .thought-line-glyph {
+    animation-duration: 2.4s;
+  }
+}

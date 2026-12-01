@@ -7,6 +7,8 @@ export class HttpError extends Error {
     message: string,
     /** From the Retry-After header, in seconds (429 responses). */
     readonly retryAfterSeconds?: number,
+    /** The id a member can quote when reporting a problem. */
+    readonly requestId?: string,
   ) {
     super(message);
   }
@@ -40,4 +42,38 @@ export async function getJson<S extends z.ZodType>(
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new ContractError(path);
   return parsed.data;
+}
+
+/**
+ * For replies the caller reads itself, such as a stream. A status outside 2xx throws HttpError with
+ * the request id; the caller must still parse the body with a contract.
+ */
+export async function fetchOk(path: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(path, init);
+  if (!response.ok) {
+    const retryAfter = Number(response.headers.get("retry-after"));
+    throw new HttpError(
+      response.status,
+      `Request to ${path} failed`,
+      retryAfter > 0 ? retryAfter : undefined,
+      response.headers.get("x-request-id") ?? undefined,
+    );
+  }
+  return response;
+}
+
+/** The lines of a streamed text reply, each as soon as it is complete. Empty lines are skipped. */
+export async function* readLines(response: Response): AsyncGenerator<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return;
+  const decoder = new TextDecoder();
+  let rest = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    rest += done ? decoder.decode() : decoder.decode(value, { stream: true });
+    const lines = rest.split("\n");
+    rest = done ? "" : (lines.pop() ?? "");
+    for (const line of lines) if (line.trim()) yield line;
+    if (done) return;
+  }
 }

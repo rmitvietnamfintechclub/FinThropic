@@ -13,11 +13,11 @@ import { useSignIn } from "./useSignIn.hook";
 // Outside the component, so the heading is not measured again on every key press.
 const TITLE: MaskedWord[][] = [
   [
-    { text: "Sign", fill: NAVY },
-    { text: "in", fill: NAVY },
-    { text: "to", fill: INK },
-  ],
-  [{ text: "FinThropic", fill: INK }],
+    { text: "Use", fill: NAVY },
+    { text: "your", fill: NAVY },
+    { text: "group", fill: INK },
+    { text: "account", fill: INK }
+  ]
 ];
 
 // Package entry: view only. Sign-in form (PBI-042.1, PBI-042.3). Design: docs/design/DESIGN.md.
@@ -39,7 +39,6 @@ export function SignIn() {
               drift={16}
               parallax={14}
             />
-            <p>Use your club account.</p>
           </div>
 
           <form noValidate onSubmit={form.submit} className="flex flex-col gap-4">

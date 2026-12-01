@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import {
+  InputError,
+  checkEvalInputs,
+  evalChunkRowSchema,
+  evalQuestionRowSchema,
+  extractRowRange,
+  matchesGold,
+  parseJsonl,
+} from "./inputs";
+
+const sampleChunks = [
+  { chunkId: "pdf-1", documentName: "handbook.pdf", page: 2, text: "Fee is 50,000 VND." },
+  {
+    chunkId: "docx-1",
+    documentName: "policy.docx",
+    section: "Governance > Voting Rules",
+    text: "Paid members vote in March.",
+  },
+  {
+    chunkId: "xlsx-1",
+    documentName: "budget.xlsx",
+    sheet: "Events",
+    row: 2,
+    text: "[Events, rows 2-5]\nItem | Amount\nWorkshop | 2000000",
+  },
+  {
+    chunkId: "csv-1",
+    documentName: "events.csv",
+    row: 4,
+    rowEnd: 8,
+    text: "[CSV, rows 4-8]\nDate | Event\n2026-10-01 | Orientation",
+  },
+];
+
+describe("eval inputs", () => {
+  it("parses PDF, DOCX, XLSX, and CSV chunk shapes in one schema", () => {
+    const jsonl = sampleChunks.map((row) => JSON.stringify(row)).join("\n");
+    const parsed = parseJsonl(jsonl, evalChunkRowSchema, "chunks.jsonl");
+    expect(parsed).toHaveLength(4);
+  });
+
+  it("rejects a chunk without page, section, or row", () => {
+    expect(() =>
+      parseJsonl(
+        JSON.stringify({ chunkId: "c0", documentName: "bad.pdf", text: "missing loc" }),
+        evalChunkRowSchema,
+        "chunks.jsonl",
+      ),
+    ).toThrow(InputError);
+  });
+
+  it("rejects sheet without row and multi-location gold objects", () => {
+    const badSheetOnly = JSON.stringify({
+      id: "q1",
+      question: "q",
+      gold: { documentName: "budget.xlsx", sheet: "Events" },
+    });
+    const badBoth = JSON.stringify({
+      id: "q2",
+      question: "q",
+      gold: { documentName: "handbook.pdf", page: 1, section: "Intro" },
+    });
+    expect(() => parseJsonl(badSheetOnly, evalQuestionRowSchema, "q.jsonl")).toThrow(
+      "sheet requires row",
+    );
+    expect(() => parseJsonl(badBoth, evalQuestionRowSchema, "q.jsonl")).toThrow(
+      "exactly one location",
+    );
+  });
+
+  it("matches gold across PDF page, DOCX section (whitespace/case insensitive), and sheet row ranges", () => {
+    expect(matchesGold(sampleChunks[0], { documentName: "handbook.pdf", page: 2 })).toBe(true);
+    expect(matchesGold(sampleChunks[0], { documentName: "handbook.pdf", page: 3 })).toBe(false);
+
+    expect(
+      matchesGold(sampleChunks[1], {
+        documentName: "policy.docx",
+        section: "  governance >   voting rules ",
+      }),
+    ).toBe(true);
+
+    expect(extractRowRange(sampleChunks[2])).toEqual({ start: 2, end: 5 });
+    expect(
+      matchesGold(sampleChunks[2], { documentName: "budget.xlsx", sheet: "Events", row: 4 }),
+    ).toBe(true);
+    expect(
+      matchesGold(sampleChunks[2], { documentName: "budget.xlsx", sheet: "Other", row: 4 }),
+    ).toBe(false);
+    expect(
+      matchesGold(sampleChunks[2], { documentName: "budget.xlsx", sheet: "Events", row: 6 }),
+    ).toBe(false);
+
+    expect(matchesGold(sampleChunks[3], { documentName: "events.csv", row: 7 })).toBe(true);
+  });
+
+  it("accepts null gold for no-answer questions and fails loudly when gold points to no chunk", () => {
+    const validQuestions = parseJsonl(
+      [
+        JSON.stringify({
+          id: "q-pdf",
+          question: "What is the fee?",
+          language: "en",
+          expectedAnswer: "50,000 VND per semester.",
+          gold: { documentName: "handbook.pdf", page: 2 },
+        }),
+        JSON.stringify({
+          id: "q-none",
+          question: "Who won in 2018?",
+          gold: null,
+        }),
+      ].join("\n"),
+      evalQuestionRowSchema,
+      "questions.jsonl",
+    );
+    expect(() => checkEvalInputs(sampleChunks, validQuestions)).not.toThrow();
+
+    const orphanQuestions = parseJsonl(
+      JSON.stringify({
+        id: "q-miss",
+        question: "Missing sheet row?",
+        gold: { documentName: "budget.xlsx", sheet: "Events", row: 99 },
+      }),
+      evalQuestionRowSchema,
+      "questions.jsonl",
+    );
+    expect(() => checkEvalInputs(sampleChunks, orphanQuestions)).toThrow(
+      "gold budget.xlsx Events row 99 matches no chunk",
+    );
+  });
+});

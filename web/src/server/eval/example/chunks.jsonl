@@ -1,0 +1,8 @@
+{"chunkId":"handbook-p2-0","documentName":"example-handbook.pdf","page":2,"text":"Club membership fee is 50,000 VND per semester, collected by the treasurer."}
+{"chunkId":"handbook-p4-0","documentName":"example-handbook.pdf","page":4,"text":"KPI-7 tracks new active student members recruited each semester."}
+{"chunkId":"handbook-p5-0","documentName":"example-handbook.pdf","page":5,"text":"Kinh phí hội viên được miễn cho thành viên mới trong tuần đầu tiên."}
+{"chunkId":"policy-s1-0","documentName":"example-policy.docx","section":"Governance > Elections","text":"Board elections are held in March each year for paid club members."}
+{"chunkId":"policy-s2-0","documentName":"example-policy.docx","section":"Governance > Attendance","text":"Members attending weekly workshops sign in at the front desk."}
+{"chunkId":"budget-e2-0","documentName":"example-budget.xlsx","sheet":"Events","row":2,"text":"[Events, rows 2-4]\nEvent | Budget Cap | Month\nAnnual Hackathon | 2,000,000 VND | October"}
+{"chunkId":"events-r3-0","documentName":"example-events.csv","row":3,"text":"[CSV, rows 3-5]\nWorkshop | Room | Fee\nPython Basics | Room 2.10 | Free"}
+{"chunkId":"events-r6-0","documentName":"example-events.csv","row":6,"text":"[CSV, rows 6-7]\nWorkshop | Room | Fee\nSQL Lab | Room 3.05 | Free"}

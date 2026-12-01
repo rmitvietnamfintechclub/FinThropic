@@ -44,8 +44,13 @@ describe("chatRequestDtoSchema", () => {
 });
 
 describe("chatAnswerDtoSchema", () => {
-  it("accepts an answer with numbered citations", () => {
+  it("accepts an answer with numbered citations (including null page for non-PDF chunks)", () => {
     expect(chatAnswerDtoSchema.parse(answered)).toEqual(answered);
+    const nonPdf = {
+      ...answered,
+      citations: [{ number: 1, chunkId: CHUNK_ID, documentName: "Policy.docx", page: null }],
+    };
+    expect(chatAnswerDtoSchema.parse(nonPdf)).toEqual(nonPdf);
   });
 
   it("accepts the fallback reply with no citations", () => {

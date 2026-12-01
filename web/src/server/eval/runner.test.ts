@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import { fakeWordEmbedder } from "@/server/ai/adapters/fake";
+import type { Embedder } from "@/server/ai/ports";
+import { FALLBACK_REPLY, RELEVANCE_THRESHOLD } from "@/server/modules/chat";
+import type { EvalChunkRow, EvalQuestionRow } from "./inputs";
+import { extractiveFakeLanguageModel, runEvaluation } from "./runner";
+
+const chunks: EvalChunkRow[] = [
+  {
+    chunkId: "c-pdf",
+    documentName: "handbook.pdf",
+    page: 2,
+    text: "Membership fee per semester is 50,000 VND paid to treasurer.",
+  },
+  {
+    chunkId: "c-docx",
+    documentName: "policy.docx",
+    section: "Elections > Eligibility",
+    text: "Paid club members may vote in March elections.",
+  },
+  {
+    chunkId: "c-xlsx",
+    documentName: "budget.xlsx",
+    sheet: "Events",
+    row: 2,
+    text: "[Events, rows 2-5]\nActivity | Cap\nHackathon | 2,000,000 VND",
+  },
+  {
+    chunkId: "c-csv",
+    documentName: "events.csv",
+    row: 4,
+    text: "[CSV, rows 4-6]\nEvent | Month\nOrientation | October",
+  },
+  {
+    chunkId: "c-kpi",
+    documentName: "ops.pdf",
+    page: 3,
+    text: "KPI-7 counts active club members.",
+  },
+];
+
+const questions: EvalQuestionRow[] = [
+  {
+    id: "q-pdf",
+    question: "Membership fee per semester?",
+    gold: { documentName: "handbook.pdf", page: 2 },
+    expectedFacts: ["50,000 VND"],
+  },
+  {
+    id: "q-docx",
+    question: "Paid club members vote in March elections?",
+    gold: { documentName: "policy.docx", section: "Elections > Eligibility" },
+  },
+  {
+    id: "q-xlsx",
+    question: "Events sheet rows 2 Hackathon Activity Cap?",
+    gold: { documentName: "budget.xlsx", sheet: "Events", row: 3 },
+  },
+  {
+    id: "q-csv",
+    question: "CSV rows 4 Orientation October Event Month?",
+    gold: { documentName: "events.csv", row: 5 },
+  },
+  {
+    id: "q-acronym",
+    question: "KPI-7 counts active club members?",
+    gold: { documentName: "ops.pdf", page: 3 },
+  },
+  {
+    id: "q-none",
+    question: "Who won the 2018 World Cup basketball tournament?",
+    gold: null,
+  },
+];
+
+describe("evaluation runner", () => {
+  it("runs the full RAG pipeline over PDF, DOCX, XLSX, CSV, acronym, and no-answer questions", async () => {
+    const summary = await runEvaluation(chunks, questions, {
+      embedder: fakeWordEmbedder,
+      languageModel: extractiveFakeLanguageModel,
+    });
+
+    expect(summary.chunkCount).toBe(5);
+    expect(summary.questionCount).toBe(6);
+    expect(summary.answerableCount).toBe(5);
+    expect(summary.noAnswerCount).toBe(1);
+
+    for (const id of ["q-pdf", "q-docx", "q-xlsx", "q-csv", "q-acronym"]) {
+      const result = summary.questions.find((q) => q.id === id);
+      expect(result?.firstHitRank).toBe(1);
+      expect(result?.outcome).toBe("answered");
+      expect(result?.citations.some((c) => c.matchesGold)).toBe(true);
+    }
+
+    expect(summary.questions.find((q) => q.id === "q-pdf")?.citations[0]?.page).toBe(2);
+    for (const nonPdfId of ["q-docx", "q-xlsx", "q-csv"]) {
+      const nonPdf = summary.questions.find((q) => q.id === nonPdfId);
+      expect(nonPdf?.citations[0]?.page).toBeNull();
+      expect(nonPdf?.retrievedChunks[0]?.page).toBeNull();
+    }
+
+    const noAnswer = summary.questions.find((q) => q.id === "q-none");
+    expect(noAnswer?.outcome).toBe("not_available");
+    expect(noAnswer?.answer).toBe(FALLBACK_REPLY);
+    expect(noAnswer?.citations).toEqual([]);
+  }, 20_000);
+
+  it("stops before generation on low similarity so the language model is not called for off-topic questions", async () => {
+    let generated = 0;
+    const orthogonalEmbedder: Embedder = {
+      async embed(texts, task) {
+        return texts.map(() => (task === "document" ? [1, 0] : [0, 1]));
+      },
+    };
+    const summary = await runEvaluation(
+      chunks.slice(0, 1),
+      [{ id: "off", question: "Completely unrelated topic", gold: null }],
+      {
+        embedder: orthogonalEmbedder,
+        languageModel: {
+          async generate() {
+            generated += 1;
+            return { text: "should never run", tokens: 1 };
+          },
+        },
+      },
+    );
+
+    expect(summary.questions[0]?.top1VectorSimilarity).toBeLessThan(RELEVANCE_THRESHOLD);
+    expect(summary.questions[0]?.outcome).toBe("not_available");
+    expect(summary.questions[0]?.answer).toBe(FALLBACK_REPLY);
+    expect(generated).toBe(0);
+  }, 20_000);
+});

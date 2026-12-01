@@ -112,6 +112,27 @@ describe("generate step", () => {
     expect(inputs[0].prompt).toContain("Question: What is the budget request process?");
   });
 
+  it("omits page attributes in the prompt and keeps page null in citations for non-paged files", async () => {
+    const docxChunk = {
+      chunkId: "chunk-docx",
+      documentName: "Policy.docx",
+      text: "Board elections take place in March.",
+      page: null,
+      score: 0.85,
+    };
+    const { model, inputs } = modelReplying("Board elections take place in March [1].");
+    const ctx = await createGenerateStep(model).run({
+      ...contextFor("When are board elections?"),
+      chunks: [docxChunk],
+    });
+
+    expect(inputs[0].prompt).toContain('<passage number="1" document="Policy.docx">\n');
+    expect(inputs[0].prompt).not.toContain('page="');
+    expect(ctx.citations).toEqual([
+      { number: 1, chunkId: "chunk-docx", documentName: "Policy.docx", page: null },
+    ]);
+  });
+
   it("escapes chunk text so a passage cannot close its own tag", async () => {
     const { model, inputs } = modelReplying("Answer [1].");
     const hostile = {

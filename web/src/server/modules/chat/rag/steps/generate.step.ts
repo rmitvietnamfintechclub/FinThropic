@@ -2,6 +2,7 @@ import "server-only";
 import { ProviderError } from "@/server/ai/errors";
 import type { LanguageModel } from "@/server/ai/ports";
 import { FALLBACK_REPLY } from "../../constants/chat.constants";
+import { extractCitationNumbers } from "../citations";
 import { buildPrompt, SYSTEM_PROMPT } from "../prompt";
 import type { RagContext, RagStep } from "../types";
 
@@ -72,11 +73,7 @@ async function callModel(model: LanguageModel, input: Parameters<LanguageModel["
 
 /** Each [n] in the text (also [1, 2] lists), in order of first use, mapped to the nth retrieved chunk and carrying n. Numbers with no chunk are left to checkCitations. */
 function citationsIn(text: string, chunks: RagContext["chunks"]): RagContext["citations"] {
-  const numbers = new Set(
-    [...text.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)].flatMap((match) =>
-      match[1].split(",").map((n) => Number(n.trim())),
-    ),
-  );
+  const numbers = new Set(extractCitationNumbers(text));
   return [...numbers].flatMap((number) => {
     const chunk = chunks[number - 1];
     return chunk

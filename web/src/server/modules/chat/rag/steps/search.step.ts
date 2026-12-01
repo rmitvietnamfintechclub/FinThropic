@@ -7,7 +7,7 @@ function pickPassageFields(match: {
   chunkId: string;
   documentName: string;
   text: string;
-  page: number;
+  page: number | null;
 }) {
   return {
     chunkId: match.chunkId,

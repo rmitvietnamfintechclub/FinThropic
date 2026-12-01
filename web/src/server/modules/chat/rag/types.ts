@@ -9,7 +9,7 @@ export interface RagChunk {
   chunkId: string;
   documentName: string;
   text: string;
-  page: number;
+  page: number | null;
   score: number;
 }
 
@@ -30,7 +30,7 @@ export interface RagContext {
   chunks: RagChunk[];
   answer?: string;
   /** `number` is the `[n]` marker in the answer; the passage it names is `chunks[number - 1]`. */
-  citations: { number: number; chunkId: string; documentName: string; page: number }[];
+  citations: { number: number; chunkId: string; documentName: string; page: number | null }[];
   outcome?: "answered" | "not_available";
   timings: Record<string, number>;
 }

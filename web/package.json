@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "arch": "depcruise src --config .dependency-cruiser.cjs",
     "check:bundle": "bun scripts/check-bundle-secrets.ts",
+    "eval": "bun --conditions=react-server src/server/eval/run.ts",
     "eval:retrieval": "bun --conditions=react-server src/server/eval/retrieval/run.ts",
     "db:types": "supabase gen types typescript --local > src/server/config/database.types.ts && prettier --write src/server/config/database.types.ts"
   },
@@ -35,6 +36,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@tailwindcss/turbopack": "4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

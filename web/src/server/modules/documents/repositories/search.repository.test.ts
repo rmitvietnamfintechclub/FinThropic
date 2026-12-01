@@ -72,7 +72,7 @@ describe("SupabaseSearchRepository.searchKeyword", () => {
     ]);
   });
 
-  it("maps database columns to KeywordChunkMatch, keyword_rank as keywordRank", async () => {
+  it("maps database columns to KeywordChunkMatch, keyword_rank as keywordRank (including null page)", async () => {
     const { client } = fakeClient({
       data: [
         {
@@ -82,6 +82,14 @@ describe("SupabaseSearchRepository.searchKeyword", () => {
           chunk_text: "KPI-7 counts active members.",
           page: 2,
           keyword_rank: 0.42,
+        },
+        {
+          chunk_id: "c3",
+          document_id: "d2",
+          document_name: "Policy.docx",
+          chunk_text: "Board elections.",
+          page: null,
+          keyword_rank: 0.31,
         },
       ],
       error: null,
@@ -94,6 +102,14 @@ describe("SupabaseSearchRepository.searchKeyword", () => {
         text: "KPI-7 counts active members.",
         page: 2,
         keywordRank: 0.42,
+      },
+      {
+        chunkId: "c3",
+        documentId: "d2",
+        documentName: "Policy.docx",
+        text: "Board elections.",
+        page: null,
+        keywordRank: 0.31,
       },
     ]);
   });

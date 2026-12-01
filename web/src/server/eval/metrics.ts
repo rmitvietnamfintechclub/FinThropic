@@ -87,16 +87,79 @@ export interface RescorableQuestion extends MetricInputs {
   };
 }
 
+const NUMBER_BODY_REGEX = /^[0-9]+(?:[.,][0-9]+)*$/;
+const DATE_LIKE_REGEX = /^[0-9]{1,2}[.,][0-9]{1,2}[.,][0-9]{4}$/;
+
 function normalizeText(value: string): string {
   return foldDiacritics(value.replaceAll(CITATION_MARKER_REGEX, " "))
-    .replaceAll(/(\d)[,.](?=\d{3}(?:\D|$))/g, "$1")
     .replaceAll(/(\d)\s+%/g, "$1%")
     .replaceAll(/\s+/g, " ")
     .trim();
 }
 
+function trimTrailingDecimalZeros(value: string): string {
+  return value.replace(/(\.\d*?[1-9])0+$/, "$1");
+}
+
+function canonicalNumberToken(token: string): string {
+  const hasPercent = token.endsWith("%");
+  const body = hasPercent ? token.slice(0, -1) : token;
+  if (!NUMBER_BODY_REGEX.test(body) || DATE_LIKE_REGEX.test(body)) {
+    return token;
+  }
+
+  const separators = body.match(/[.,]/g);
+  if (!separators) {
+    return token;
+  }
+
+  const parts = body.split(/[.,]/);
+  const first = parts[0];
+  const last = parts.at(-1);
+  if (!first || !last) {
+    return token;
+  }
+
+  const suffix = hasPercent ? "%" : "";
+  const isPureGrouping =
+    parts.length >= 2 &&
+    first.length >= 1 &&
+    first.length <= 3 &&
+    !first.startsWith("0") &&
+    parts.slice(1).every((part) => part.length === 3) &&
+    new Set(separators).size === 1;
+  if (isPureGrouping) {
+    return `${parts.join("")}${suffix}`;
+  }
+
+  if (separators.length === 1) {
+    return `${trimTrailingDecimalZeros(`${first}.${last}`)}${suffix}`;
+  }
+
+  const grouping = parts.slice(0, -1);
+  const groupSeps = separators.slice(0, -1);
+  const firstGroup = grouping[0];
+  const decimalSep = separators.at(-1);
+  const isMixedGroupingAndDecimal =
+    firstGroup !== undefined &&
+    decimalSep !== undefined &&
+    firstGroup.length >= 1 &&
+    firstGroup.length <= 3 &&
+    !firstGroup.startsWith("0") &&
+    grouping.slice(1).every((part) => part.length === 3) &&
+    new Set(groupSeps).size === 1 &&
+    groupSeps[0] !== decimalSep &&
+    last.length > 0;
+  if (isMixedGroupingAndDecimal) {
+    return `${trimTrailingDecimalZeros(`${grouping.join("")}.${last}`)}${suffix}`;
+  }
+
+  return token;
+}
+
 function tokenizeNormalized(value: string): string[] {
-  return normalizeText(value).match(/\p{N}+(?:[.,]\p{N}+)*%?|\p{L}+/gu) ?? [];
+  const rawTokens = normalizeText(value).match(/[0-9]+(?:[.,][0-9]+)*%?|\p{L}+/gu) ?? [];
+  return rawTokens.map(canonicalNumberToken);
 }
 
 function containsTokenSequence(haystack: readonly string[], needle: readonly string[]): boolean {

@@ -343,6 +343,40 @@ describe("eval metrics (PBI-013.2)", () => {
     ).toBe(false);
   });
 
+  it.each([
+    // Bilingual decimal points vs commas, percentages, trailing zeroes, thousands grouping, and mixed formats.
+    ["Mức phí là 1,5 triệu [1].", "1.5 triệu", true],
+    ["Mức phí là 1.5 triệu [1].", "1,5 triệu", true],
+    ["Lãi suất 2,5% [1].", "2.5%", true],
+    ["Lãi suất 2.5 % [1].", "2,5%", true],
+    ["The fee is 50.000 VND [1].", "50,000 VND", true],
+    ["Budget is 1.000.000 VND [1].", "1,000,000 VND", true],
+    ["Budget is 1000000 VND [1].", "1,000,000 VND", true],
+    ["Limit is 1.250,5 USD [1].", "1,250.5 USD", true],
+    ["Limit is 1250.5 USD [1].", "1.250,5 USD", true],
+    ["Weight is 0,125 kg [1].", "0.125 kg", true],
+    ["Weight is 0,125 kg [1].", "125 kg", false],
+    ["Mức phí là 1.50 triệu [1].", "1,5 triệu", true],
+    ["Bonus is 1000,125 pts [1].", "1000.125 pts", true],
+    // Opaque multi-part versions, malformed mixed separators, dates, and separated lists.
+    ["See section 2.3.1 [1].", "3.1", false],
+    ["See section 2.3.1 [1].", "231", false],
+    ["Value is 1.250.5 [1].", "1250.5", false],
+    ["Deadline is 12.05.2026 [1].", "12052026", false],
+    ["Deadline is 12.05.2026 [1].", "12.05.2026", true],
+    ["Items 1, 5 apply [1].", "1.5", false],
+  ])("handles bilingual numbers and boundaries: %j vs fact %j -> %s", (answer, fact, expected) => {
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer,
+        expectedAnswer: null,
+        expectedFacts: [fact],
+      }),
+    ).toBe(expected);
+  });
+
   it("rescores a manually reviewed result JSON file (manualCorrect and supportedSentences)", () => {
     const dir = mkdtempSync(join(tmpdir(), "eval-rescore-"));
     try {

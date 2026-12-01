@@ -1,0 +1,106 @@
+/* Plain CSS with a welcome- prefix, not a CSS Module: the Tailwind loader rule in next.config.ts
+   treats every .css file as ordinary CSS, so module class names come back empty. */
+
+/* Motion of the welcome package (docs/design/DESIGN.md). Content is visible without script and
+   with reduced motion; it is only hidden first when it can be revealed. */
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .welcome-reveal {
+    opacity: 0;
+    transform: translateY(var(--y, 16px));
+    transition:
+      opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms),
+      transform 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms);
+  }
+
+  .welcome-reveal[data-shown] {
+    opacity: 1;
+    transform: none;
+  }
+
+  .welcome-part > span {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(100%);
+    transition:
+      opacity 0.9s cubic-bezier(0.215, 0.61, 0.355, 1) var(--delay, 0ms),
+      transform 0.9s cubic-bezier(0.215, 0.61, 0.355, 1) var(--delay, 0ms);
+  }
+
+  [data-shown] .welcome-part > span {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The floating logo: a perspective stage, a body that bobs and tilts, darker layers behind it for
+   thickness, and a ground shadow that shrinks as the logo rises. */
+.welcome-stage {
+  perspective: 900px;
+}
+
+.welcome-float {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(4deg) rotateY(-10deg);
+}
+
+.welcome-depth {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: auto;
+  filter: brightness(0.62);
+}
+
+.welcome-shadow {
+  width: 62%;
+  height: 1.25rem;
+  margin: 2rem auto 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(23 23 23 / 0.22), transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-float {
+    animation: welcome-float 6s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .welcome-shadow {
+    animation: welcome-shadow 6s ease-in-out infinite;
+  }
+}
+
+@keyframes welcome-float {
+  0%,
+  100% {
+    transform: translateY(10px) rotateX(5deg) rotateY(-13deg);
+  }
+
+  50% {
+    transform: translateY(-14px) rotateX(-3deg) rotateY(13deg);
+  }
+}
+
+@keyframes welcome-shadow {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(0.76);
+    opacity: 0.55;
+  }
+}
+
+/* A line or word that slides up from inside its own clip. The padding keeps accents and
+   descenders from being cut. */
+.welcome-part {
+  display: inline-block;
+  overflow: hidden;
+  padding-block: 0.08em;
+  vertical-align: top;
+}

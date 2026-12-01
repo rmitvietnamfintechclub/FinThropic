@@ -29,3 +29,6 @@ supabase/.branches/
 # Real club documents never enter the repo. Keep them local only.
 fixtures/private/*
 !fixtures/private/.gitkeep
+
+repomix-output.xml
+CLAUDE.md

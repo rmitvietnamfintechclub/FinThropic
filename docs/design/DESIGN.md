@@ -1,0 +1,240 @@
+# FinThropic design
+
+Version 1.15, 1 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+
+This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
+
+## Principles
+
+1. **Show where answers come from.** A citation is always visible and easy to open.
+2. **Be honest about limits.** "Not found in the documents", "service unavailable" and "access refused" are different states with different messages.
+3. **Calm and readable.** One main action per view. Long content sits on white.
+4. **Never leak.** A refused or deleted source shows no document name, page or text.
+5. **Plain words.** Say what happened and what to do next.
+
+## Access
+
+| Who | Can open | After sign-in |
+| --- | --- | --- |
+| Guest | Welcome, sign-in, forgot password, set password | |
+| Member, EBMB | Consent, chat | Chat |
+| Admin | Admin pages | Admin area |
+
+- **Guests cannot chat.** There is no guest chat, free trial or sign-up button. Accounts are created by an Admin.
+- Chat needs a signed-in, active account that has accepted the privacy notice.
+- **Open:** whether an Admin can open the chat page. Do not add a "Chat" link to admin navigation until this is decided.
+- The server decides access. Hiding a link is not protection.
+
+## Pages
+
+Screen numbers are those of #209. Paths marked * are proposals.
+
+| #209 | Page | Path | Issue | Wireframe source (1 December) |
+| --- | --- | --- | --- | --- |
+| 1 | Welcome | `/` | #211, PBI-043 | none found; built from this file |
+| 2 | Sign-in | `/sign-in` | #211 | Claude Design |
+| 3 | Privacy notice and consent | `/consent` | #211 | Claude Design |
+| 4 | Chat | `/chat` | #210 | PR #247 |
+| 7 | Admin documents | `/admin/documents`* | #211 | none found |
+| 8 | Batch upload | `/admin/upload`* | #211 | none found |
+| 9 | Accounts | `/admin/accounts`* | #211 | Claude Design |
+| 10 | Audit log | `/admin/audit`* | #211 | Claude Design |
+| 11 | Unanswered questions | `/admin/unanswered`* | #211 | none found |
+| 12 | Roster import | `/admin/accounts/import`* | #211 | none found |
+| 14 | Page not found | any unknown path | #210 | PR #247 |
+| 15 | No access | member opens `/admin` | #210 | PR #247 |
+| 16 | Session expired (page or dialog) | | #210 | PR #247 |
+| 17 | Something went wrong | | #210 | PR #247 |
+| extra | Forgot password | `/forgot-password` | #238 | not verified |
+| extra | Set password (reset and invitation links) | `/set-password` | #238 | not verified |
+
+Not pages:
+
+| #209 | Item | Issue | Wireframe source |
+| --- | --- | --- | --- |
+| 5 | Citation source panel | #210 | PR #247 |
+| 6 | Chat history list | #210 | PR #247 |
+| 13 | App shell | #210 | PR #247 |
+
+PR #247 had changes requested. Claude Design coverage comes from a comment on #209; only the sign-in frame was viewed. "Wireframe source" does not mean approved.
+
+There is no admin dashboard page in the screen list. The admin module plans dashboard numbers; do not design that page until it is confirmed.
+
+## States for every screen
+
+| Page or panel | States |
+| --- | --- |
+| Sign-in | empty, loading, wrong details, too many attempts, deactivated account |
+| Consent | first sign-in gate, accept, decline |
+| Forgot password | form, same reply for any email, too many attempts |
+| Set password | form, expired or invalid link |
+| Chat | new, waiting, cited answer, Markdown with wide table, not available, service error, streaming, broken stream with retry, switched off, rated |
+| Citation panel | PDF page, DOCX section, XLSX sheet and row, CSV row, access refused or source gone |
+| History | list, reopen, delete with confirm, empty |
+| Admin documents | list with level, status, owner and error; search; reclassify; delete with confirm; retry; current and archived versions |
+| Batch upload | queued, indexing, ready, failed, retry, duplicate, refused file |
+| Accounts | list, search and filters, create, change role, deactivate with confirm, reactivate, resend invitation |
+| Roster import | choose file (.xlsx or .csv), preview, saved rows, invalid rows |
+| Audit log | list, filters, empty |
+
+Also design loading, empty and error states wherever a page fetches data.
+
+**Open:** sign-in asks for a "deactivated account" state, while PBI-042 AC2 requires one generic error for a wrong password or unknown email. Agree when the deactivated message may appear.
+
+## Layout
+
+| Width | Role | Behaviour |
+| --- | --- | --- |
+| 360 px | required | One column. No horizontal page scroll. Panels become full screen. |
+| 768 px | required for chat (#118) | The answer and cited passage stay readable. |
+| 1280 px | required | Side-by-side layouts. Content stays within a maximum width. |
+
+- **Welcome:** a short scrolling page: hero, then About (see its specification).
+- **Other guest pages:** one focused column or split, no navigation menu.
+- **Member shell:** header with the name FinThropic, history and sign-out. Chat is the main area.
+- **Citation panel:** beside the chat on desktop, full screen on phone. **Default:** side panel from 1024 px, overlay below (#210 recommends it; not yet verified at 768 px).
+- **Admin shell:** side navigation from 1024 px, a menu below. **Default:** separate routes, with `/admin` opening Documents (the Project Leader decides).
+- **Admin tables on phones:** rows become stacked cards. A wide table that must stay a table scrolls inside its own box, never the page.
+
+## Components
+
+Use shadcn/ui (`base-nova`) from `web/src/common/ui/` (ADR 0006). To change one for a single screen, wrap it or pass classes inside the package. Do not edit `common/ui` for one screen.
+
+| Element | Style |
+| --- | --- |
+| Primary button | Navy fill, white text. One per view or form |
+| Welcome page buttons | React Bits Specular Button. Sign in stays a real link |
+| Secondary button | White fill, ink text, control border |
+| Destructive button | Error fill, white text, always followed by a confirm dialog |
+| Link | Ink, underlined |
+| Card or panel | Gold fill with ink text for short content; white with a divider border for long content |
+| Citation chip | Gold fill, ink text: `[1] document name, page 3` |
+| Selected navigation item | Gold fill, ink text, plus `aria-current` |
+| Input | White, control border, visible label above. A placeholder is never the label |
+| Table | White, divider lines, ink text |
+| Status badge | Icon and word together: Uploading, Processing, Ready, Failed; Active, Deactivated |
+| Access level badge | Word: Member or EBMB |
+| Error message | Error colour with icon, on white, next to what failed |
+| Dialog and sheet | White, with shadow; focus stays inside and returns on close |
+
+## Answers and citations
+
+- Citation numbers `[n]` in the text match the chips below the answer.
+- The chip names the place by file type: page (PDF), section (DOCX), sheet and row (XLSX), row (CSV).
+- The current API contract carries only `page`. Section, sheet and row come with later work; mark such frames as later.
+- The "not available" reply is not an error and has no citations.
+- A service error never uses the "not found in the documents" wording.
+- A refused or deleted source shows only that it is unavailable.
+- Answers render through the safe Markdown component. Never raw HTML.
+
+## Error and status messages
+
+| Case | The screen should say |
+| --- | --- |
+| Wrong sign-in details | One message that does not say whether the email exists |
+| Too many attempts | Wait and try again, with the time if known |
+| Service unavailable | The assistant cannot answer right now; try again |
+| Unexpected error | Something went wrong; show the request id so the member can quote it |
+| Session expired | Sign in again |
+| No access | This account cannot open this page; offer a way back |
+
+The server sends short error codes (`docs/ENDPOINTS.md`); the screen chooses the words. Final texts for sign-in and password screens come from the approved wireframe specification.
+
+## Writing
+
+- Sentence case, plain verbs, no filler.
+- A button says what it does: "Sign in", "Upload files", "Delete document". Keep the same word through the whole flow.
+- Errors say what happened and what to do. No apology, no stack trace.
+- No lorem ipsum. Use realistic, made-up content. The repository is public: no real document text, names or emails.
+- Wireframes show English and Vietnamese. The welcome page is English only (PBI-043 AC1).
+
+## Accessibility
+
+- Contrast follows [THEME.md](THEME.md); normal text at least 4.5:1, control borders and focus at least 3:1.
+- Everything works with a keyboard, in a logical focus order, with a visible focus outline.
+- One `h1` per page, with landmarks (`header`, `main`, `nav`).
+- Form errors are linked to their fields and announced.
+- New chat answers and upload status changes are announced politely.
+- Colour is never the only signal.
+- Touch targets are at least 44 px.
+- Respect `prefers-reduced-motion`.
+
+## Page specifications
+
+### Welcome, `/`
+
+Source: PBI-043 in the club's backlog document (Role: Frontend 2, Priority: Should, 4 h). #209 plans it for Sprint 8. The backlog and #211 name different people for the work: confirm before opening a pull request.
+
+**Purpose:** a visitor understands what FinThropic is without being able to use it.
+
+| Rule | Requirement |
+| --- | --- |
+| AC1 | A signed-out visitor sees a one-screen introduction **in English** with a **Sign in** button and **no club content**: no document name, no sample answer |
+| AC2 | A signed-in Member or EBMB goes to the chat; an Admin to the admin area |
+| AC3 | No horizontal scroll at 360 px; Lighthouse accessibility score at least 90 |
+
+**Direction (Frontend 3, 1 December):** a landing page based on the "Lumora" studio reference, with a logo in place of the person in the centre of the hero. We take its layout and motion, and keep our theme and facts.
+
+**Conflict with AC1:** the page is a hero and About, so it still scrolls past one screen. **Open:** agree this with the Project Leader, or ship only the hero.
+
+**Sections, in order**
+
+| Section | Content |
+| --- | --- |
+| Header | **Clear glass bar, no gold** (THEME.md): the mark and the three-colour "RMIT Vietnam FinTech Club" on the left; date and time on the right, at every width (second row, right aligned, if too narrow). **No tab bar and no Sign in button** |
+| Hero | Two columns from 1024 px. Left: headline in three lines in the Masked Heading style, "Ask FinThropic / Get answers / From justify sources" (colours in THEME.md; **open:** confirm the wording of the third line), and **the page's only Sign in button** (React Bits Specular Button). Right: **a large FinThropic logo, floating in 3D**. No information card beside it. **No introduction paragraph**; About explains the product. Bottom: status bar, "For club members" on the left and "English and Vietnamese" on the right, at every width. No "Scroll to explore" link. **No background word** |
+| About | **On the gold block** (rounded top): one large statement revealed word by word, and who gets an account. The only section after the hero; it closes the page. No footer |
+
+**Removed (Frontend 3, 1 December):** the header tabs, "What you can rely on", "From question to source" ("How it works") with the hero button that led to it, the Ask, Read, Check band, and both background watermarks. Later the same day: the file types list, the server status badge and the gold footer ("Have a question about the club?"), whose gold moved behind About. Do not add them back without a new decision.
+
+On phones and tablets the hero stacks: logo, then headline and button.
+
+**Hero reveal:** moving the pointer paints a gold layer along a soft trail, showing the logo in white. The white copy follows the floating logo. It is decoration: nothing depends on it. Hero text is ink only, because gold can pass under it.
+
+**Open:** the floating logo moves without end. WCAG 2.2.2 asks for a way to pause motion that starts by itself and lasts over 5 seconds. Reduced-motion settings stop it, but there is no pause button.
+
+**Address:** the welcome page is `/` only. No in-page `#` links or section anchors; a leftover `#...` from an old bookmark is removed on load. There is no "Skip to content" link, because the header has nothing to tab through. **Add one back if links or buttons return to the header.**
+
+**Content rules**
+
+- Only facts about FinThropic. **No invented numbers, ratings, partners, projects or testimonials.**
+- No sample question, answer, citation or document name (AC1).
+- No sign-up, contact form or link to a page that does not exist.
+- The text describes the finished product. **Check every claim against what is built before launch.**
+
+**Not taken from the reference:** its palette, Onest (no Vietnamese subset; the app keeps Geist), its viewport-scaled root font size (it affects the whole app and can stop browser text zoom), the Lenis library (a new dependency needs an ADR), the counting loader (the logo intro does this job), the menu overlay, the request form, and its portfolio and statistics sections.
+
+To check a local server, use `/api/health`; the welcome page shows no status.
+
+**Status:** layout built with the theme. AC2 is **not** built: it needs sessions (PBI-042). The AC3 Lighthouse score is not yet measured.
+
+## Wireframe rules (#210 and #211)
+
+- Greyscale, no brand colours; shadcn/ui kit components, or each element named after its shadcn component.
+- A 360 px and a 1280 px frame for every state.
+- A note per element: what it does, the route or contract that fills it, the PBI that builds it.
+- Keyboard focus order and every error message on the frame.
+- The issues name Figma. The Project Leader accepted Claude Design for four screens and warned that those files must move before 14 December.
+
+Built screens must match the approved wireframe at 360 px and 1280 px. A difference, including the theme colours, is agreed in the pull request.
+
+## Changes
+
+| Date | Change |
+| --- | --- |
+| 2026-12-01 | Version 1.0: access, page list, states, layout, components, writing, accessibility, welcome page |
+| 2026-12-01 | Version 1.1: welcome page rebuilt as a landing page with the club logo in the hero |
+| 2026-12-01 | Version 1.2: floating 3D FinThropic logo in the hero |
+| 2026-12-01 | Version 1.3: header tabs, extra sections and watermarks removed; About is the only section after the hero |
+| 2026-12-01 | Version 1.4: file types, status badge and footer removed; About sits on the gold block; "Scroll to explore" removed and "English and Vietnamese" moved to its place |
+| 2026-12-01 | Version 1.5: header Sign in button is navy |
+| 2026-12-01 | Version 1.6: Specular Button and Spotlight Card; header Sign in removed, date and time in its place; large three-colour club name |
+| 2026-12-01 | Version 1.7: club name replaces "FinThropic" in the header; hero introduction removed |
+| 2026-12-01 | Version 1.8: large club name removed from the hero; new headline |
+| 2026-12-01 | Version 1.9: gold header bar |
+| 2026-12-01 | Version 1.10: Masked Heading style for the headline |
+| 2026-12-01 | Version 1.11: header is transparent |
+| 2026-12-01 | Version 1.12: gold glass header |
+| 2026-12-01 | Version 1.13: yellow hero card removed; larger floating logo |
+| 2026-12-01 | Version 1.14: gold removed from the glass header |
+| 2026-12-01 | Version 1.15: the address is `/` only; in-page links and anchors removed |

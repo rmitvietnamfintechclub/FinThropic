@@ -11,7 +11,7 @@ git clone https://github.com/rmitvietnamfintechclub/FinThropic.git
 cd FinThropic/web
 cp .env.example .env.local      # fill in the test values from the Project Leader; never commit this file
 bun install
-bun run dev                     # http://localhost:3000 shows "Server is up"
+bun run dev                     # welcome page on http://localhost:3000; /api/health answers "status": "ok"
 ```
 
 The app refuses to start if a variable in `.env.local` is missing or malformed, and names the variable. Until the Supabase project exists (PBI-002), any valid URL and non-empty strings are enough for the home page and `/api/health`.

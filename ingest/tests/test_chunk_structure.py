@@ -54,7 +54,7 @@ def test_pieces_of_one_section_overlap_at_the_words() -> None:
     source = words(800, "w")
     chunks = chunk("doc", [Section(number=1, heading_path="Big", text=source)])
     overlap_chars = OVERLAP_TOKENS * CHARS_PER_TOKEN
-    assert len(chunks) >= 2
+    assert len(chunks) == 4
     for prev, cur in zip(chunks, chunks[1:], strict=False):
         overlap = _overlap_tail(prev.text, cur.text)
         assert overlap

@@ -32,6 +32,38 @@ export function assertGatewayEvalConfig(env: Pick<Env, "AI_CHAT_FALLBACK_MODEL">
   }
 }
 
+/**
+ * Resolve the result JSON destination without silent overwrites (#102):
+ * - With explicit `--out`, fail unless `--force` is set.
+ * - With the default `<commit>.json`, append `-2`, `-3`, ... when an earlier run exists unless `--force` is set.
+ */
+export function resolveOutputPath(
+  defaultPath: string,
+  explicitOut: string | undefined,
+  force: boolean,
+): string {
+  if (explicitOut !== undefined) {
+    const target = resolve(explicitOut);
+    if (existsSync(target) && !force) {
+      throw new Error(
+        `Refusing to overwrite existing result file: ${target}. Pass --force to overwrite.`,
+      );
+    }
+    return target;
+  }
+
+  const baseTarget = resolve(defaultPath);
+  if (!existsSync(baseTarget) || force) return baseTarget;
+
+  const dotIndex = baseTarget.lastIndexOf(".");
+  const stem = dotIndex === -1 ? baseTarget : baseTarget.slice(0, dotIndex);
+  const ext = dotIndex === -1 ? "" : baseTarget.slice(dotIndex);
+  for (let index = 2; ; index++) {
+    const candidate = `${stem}-${index}${ext}`;
+    if (!existsSync(candidate)) return candidate;
+  }
+}
+
 function git(args: string[]): string | null {
   try {
     return execFileSync("git", args, { cwd: REPO_ROOT, encoding: "utf8" }).trim();
@@ -125,6 +157,7 @@ async function main(): Promise<number> {
       "no-answer": { type: "string" },
       mode: { type: "string", default: "fake" },
       out: { type: "string" },
+      force: { type: "boolean", default: false },
       cache: { type: "string", default: resolve(PRIVATE_DIR, "embedding-cache.json") },
       "no-cache": { type: "boolean", default: false },
     },
@@ -150,6 +183,14 @@ async function main(): Promise<number> {
   const questions = loadQuestions(questionsPath, noAnswerPath);
   checkEvalInputs(chunks, questions);
 
+  const commit = git(["rev-parse", "HEAD"]) ?? "unknown";
+  const dirty = (git(["status", "--porcelain"]) ?? "") !== "";
+  const outPath = resolveOutputPath(
+    resolve(PRIVATE_DIR, `results/${commit.slice(0, 12)}.json`),
+    values.out,
+    values.force,
+  );
+
   const adapters = await load();
   const cache = new EmbeddingCache(values["no-cache"] ? null : resolve(values.cache));
   const embedder = cachedEmbedder(adapters.embedder, adapters.embeddingModel, cache);
@@ -158,12 +199,6 @@ async function main(): Promise<number> {
     embedder,
     languageModel: adapters.languageModel,
   });
-
-  const commit = git(["rev-parse", "HEAD"]) ?? "unknown";
-  const dirty = (git(["status", "--porcelain"]) ?? "") !== "";
-  const outPath = resolve(
-    values.out ?? resolve(PRIVATE_DIR, `results/${commit.slice(0, 12)}.json`),
-  );
 
   const payload = {
     kind: "pipeline-eval",

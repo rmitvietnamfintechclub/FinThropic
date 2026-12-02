@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from config import CHUNK_TARGET_TOKENS
+from config import CHARS_PER_TOKEN, CHUNK_TARGET_TOKENS
 from models.chunk import Context, Page, Section
 from steps.chunk import ChunkStep, chunk
 from steps.parse import parse
@@ -46,7 +46,7 @@ def test_long_page_splits_under_budget() -> None:
     pages = [Page(number=1, text="Long slide\n" + "\n".join(lines))]
     chunks = chunk("doc-1", pages)
     assert len(chunks) > 1
-    assert all(estimate_tokens(c.text) <= CHUNK_TARGET_TOKENS for c in chunks)
+    assert all(estimate_tokens(c.text) <= CHUNK_TARGET_TOKENS + OVERLAP_TOKENS for c in chunks)
     assert chunks[0].text.startswith("Long slide")
     assert len(chunks[0].text.splitlines()) > 1
     assert all(c.page == 1 for c in chunks)
@@ -62,28 +62,32 @@ def test_dense_single_paragraph_loses_no_words() -> None:
 
 
 def test_short_tail_is_absorbed() -> None:
-    pages = [Page(number=1, text="a" * 1998 + "\n\nTotal: 5m")]
+    near_budget = "a" * (CHUNK_TARGET_TOKENS * CHARS_PER_TOKEN - 2)
+    pages = [Page(number=1, text=f"{near_budget}\n\nTotal: 5m")]
     chunks = chunk("doc-1", pages)
     assert len(chunks) == 1
     assert "Total: 5m" in chunks[0].text
 
 
 def test_absorbed_chunk_is_still_inside_its_page() -> None:
-    text = "a" * 1998 + "\n\nTotal: 5m"
+    near_budget = "a" * (CHUNK_TARGET_TOKENS * CHARS_PER_TOKEN - 2)
+    text = f"{near_budget}\n\nTotal: 5m"
     chunks = chunk("doc-1", [Page(number=1, text=text)])
     assert all(c.text in text for c in chunks)
 
 
 def test_short_leading_piece_is_kept() -> None:
-    pages = [Page(number=1, text="Total: 5m\n\n" + "a" * 1998)]
+    near_budget = "a" * (CHUNK_TARGET_TOKENS * CHARS_PER_TOKEN - 2)
+    pages = [Page(number=1, text=f"Total: 5m\n\n{near_budget}")]
     chunks = chunk("doc-1", pages)
     assert len(chunks) == 2
     assert chunks[0].text == "Total: 5m"
 
 
 def test_absorption_never_crosses_a_page() -> None:
+    near_budget = "a" * (CHUNK_TARGET_TOKENS * CHARS_PER_TOKEN - 2)
     pages = [
-        Page(number=1, text="a" * 1998 + "\n\nmore text on page one"),
+        Page(number=1, text=f"{near_budget}\n\nmore text on page one"),
         Page(number=2, text="z" * 10 + "\n\nTotal: 5m"),
     ]
     chunks = chunk("doc-1", pages)

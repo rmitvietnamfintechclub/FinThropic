@@ -1,7 +1,7 @@
 """Cut page or section text into chunks that keep document id, location and position.
 
 The budget is approximate: `estimate_tokens` (from `text_budget.py`, shared with the parser) divides
-the character count by `CHARS_PER_TOKEN`, so 500 tokens means about 2,000 characters, not an exact
+the character count by `CHARS_PER_TOKEN`, so 300 tokens means about 1,200 characters, not an exact
 tokenizer count. A chunk always comes from one page or one section; a nearly empty divider stays
 its own chunk, so its text keeps its own page number. Pieces of one long unit overlap by up to
 `OVERLAP_TOKENS`, so a chunk can exceed the budget by that overlap. A spreadsheet block that is

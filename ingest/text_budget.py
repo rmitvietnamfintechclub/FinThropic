@@ -2,7 +2,7 @@
 
 Steps never import each other (one step per file), so a rule that two steps need lives here, next to
 `config.py`. The model tokenizer is deliberately not a dependency: a token is estimated as
-`CHARS_PER_TOKEN` characters, so 500 tokens is about 2,000 characters.
+`CHARS_PER_TOKEN` characters, so 300 tokens is about 1,200 characters.
 """
 
 from __future__ import annotations

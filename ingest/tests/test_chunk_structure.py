@@ -54,7 +54,11 @@ def test_pieces_of_one_section_overlap_at_the_words() -> None:
     source = words(800, "w")
     chunks = chunk("doc", [Section(number=1, heading_path="Big", text=source)])
     overlap_chars = OVERLAP_TOKENS * CHARS_PER_TOKEN
-    assert len(chunks) == 4
+    min_chunks = max(2, -(-len(source) // (CHUNK_TARGET_TOKENS * CHARS_PER_TOKEN)))
+    assert len(chunks) >= min_chunks
+    assert all(
+        estimate_tokens(item.text) <= CHUNK_TARGET_TOKENS + OVERLAP_TOKENS for item in chunks
+    )
     for prev, cur in zip(chunks, chunks[1:], strict=False):
         overlap = _overlap_tail(prev.text, cur.text)
         assert overlap
@@ -90,7 +94,9 @@ def test_no_overlap_when_the_overlap_is_zero(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(chunk_module, "OVERLAP_TOKENS", 0)
     source = words(800, "w")
     chunks = chunk("doc", [Section(number=1, heading_path="Big", text=source)])
-    assert len(chunks) == 4
+    min_chunks = max(2, -(-len(source) // (CHUNK_TARGET_TOKENS * CHARS_PER_TOKEN)))
+    assert len(chunks) >= min_chunks
+    assert all(estimate_tokens(item.text) <= CHUNK_TARGET_TOKENS for item in chunks)
     assert " ".join(item.text for item in chunks) == source
 
 

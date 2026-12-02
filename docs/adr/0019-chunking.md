@@ -70,10 +70,14 @@ End-to-end comparison on `main` (`9bd590b`, `500 / 10%` baseline vs `300 / 20%` 
 - **Hypothesis (overlap):** `0%` overlap drops adjacent context across clause splits (`27/40` citations despite `29/40`
   `Recall@5`), whereas `20%` overlap (`60` tokens) retains enough surrounding context so all `29/29` retrieved gold
   top-`6` hits pass citation validation.
-- **Hypothesis (`MRR` and `Recall@1` on full corpus):** Across `418` chunked EBMB files, duplicate `.docx` versions of
-  club guidelines and large Vietnamese statutory files match keywords broadly and frequently rank `1` to `2` ahead of the
-  canonical gold PDF page (counted as rank misses for `MRR` and `Recall@1`), while top-`6` context still surfaces the
-  gold PDF chunk (`72.5%` `Recall@5` and `72.5%` `Correct citations`).
+- **Observed rank-1 breakdown on full corpus (`300 / 20%`):** Across the `32` answerable questions where the
+  canonical gold PDF page did not rank `#1`, **`20`** had a `.docx` copy of club guidelines at rank `#1` (`T02`,
+  `T03`, `T05`, `T06`, `T08`, `T09`, `T13`, `T14`, `T15`, `T16`, `T18`, `T22`, `T23`, `T28`, `T30`, `T31`, `T34`, `T36`,
+  `T38`, `T40`), **`8`** had another guideline PDF at rank `#1` (`T01`, `T07`, `T20`, `T27`, `T32`, `T33`, `T37`, `T39`),
+  and `0` had a Vietnamese statutory DOCX at rank `#1` (statutory keyword-only hits appeared at rank `#2` in `5` of the
+  `10` rank regressions: `T05`, `T12`, `T27`, `T34`, `T40`). Because gold labels point only to the canonical guideline
+  PDF pages, these top-ranked duplicate `.docx` hits count as rank-`1` misses for `MRR` and `Recall@1` while top-`6`
+  context still surfaces the gold PDF chunk (`72.5%` `Recall@5` and `72.5%` `Correct citations`).
 
 ## Decision
 
@@ -85,13 +89,22 @@ currently cover PDFs only.
 
 ## Consequences
 
-- **Retrieval & citation gain on `main` (`9bd590b`):** `+5.0 pp` `Recall@5` (`67.5% -> 72.5%`), `+10.0 pp` Vector
-  `Recall@5` (`62.5% -> 72.5%`), and `+5.0 pp` end-to-end citation accuracy (`67.5% -> 72.5%`), with `8/10` (`80.0%`)
-  correct fallbacks (`2` false fallbacks).
+- **Retrieval & citation gains (`500 / 10% -> 300 / 20%` on `main` `9bd590b`):** `+5.0 pp` `Recall@5` (`67.5% -> 72.5%`),
+  `+10.0 pp` Vector `Recall@5` (`62.5% -> 72.5%`), and `+5.0 pp` `Correct citations` (`27/40 = 67.5% -> 29/40 = 72.5%`),
+  with `Correct fallbacks` unchanged at `8/10` (`80.0%`, `2` false fallbacks).
+- **Losses & trade-offs (`500 / 10% -> 300 / 20%`):** `Recall@1` drops `-7.5 pp` (`27.5% -> 20.0%`), `MRR` drops
+  `-0.044` (`0.427 -> 0.383`), and per-question retrieval rank shifts `8` questions better vs `10` worse (`T05`, `T09`,
+  `T12`, `T16`, `T18`, `T27`, `T28`, `T34`, `T37`, `T40`), with overlapping 95% Wilson CIs (`[52%, 80%]` vs
+  `[57%, 84%]`).
+- **Why `Recall@5` and citations decide:** the answering pipeline passes all top-`6` merged chunks (`TOP_K = 6`) to the
+  generator, so moving a gold chunk from rank `1` to ranks `2` to `5` still yields a grounded, validly cited answer.
+  Here `8` of the `10` rank regressions (`T09`, `T12`, `T16`, `T18`, `T27`, `T28`, `T34`, `T40`) stayed within top-`5`
+  and remained validly cited, while `4` questions (`T08`, `T22`, `T33`, `T38`) gained valid citations against `2` lost
+  (`T05`, `T37`).
 - **Index size & re-indexing:** increases chunk count by `55.8%` across the `418` chunked EBMB files (`3,450 -> 5,374`
   chunks), within sequential pgvector search latency for the MVP corpus, and bumping `PIPELINE_VERSION` to `"v3"`
   ensures existing `"v2"` documents are re-chunked rather than skipped.
-- **Rank-1 tie-breaking & ingestion follow-up:** `.docx` guideline duplicates and `1` EBMB PDF that emitted `\x00` NUL
-  bytes in `3` to `4` chunks (stripped prior to PostgreSQL evaluation here) explain part of the rank-`1` gap and ingestion
-  edge cases; handle NUL-byte sanitization in `ingest/` and duplicate-ranking checks separately rather than changing chunk
-  boundaries further.
+- **Rank-1 duplicates & ingestion follow-up:** `.docx` guideline copies ranked `#1` on `20` of `32` non-rank-`1`
+  questions (including `7` of the `10` rank regressions: `T05`, `T09`, `T16`, `T18`, `T28`, `T34`, `T40`), and `1` EBMB
+  PDF emitted `\x00` NUL bytes in `3` to `4` chunks (stripped prior to PostgreSQL evaluation here, tracked separately in
+  issue `#292`). Keep `Status: proposed` for the Project Leader to mark `accepted` on approval.

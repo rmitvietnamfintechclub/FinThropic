@@ -3,9 +3,8 @@
 import os
 
 EMBEDDING_DIMENSIONS = 768
-PIPELINE_VERSION = (
-    "v3"  # S2 tuning (#220): 300-token chunk target with 20% overlap so v2 chunks re-index
-)
+# S2 tuning (#220): 300-token chunk target with 20% overlap so v2 chunks re-index.
+PIPELINE_VERSION = "v3"
 EMBEDDING_BATCH_SIZE = 100  # texts per request, keeps the free-key quota simple
 EMBEDDING_MAX_ATTEMPTS = 3  # retries only 429/5xx; a bad request fails at once
 CHUNK_TARGET_TOKENS = 300

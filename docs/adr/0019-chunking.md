@@ -1,7 +1,7 @@
 # 0019 Chunk size and overlap tuned to 300 tokens and 20 percent
 
-Status: proposed
-Date: 2026-12-02   Decided by: AI/RAG 3 (Minh Long)
+Status: accepted
+Date: 2026-12-02   Decided by: AI/RAG 3 (Minh Long), accepted by Quoc Khanh (2 Dec 2026)
 
 ## Context
 
@@ -107,4 +107,5 @@ currently cover PDFs only.
 - **Rank-1 duplicates & ingestion follow-up:** `.docx` guideline copies ranked `#1` on `20` of `32` non-rank-`1`
   questions (including `7` of the `10` rank regressions: `T05`, `T09`, `T16`, `T18`, `T28`, `T34`, `T40`), and `1` EBMB
   PDF emitted `\x00` NUL bytes in `3` to `4` chunks (stripped prior to PostgreSQL evaluation here, tracked separately in
-  issue `#292`). Keep `Status: proposed` for the Project Leader to mark `accepted` on approval.
+  issue `#292`).
+- **Hold-out re-check before pilot:** re-check chunk size and overlap on the 20 hold-out questions before the pilot, because the numbers above come from 40 tuning questions with overlapping confidence intervals.

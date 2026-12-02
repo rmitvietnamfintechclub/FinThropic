@@ -1,7 +1,7 @@
 # 0021 Animated components on chat, one-page components, and appearance settings
 
-Status: proposed
-Date: 2026-12-01   Decided by:
+Status: accepted
+Date: 2026-12-01   Decided by: Quoc Khanh (2 Dec 2026)
 
 ## Context
 ADR 0006 says: no animated components on the chat screens until each is judged on Lighthouse
@@ -17,8 +17,10 @@ points. The rest of ADR 0006 stands.
 2. Allow these, with the measurements recorded and conditions for later ones.
 3. Allow animated blocks freely: no gate, and the chat can slow down without anyone noticing.
 
-## Decision (proposed)
-Option 2.
+## Decision
+Option 2. Accepted by the Project Leader on 2 December 2026: Prompt Bar and Thought Line on the
+chat, dark mode and the theme colours are allowed. ADR 0006 is amended to match in a separate
+pull request.
 
 **Measurements**, production build, `/chat` at 360 px, 1 December 2026, compared with the same
 build using a plain input and a plain status line instead:

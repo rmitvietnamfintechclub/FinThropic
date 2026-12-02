@@ -1,7 +1,7 @@
 # 0020 A temporary local mock for screens whose routes are not built
 
-Status: proposed
-Date: 2026-12-01   Decided by:
+Status: accepted
+Date: 2026-12-01   Decided by: Quoc Khanh (2 Dec 2026)
 
 ## Context
 The screens for sign-in, consent, chat, history, settings and administration were built before
@@ -19,7 +19,7 @@ controller") does not allow without a decision.
    the shared contracts. Real HTTP, at the price of a layer that must be removed.
 
 ## Decision
-Option 3.
+Option 3. Accepted by the Project Leader on 2 December 2026, in the approving review of PR 290.
 - **Where:** `web/src/server/mock/` (handlers and in-memory data), `web/src/proxy.ts` (page
   redirects that stand in for the layout guards of #126 and the consent check of #108), and route
   files under `app/api/` that call a mock handler instead of a module controller.

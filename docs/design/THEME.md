@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.31, 2 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Version 1.32, 2 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -204,12 +204,12 @@ From [reactbits.dev](https://reactbits.dev), copied into `web/src/common/ui/`, o
 | Reduced motion | the light does not follow the pointer |
 | No WebGL 2 | plain navy button |
 
-A Spotlight Card was used for a hero information card and removed with it. The button light is a gradient effect. ADR 0006 allows no animated components on chat screens: **do not use them there.**
+A Spotlight Card was used for a hero information card and removed with it. The button light is a gradient effect. On chat screens, an animated component needs the measurements of ADR 0021 before it is added (Prompt Bar and Thought Line have them).
 - Section blocks (hero bottom, gold About top): 32 px radius.
 
 ## Dark mode
 
-Part of "Appearance" below (Frontend 3). It covers the chat and admin pages; the welcome, sign-in and privacy notice pages stay light, and the logo video is only shown with them. ADR 0006 still says the app is light only: **the Project Leader needs to agree this change.**
+Part of "Appearance" below (Frontend 3). It covers the chat and admin pages; the welcome, sign-in and privacy notice pages stay light, and the logo video is only shown with them. The Project Leader accepted dark mode and the theme colours on 2 December 2026 (ADR 0021).
 
 ## Appearance
 
@@ -260,7 +260,7 @@ The tokens are **additive**: the shadcn variables (`--primary`, `--card` and the
 Two existing rules affect this theme:
 
 - #210 and #211 require wireframes in **greyscale with no brand colours**. Wireframes stay greyscale; the theme is applied to the built screens.
-- ADR 0006 leaves the theme decision open (PBI-046.1, revisit with PBI-043).
+- ADR 0006 left the theme decision open (PBI-046.1, revisit with PBI-043). ADR 0021 (accepted 2 December 2026) allows dark mode and the four theme colours; the brand colours themselves still need the agreement below.
 
 Get the Project Leader's agreement before a pull request applies this theme. A lasting theme decision may need an ADR.
 
@@ -374,3 +374,4 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 | 2026-12-01 | Version 1.29: logo on a white tile in dark mode |
 | 2026-12-01 | Version 1.30: one-page components moved into their packages; no motion at all in Thought Line with reduced motion |
 | 2026-12-02 | Version 1.31: toasts stay dark in dark mode |
+| 2026-12-02 | Version 1.32: ADR 0021 accepted: animated chat components need its measurements; dark mode and theme colours agreed |

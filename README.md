@@ -67,3 +67,7 @@ There are no automatic preview deployments: check your change locally with `bun 
 - Real club documents never go into git. Test files are synthetic (`fixtures/`); real ones stay in the git-ignored `fixtures/private/`.
 - Do not work around an architecture or lint rule. If a rule is wrong, propose an ADR.
 - Security issues: see `SECURITY.md`, not a public issue.
+
+## Credits
+
+Several UI components are adapted from the free components of [React Bits](https://reactbits.dev) by David Haz (<https://github.com/DavidHDev/react-bits>). They keep their own licence (MIT + Commons Clause): they may be used only as part of this application, not sold or redistributed on their own. The files and the licence are listed in `THIRD_PARTY_NOTICES.md` (ADR 0022).

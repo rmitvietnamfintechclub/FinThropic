@@ -1,7 +1,7 @@
 # 0022 React Bits code in a public repository
 
-Status: proposed
-Date: 2026-12-01   Decided by:
+Status: accepted
+Date: 2026-12-01   Decided by: Quoc Khanh (2 Dec 2026)
 
 ## Context
 Several UI components are adapted from React Bits (list in `THIRD_PARTY_NOTICES.md`). Its
@@ -20,9 +20,12 @@ repository can copy the files.
    redone.
 
 ## Decision
-Open. The Project Leader decides before this code is merged.
+Option 1, decided by the Project Leader on 2 December 2026. Keep the components as part of this
+application, using only the free components of React Bits (no paid or Pro ones), with their
+notice in `THIRD_PARTY_NOTICES.md` and a credit in the README.
 
 ## Consequences
-- If kept: ADR 0009 and `LICENSE` must exclude the listed files, and no one may publish them as a
-  component library.
-- If replaced: the welcome, sign-in, consent, chat and toast designs change.
+- ADR 0009 and `LICENSE`, when added, must exclude the listed files, and no one may publish them
+  as a component library.
+- A new React Bits component must be a free one, and is added to `THIRD_PARTY_NOTICES.md` in the
+  same pull request.

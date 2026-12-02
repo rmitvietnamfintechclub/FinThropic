@@ -1,7 +1,7 @@
 # 0023 A component package may have several hooks and services
 
-Status: proposed
-Date: 2026-12-01   Decided by:
+Status: accepted
+Date: 2026-12-01   Decided by: Quoc Khanh (2 Dec 2026)
 
 ## Context
 `ARCHITECTURE.md` gives a component package "one hook, one service". Some packages have separate
@@ -15,8 +15,9 @@ polling). One hook for all of them grows large and is harder to test.
    screen would have to talk through a global store.
 3. Allow several hooks and services in a package, grouped in two folders.
 
-## Decision (proposed)
-Option 3. In every package:
+## Decision
+Option 3, accepted by the Project Leader on 2 December 2026 because the structure is clean. In a
+package:
 
 - `hooks/use<Name>.hook.ts`: state and handlers, no JSX. One per job.
 - `services/<name>.service.ts` and its test: the only code that knows the routes.
@@ -24,8 +25,9 @@ Option 3. In every package:
   the package stays at its root.
 
 Everything else in the rule stands: page, package, hook, service, HTTP helper, in one direction;
-a package never imports another. Every package uses the two folders, also when it has one file in
-each, so they all look alike.
+a package never imports another. A package uses a folder when it has a file for it: for example
+`admin/AdminShell` and `auth/Welcome` have no `services/`, and `admin/UnansweredQuestions` has
+neither.
 
 ## Consequences
 - Smaller files, each testable on its own.

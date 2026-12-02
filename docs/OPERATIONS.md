@@ -18,6 +18,18 @@ Rules:
 - The ingest worker reads `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `GEMINI_API_KEY` at run time. They belong in the worker's environment (GitHub Actions secrets), never in `web/.env.local`, and the worker never uses the `NEXT_PUBLIC_` prefix, which only means something to a Next.js build. `SUPABASE_SECRET_KEY` is the `service_role` key and bypasses Row Level Security.
 - The app stops at start if a variable is missing or malformed (`server/config/env.ts`), so a misconfigured deploy fails loudly instead of running half-configured.
 
+## Supabase project settings
+
+Set by hand in the dashboard of each hosted project (test and production). `supabase/config.toml` sets the same things for local Supabase only.
+
+| Setting | Dashboard | Value | Why |
+| --- | --- | --- | --- |
+| Allow new users to sign up | Authentication, Sign In / Providers | **Off** | Accounts are created by an Admin only (PBI-015). With it on, anyone with the public anon key could create an auth user; such a user has no profile and gets 401, but should not exist. Admin invitations still work. |
+| SMTP | Authentication, Emails, SMTP Settings | the club's email provider | Each account an Admin creates sends an invitation email (`POST /api/users`). The built-in email service sends only a few emails an hour, so account creation fails (500, and the account is undone) after the first few. |
+| Site URL and redirect URLs | Authentication, URL Configuration | the deployment's URL | The invitation link leads there. The page where an invited person sets a password is #107 and #238. |
+
+Locally, no email leaves the machine: Supabase catches it in its mail viewer (`supabase status` prints the URL, usually http://127.0.0.1:54324), which shows the invitation link.
+
 ## Local database
 
 Each developer runs Supabase on their own machine with the Supabase CLI and Docker. The schema comes only from `supabase/migrations/`, so every local database is the same.

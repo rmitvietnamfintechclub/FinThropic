@@ -8,6 +8,30 @@ One row per route. Update it in the same PR that changes a route.
 | GET `/api/health?deep=1` | anyone | `deep` is `0` or `1`; anything else gives 400 `invalid_request` | `{status, database: "ok"/"fail", checkedAt}`, 503 when the database does not answer | health |
 | POST `/api/chat` | **OPEN AND TEMPORARY:** anyone, only where `CHAT_API_ENABLED=true` (a developer's machine). Off by default, so production answers 404. While the flag is on, search uses the admin client (skips Row Level Security, so index only synthetic files there); #110 replaces it with the signed-in person's client. Final rule: signed-in, consented users, when PBI-017 and PBI-018 wrap it in `withAuth` and `withRole` | JSON `{question, conversationId?}` (contract `src/contracts/chat.dto.ts`): `question` trimmed, 1 to 1000 characters; `conversationId` a uuid, ignored until PBI-030. Anything else, or a body that is not JSON, gives 400 `invalid_request`; unknown fields are dropped | `{text, citations: [{number, chunkId, documentName, page}], outcome: "answered"/"not_available", requestId}` (`page` is PDF page from 1 or `null` for non-paged files such as DOCX/XLSX/CSV); `not_available` (the fallback reply) has no citations. 404 `not_found` when the flag is off, 503 `ai_unavailable` when the AI provider fails or times out | chat |
 
+**Temporary mock, local development only (ADR 0020):** `POST /api/auth/sign-in`, `POST /api/auth/sign-out`, `POST /api/consent` and `GET /api/mock/reset` are served by `web/src/server/mock/` so the screens can be clicked through. They answer 404 unless `MOCK_AUTH_ENABLED=true`, and always in a production build. For now the mock forgets the acceptance at every sign-in, so the notice always shows. Their shapes are proposals, not the agreed routes; the rows below stay planned until #107 and #108.
+
+**Temporary mock of the chat (same switch):** while it is on, `POST /api/chat` is answered by `web/src/server/mock/chatHandlers.ts` instead of the real route **To use the real one, set `MOCK_CHAT_ENABLED=false`** (sign-in and the other screens stay mocked; it also needs `CHAT_API_ENABLED=true`, the database and the AI key). Then history is empty, and opening a source, reopening or deleting a conversation and rating answer 501 `not_implemented`, because nothing real does them yet. It needs a mock session (401) that accepted the notice (403 `consent_required`). All its content is made up, and its history is kept in memory. A word **with `#` in front** picks the state, with or without Vietnamese accents, so an ordinary question never triggers one: `#table`, `#weather` (not available), `#stream`, `#broken` (breaks once, then Retry works), `#error` (503), `#maintenance` (404, switched off), `#refused` (a source that cannot be opened), `#expired` (401). A deactivated mock account gets 401 on its next request. Anything else gives a cited answer.
+
+**Proposed for the chat screen, not agreed:**
+
+| Route or field | Shape (contract in `web/src/contracts/`) | Status |
+| --- | --- | --- |
+| `POST /api/chat` reply | citations gain an optional `label`; `page` may be null (as on `main`, for files without pages) or left out; the reply gains optional `conversationId` | the v2 row below plans the first; the second is its open point (#147) |
+| `POST /api/chat` streaming | `application/x-ndjson`, `{type:"delta",text}` then `{type:"done",answer}`; ending without `done` is a broken stream | proposal for PBI-028 |
+| `GET`, `DELETE /api/conversations...` | `conversations.dto.ts` | planned below |
+| `GET /api/conversations/:id` | `{id, title, turns: [{question, answer, rating}]}`, needed to reopen | new proposal |
+| `GET /api/citations/:id` | `citations.dto.ts`: `{available:false}`, or the document name, place and passage | the shape is open below |
+| `POST /api/ratings` | `{requestId, rating: "up"/"down"}`, 204 | new proposal; the `messages` table stores -1 or 1 |
+| `GET`, `PATCH /api/account` | `{name, email, role}`; `PATCH` takes only `{name}`; the person comes from the session (`accounts.dto.ts`) | new proposal for the settings dialog; no issue yet |
+| `POST`, `DELETE /api/account/avatar` | `POST` takes `{image}`: a JPEG, PNG or WebP data URL, at most 200 000 characters; both reply with the account, which gains `avatarUrl` (a data URL, a path on this site, or null) | new proposal. The real one must check the file's bytes. `profiles` has no column for a picture and there is no bucket, so it needs a migration and a decision on storage |
+| `POST /api/account/password` | `{currentPassword, newPassword}` (new: 8 to 200, different), 204; 400 for a wrong current password | new proposal; the real one needs a rate limit and should end other sessions. The mock keeps changes in memory until a restart or `/api/mock/reset` |
+
+**Temporary mock of the admin routes (same switch):** `web/src/server/mock/adminHandlers.ts` serves the document, user, roster and audit rows planned below, so the admin screens can be clicked through. Each needs a mock Admin (401, then 403). Data is made up and kept in memory. A batch sends names and sizes only: `uploadUrl` is null, so no file content leaves the browser. A file name containing `broken` fails once, then Retry works. A file is a duplicate when both its name and size match one already there. A deactivated mock account gets 403 at sign-in.
+
+open: a signed upload URL can expire, and no route or field asks for a new one. Retry sends the file again to the same URL, which fails once it has expired (#128, #130; Backend 2 to answer).
+
+**Proposed by the admin screens, not agreed** (contracts in `web/src/contracts/`): the exact fields in `documents.dto.ts`, `accounts.dto.ts` and `audit.dto.ts`; `GET /api/documents?versions=current|all`; `POST /api/documents/batches/:id/uploaded` and `GET /api/documents/batches/:id`; `POST /api/users/import/preview` and `POST /api/users/import` with `{csv}`. The unanswered questions screen has no route or contract until the Project Leader decides (it would show Admins members' question text).
+
 Every route needs a permission test (who may call it, who may not).
 
 ## Shared conventions

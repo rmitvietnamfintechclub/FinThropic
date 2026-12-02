@@ -11,7 +11,7 @@ git clone https://github.com/rmitvietnamfintechclub/FinThropic.git
 cd FinThropic/web
 cp .env.example .env.local      # fill in the test values from the Project Leader; never commit this file
 bun install
-bun run dev                     # http://localhost:3000 shows "Server is up"
+bun run dev                     # welcome page on http://localhost:3000; /api/health answers "status": "ok"
 ```
 
 The app refuses to start if a variable in `.env.local` is missing or malformed, and names the variable. Until the Supabase project exists (PBI-002), any valid URL and non-empty strings are enough for the home page and `/api/health`.
@@ -67,3 +67,7 @@ There are no automatic preview deployments: check your change locally with `bun 
 - Real club documents never go into git. Test files are synthetic (`fixtures/`); real ones stay in the git-ignored `fixtures/private/`.
 - Do not work around an architecture or lint rule. If a rule is wrong, propose an ADR.
 - Security issues: see `SECURITY.md`, not a public issue.
+
+## Credits
+
+Several UI components are adapted from the free components of [React Bits](https://reactbits.dev) by David Haz (<https://github.com/DavidHDev/react-bits>). They keep their own licence (MIT + Commons Clause): they may be used only as part of this application, not sold or redistributed on their own. The files and the licence are listed in `THIRD_PARTY_NOTICES.md` (ADR 0022).

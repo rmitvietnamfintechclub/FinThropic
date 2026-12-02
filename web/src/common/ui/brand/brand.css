@@ -1,0 +1,132 @@
+/* Motion shared by the guest pages (docs/design/THEME.md). Plain CSS with a brand- prefix, not a
+   CSS Module: the Tailwind loader rule in next.config.ts treats every .css file as ordinary CSS,
+   so module class names come back empty. Content is visible without script and with reduced
+   motion; it is only hidden first when it can be revealed. */
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .brand-reveal {
+    opacity: 0;
+    transform: translateY(var(--y, 16px));
+    transition:
+      opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms),
+      transform 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms);
+  }
+
+  .brand-reveal[data-shown] {
+    opacity: 1;
+    transform: none;
+  }
+
+  .brand-part > span {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(100%);
+    transition:
+      opacity 0.9s cubic-bezier(0.215, 0.61, 0.355, 1) var(--delay, 0ms),
+      transform 0.9s cubic-bezier(0.215, 0.61, 0.355, 1) var(--delay, 0ms);
+  }
+
+  [data-shown] .brand-part > span {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The logo used as a progress bar: wave-shaped bands drift through the rising colour. The water
+   line itself is drawn by useWaterFill. */
+.brand-water-light {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27240%27%20height%3D%2790%27%3E%3Cpath%20d%3D%27M0%2030Q60%206%20120%2030T240%2030%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%2711%27%20stroke-linecap%3D%27round%27/%3E%3Cpath%20d%3D%27M0%2072Q60%2092%20120%2072T240%2072%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-opacity%3D%270.55%27%20stroke-width%3D%276%27/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27240%27%20height%3D%2790%27%3E%3Cpath%20d%3D%27M0%2030Q60%206%20120%2030T240%2030%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%2711%27%20stroke-linecap%3D%27round%27/%3E%3Cpath%20d%3D%27M0%2072Q60%2092%20120%2072T240%2072%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-opacity%3D%270.55%27%20stroke-width%3D%276%27/%3E%3C/svg%3E");
+  -webkit-mask-size: 240px 90px;
+  mask-size: 240px 90px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-water-light {
+    animation: brand-water-flow 3.6s linear infinite;
+  }
+}
+
+@keyframes brand-water-flow {
+  from {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
+
+  to {
+    -webkit-mask-position: 240px 0;
+    mask-position: 240px 0;
+  }
+}
+
+/* The floating logo: a perspective stage, a body that bobs and tilts, darker layers behind it for
+   thickness, and a ground shadow that shrinks as the logo rises. */
+.brand-stage {
+  perspective: 900px;
+}
+
+.brand-float {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(4deg) rotateY(-10deg);
+}
+
+.brand-depth {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: auto;
+  filter: brightness(0.62);
+}
+
+.brand-shadow {
+  width: 62%;
+  height: 1.25rem;
+  margin: 2rem auto 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(23 23 23 / 0.22), transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-float {
+    animation: brand-float 6s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .brand-shadow {
+    animation: brand-shadow 6s ease-in-out infinite;
+  }
+}
+
+@keyframes brand-float {
+  0%,
+  100% {
+    transform: translateY(10px) rotateX(5deg) rotateY(-13deg);
+  }
+
+  50% {
+    transform: translateY(-14px) rotateX(-3deg) rotateY(13deg);
+  }
+}
+
+@keyframes brand-shadow {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(0.76);
+    opacity: 0.55;
+  }
+}
+
+/* A line or word that slides up from inside its own clip. The padding keeps accents and
+   descenders from being cut. */
+.brand-part {
+  display: inline-block;
+  overflow: hidden;
+  padding-block: 0.08em;
+  vertical-align: top;
+}

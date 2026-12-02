@@ -4,6 +4,79 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* FinThropic theme tokens (docs/design/THEME.md). Additive: the shadcn variables below are unchanged.
+   Gold is a surface (gold text only on navy); navy is for buttons only. */
+@theme {
+  --color-brand-gold: #e4b550;
+  --color-brand-navy: #020d65;
+  --color-ink: #171717;
+  --color-ink-muted: #525252;
+  /* What a chosen look may change (docs/design/THEME.md, "Appearance"). */
+  --color-surface: #ffffff;
+  --color-on-gold: #171717;
+  --color-on-navy: #ffffff;
+  --color-danger: #b91c1c;
+}
+
+/* The chosen look, set on <html> by AppearanceScope on the signed-in pages only. Dark changes the
+   page, text and greys; a theme colour changes the "gold" surfaces and the "navy" buttons. */
+html.dark {
+  color-scheme: dark;
+  /* A soft dark grey rather than near-black. */
+  --color-surface: #1a1a1a;
+  --color-ink: #e6e6e6;
+  --color-ink-muted: #b0b0b0;
+  --color-danger: #f87171;
+  --color-neutral-50: #202020;
+  --color-neutral-100: #282828;
+  --color-neutral-200: #333333;
+  --color-neutral-300: #444444;
+  --color-neutral-500: #868686;
+  /* Gold and the buttons are let a little of the page through, so they do not dazzle. The club
+     navy is too close to a dark page to show where a button is, so a lighter blue stands in. */
+  --color-brand-gold: color-mix(in srgb, #e4b550 85%, #1a1a1a);
+  --color-brand-navy: color-mix(in srgb, #4355c9 85%, #1a1a1a);
+}
+
+html[data-accent="ocean"] {
+  --color-brand-gold: #a5d8f3;
+  --color-brand-navy: #075985;
+}
+html[data-accent="forest"] {
+  --color-brand-gold: #b7e4c7;
+  --color-brand-navy: #14532d;
+}
+html[data-accent="plum"] {
+  --color-brand-gold: #e9d5ff;
+  --color-brand-navy: #581c87;
+}
+html.dark[data-accent="ocean"] {
+  --color-brand-gold: color-mix(in srgb, #a5d8f3 85%, #1a1a1a);
+  --color-brand-navy: color-mix(in srgb, #0369a1 85%, #1a1a1a);
+}
+html.dark[data-accent="forest"] {
+  --color-brand-gold: color-mix(in srgb, #b7e4c7 85%, #1a1a1a);
+  --color-brand-navy: color-mix(in srgb, #15803d 85%, #1a1a1a);
+}
+html.dark[data-accent="plum"] {
+  --color-brand-gold: color-mix(in srgb, #e9d5ff 85%, #1a1a1a);
+  --color-brand-navy: color-mix(in srgb, #8b3fd1 85%, #1a1a1a);
+}
+
+/* Square corners: the larger radii follow --radius. Pill buttons and fields are squared too;
+   round pictures stay round. */
+html[data-corners="square"] {
+  --radius: 0.2rem;
+}
+html[data-corners="square"] :is(button, input).rounded-full {
+  border-radius: 0.25rem;
+}
+
+/* Every size is in rem, so this scales text and spacing together. */
+html[data-text-size="large"] {
+  font-size: 112.5%;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

@@ -2,5 +2,4 @@
 
 Owner: Frontend 3. PBI-019.
 
-Placeholder package. When the first feature needs them, add next to `index.tsx`:
-`useCitationViewer.hook.ts` (state and event handlers, no JSX), `citationViewer.service.ts` (the backend routes it calls, through `utils/http.ts`) and `sub-components/`. Copy the shape of `../../health/HealthBadge/` (added in PBI-044.8).
+Shows the cited page, section, sheet and row, or row; beside the chat from 1024 px, over it below. A refused or deleted source shows nothing but that it is unavailable. The open citation comes from `src/stores/chat.store.ts`.

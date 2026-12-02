@@ -1,6 +1,5 @@
 # UploadBatch
 
-Owner: Frontend 3. PBI-021, PBI-023.
+Owner: Frontend 3. PBI-021, #136.
 
-Placeholder package. When the first feature needs them, add next to `index.tsx`:
-`useUploadBatch.hook.ts` (state and event handlers, no JSX), `uploadBatch.service.ts` (the backend routes it calls, through `utils/http.ts`) and `sub-components/`. Copy the shape of `../../health/HealthBadge/` (added in PBI-044.8).
+Batch upload: checks in the browser, one access level, a version date, per-file status and retry. File bytes go to the signed Storage URL, never through our server.

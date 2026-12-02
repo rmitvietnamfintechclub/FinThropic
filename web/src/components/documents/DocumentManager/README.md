@@ -1,6 +1,5 @@
 # DocumentManager
 
-Owner: Frontend 3. PBI-023.
+Owner: Frontend 3. PBI-023.1 (#136).
 
-Placeholder package. When the first feature needs them, add next to `index.tsx`:
-`useDocumentManager.hook.ts` (state and event handlers, no JSX), `documentManager.service.ts` (the backend routes it calls, through `utils/http.ts`) and `sub-components/`. Copy the shape of `../../health/HealthBadge/` (added in PBI-044.8).
+The documents list: search, filters, versions, change access, delete with confirm and retry. It refreshes itself while a file is processing.

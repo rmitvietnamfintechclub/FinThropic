@@ -1,0 +1,377 @@
+# FinThropic theme
+
+Version 1.32, 2 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+
+**Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
+
+## Main colours
+
+| Token | Value | Share | Used for |
+| --- | --- | --- | --- |
+| White | `#FFFFFF` | 60% | Page background |
+| Gold | `#E4B550` | 30% | Cards and panels; gold text on navy only |
+| Navy | `#020D65` | 10% | Buttons only |
+
+The shares describe the overall look. A single screen does not need to hit them exactly: a dense admin table or a long answer stays mostly white.
+
+## Rules for gold and navy
+
+1. **Never put gold text on white, or white text on gold.** The contrast is 1.9:1, and normal text needs 4.5:1.
+2. **Gold is a surface.** Cards, panels, selected items and highlights are gold with ink text on top.
+3. **Gold text appears only on navy**, which means on a navy button (8.83:1).
+4. **Navy is for buttons only.** It is not used for text, links, headings, borders, icons outside buttons or focus outlines.
+5. **Long content stays on white:** chat answers, tables, forms and the privacy notice. Gold frames or sits beside them.
+6. **A gold edge is not enough to identify a control** (1.9:1 against white). Inputs and outline buttons use a darker border.
+
+### Exception: the club name on the welcome page (Frontend 3)
+
+"RMIT Vietnam FinTech Club" is written on the white page beside the mark in the header only, coloured like the club logo:
+
+| Part | Colour |
+| --- | --- |
+| RMIT Vietnam | Ink `#171717` |
+| Fin | Gold `#E4B550` |
+| Tech Club | Navy `#020D65` |
+
+Weight 700, no background block.
+
+Size 18 px on one line; 14 px on two lines below 640 px. The large copy in the hero was removed.
+
+**Clear glass header** (adapted from React Bits `GlassSurface.tsx`):
+
+| Part | Value |
+| --- | --- |
+| Shape | floating bar, 8 px from the edges on phones, 12 to 16 px above 640 px; 24 px radius |
+| Tint | white at 12%, **no gold** |
+| Frost | 12 px blur; Chrome and Edge also bend the backdrop at the edges (6 px blur there) |
+| Light | white sheen, rim from white to a faint ink edge, soft shadow |
+| Date and time | white at 55% in a thin-bordered pill |
+
+Safari and Firefox show frosted glass without the bending. The header scrolls away with the page, so little passes behind it. A solid gold bar, a fully transparent header and gold-tinted glass were tried and replaced. **Do not add gold to the header again without a new decision.** This is a second exception to "no gradients" and "no shadows on cards".
+
+This breaks rules 1 and 4 for this name only. The small gold "Fin" in the header is the hardest part to read. Gold on white is **1.9:1**. WCAG does not apply its contrast minimum to text that is part of a logo or brand name; whether this line counts is a judgement, so check it in the accessibility review. Do not use gold or navy text anywhere else, apart from the headline below.
+
+### Exception: the welcome headline (Frontend 3)
+
+| Line | Coloured word | Colour | Rest of the line |
+| --- | --- | --- | --- |
+| Ask FinThropic | Ask | Navy `#020D65` | Ink |
+| Get answers | Get | Gold `#E4B550` | Ink |
+| From justify sources | From | Ink (black) | Ink |
+
+**Masked Heading:** the headline is adapted from React Bits (`MaskedHeading.tsx`). Letters are windows onto moving bands in shades of their colour:
+
+| Fill | Base | Light band | Deep band |
+| --- | --- | --- | --- |
+| Navy | `#020D65` | `#3D63F0` | `#000533` |
+| Gold | `#E4B550` | `#F6CF6A` | `#9A6508` |
+| Ink | `#171717` | `#4A5290` | `#000000` |
+
+Weight 700. The bands drift by about 26 px and lean up to 24 px away from the pointer. Reduced motion keeps them still. Before the mask is ready, and without script, it is plain coloured text. It does not use GSAP, so the original's entrance effects are not included; it slides in like the other blocks.
+
+"Get" in gold on white is **1.9:1**. That fails even the 3:1 minimum for large text, and a headline is not covered by the brand-name exemption: expect an accessibility audit to flag it. The hero's gold pointer trail can also pass behind the word and hide it for a moment. **Open:** a darker gold for text, or ink.
+
+## Supporting colours (default)
+
+Text, input borders and states cannot be built from the three main colours alone.
+
+| Token | Value | Used for | Allowed on |
+| --- | --- | --- | --- |
+| Ink | `#171717` | Body text, headings, links, icons, focus outline | White, gold |
+| Ink muted | `#525252` | Help text, timestamps, captions | White. On gold only for large text (4.1:1) |
+| Control border | `#737373` | Borders of inputs and outline buttons | White |
+| Divider | `#E5E5E5` | Decorative lines and white card edges | White |
+| Divider on gold | `#171717` at 20% opacity | Decorative lines inside gold cards | Gold |
+| Error | `#B91C1C` | Error text and icons, destructive buttons | White only (3.4:1 on gold fails) |
+| Success | `#166534` | Success text and icons | White |
+
+There is no warning colour: an amber would be too close to the gold. A warning uses an icon, ink text and a clear label. Colour never carries meaning alone.
+
+## Contrast
+
+| Text on background | Ratio | Result for normal text |
+| --- | --- | --- |
+| Ink on white | 17.93:1 | Pass |
+| Ink on gold | 9.41:1 | Pass |
+| White on navy | 16.83:1 | Pass |
+| Gold on navy | 8.83:1 | Pass |
+| Ink muted on white | 7.81:1 | Pass |
+| Error on white | 6.47:1 | Pass |
+| White on error | 6.47:1 | Pass |
+| Success on white | 7.13:1 | Pass |
+| Control border on white | 4.74:1 | Pass (borders need 3:1) |
+| Gold on white, white on gold | 1.9:1 | **Fail** |
+| Ink muted on gold | 4.1:1 | **Fail** for normal text. Pass for large text only (24 px and up; needs 3:1), as in the About statement |
+| Error on gold | 3.4:1 | **Fail** |
+
+## Typography (default)
+
+One family: **Geist**, already loaded by the app. Geist Mono is only for code inside answers. Both come from `next/font/google`, and Geist includes a Vietnamese subset. Check Vietnamese accents on screen when a Vietnamese screen is built.
+
+| Style | Phone (360) | Desktop (1280) | Weight | Line height |
+| --- | --- | --- | --- | --- |
+| Display (welcome headline) | 32 px | 48 px | 600 | 1.15 |
+| Page title | 24 px | 30 px | 600 | 1.25 |
+| Section title | 18 px | 20 px | 600 | 1.35 |
+| Body | 16 px | 16 px | 400 | 1.6 |
+| Large body (introductions) | 16 px | 18 px | 400 | 1.6 |
+| Small (help, meta) | 14 px | 14 px | 400 | 1.5 |
+| Button and label | 14 to 16 px | 14 to 16 px | 500 | 1.25 |
+
+- Sentence case everywhere. No all-capital labels.
+- Reading text is at most about 70 characters wide.
+- Line height stays at 1.5 or more for body text, so stacked Vietnamese accents have room.
+- Input text is at least 16 px, so phones do not zoom on focus.
+
+## Spacing, shape and depth (default)
+
+Style: **clean and minimal**.
+
+- **Spacing scale:** 4, 8, 12, 16, 24, 32, 48, 64 px.
+- **Page padding:** 16 px on phones, 32 px from 768 px.
+- **Radius:** the shadcn base `--radius: 0.625rem` (10 px) for buttons and inputs; 14 px for cards and panels.
+- **Borders:** 1 px. A gold card needs no border.
+- **Shadows:** none on cards. Only floating layers (dialog, menu, side sheet) have a shadow.
+- **Gradients:** none in the interface, except the button light, headline fill and header glass below. The gradient belongs to the logo.
+
+## Interaction and motion (default)
+
+- **Focus:** 2 px ink outline, 2 px offset, on every interactive element. Never remove it.
+- **Navy button hover:** 90% opacity.
+- **Disabled:** 50% opacity, and say why nearby when the reason is not obvious.
+- **Targets:** at least 44 by 44 px for touch.
+- **Motion in the product (chat, admin):** 150 to 200 ms, only to show what changed.
+- **Motion on the welcome page:**
+  - The logo intro plays first; reveals start when it ends.
+  - Blocks: fade and 16 to 48 px slide, 800 ms, `cubic-bezier(0.16, 1, 0.3, 1)`, once, on scrolling into view.
+  - Heading lines and words: slide up from a clip, 900 ms, `cubic-bezier(0.215, 0.61, 0.355, 1)`; lines 120 ms apart, words 35 ms apart.
+  - Liquid reveal: brush radius 143 px, soft edge, fading trail.
+- **Reduced motion:** no intro, no reveals, no brush trail. All content is visible at once.
+
+## Logo
+
+The centre of the welcome hero shows the **FinThropic logo** from the intro video. The header still uses the **FinTech Club mark**, whose gold and navy are exactly `#E4B550` and `#020D65`.
+
+| File in `web/public/brand/` | What it is | Used |
+| --- | --- | --- |
+| `finthropic-logo-reveal.mp4` | The orange-to-navy FinThropic logo, animated | The intro |
+| `finthropic-logo.png` | Its last frame, white removed (624 x 477) | Centre of the welcome hero, floating |
+| `fintech-club-mark.png` | Club mark only, transparent (167 x 167) | Header |
+| `fintech-club-logo.png` | Club mark and "FINTECH CLUB", transparent | Not used now |
+| `docs/design/assets/fintech-club-logo-original.png` | The club logo original, added by Frontend 3. Not served by the app | Source only |
+
+- The logo keeps its own colours (orange and navy). They are not interface colours.
+- **Hero size (width):** 36 rem (576 px) from 1280 px, 28 rem from 1024 px, 24 rem from 640 px, and up to 18 rem on phones. The 624 px source is now shown near its full width, so it is soft on high-density screens.
+- It was cut from a 1280 x 720 video. An SVG or large PNG would be sharper on high-density screens.
+- Do not redraw or trace either logo.
+- A **one-colour white version on gold** appears only in the hero's pointer reveal.
+- The product name in interface text is **FinThropic**; the header shows the club name instead.
+- **Open:** two marks still share the page (FinThropic in the hero, club mark elsewhere). The hero artwork spells it "Finthropic", next to "FinThropic" in text. Choose one identity and spelling.
+
+### Floating logo
+
+| Part | Value |
+| --- | --- |
+| Perspective | 900 px |
+| Cycle | 6 s, ease in and out, endless |
+| Movement | from 10 px below to 14 px above rest |
+| Tilt | Y from -13 to 13 degrees, X from 5 to -3 degrees |
+| Thickness | five darker copies (62% brightness), 3 px apart |
+| Ground shadow | shrinks to 76% and fades as the logo rises |
+| Reduced motion | no movement; a slight fixed tilt keeps the depth |
+
+## No background word
+
+**No large "FINTHROPIC" watermark** in the hero or footer. The name in the floating logo is enough. With it gone, the gold-on-white rule has no exception.
+
+## Shapes on the welcome page
+
+- **Pills** (fully round) for buttons and tags on the welcome page; other screens keep the 10 px radius.
+
+## React Bits components (welcome page)
+
+From [reactbits.dev](https://reactbits.dev), copied into `web/src/common/ui/`, or into the package of the one page that uses them. Licence: MIT + Commons Clause (`THIRD_PARTY_NOTICES.md`). It adds no package.
+
+**Specular Button** (`SpecularButton.tsx`): every button on the welcome page.
+
+| Setting | Value |
+| --- | --- |
+| Body | solid navy `#020D65`, white text and icons, pill, no shadow |
+| Rim light | gold `#E4B550`; resting edge `#4A5290` |
+| Light | brighter near the pointer; 0.65 at rest, 1.2 intensity, 1.6 px; never spins by itself |
+| Size | 48 px high (the only button left on the page is Sign in) |
+| Focus | 2 px ink outline |
+| Reduced motion | the light does not follow the pointer |
+| No WebGL 2 | plain navy button |
+
+A Spotlight Card was used for a hero information card and removed with it. The button light is a gradient effect. On chat screens, an animated component needs the measurements of ADR 0021 before it is added (Prompt Bar and Thought Line have them).
+- Section blocks (hero bottom, gold About top): 32 px radius.
+
+## Dark mode
+
+Part of "Appearance" below (Frontend 3). It covers the chat and admin pages; the welcome, sign-in and privacy notice pages stay light, and the logo video is only shown with them. The Project Leader accepted dark mode and the theme colours on 2 December 2026 (ADR 0021).
+
+## Appearance
+
+A signed-in person chooses it in Settings. It is **saved in the browser** (not on the account), so people sharing a browser share it. `<AppearanceScope />` puts it on `<html>` on pages that follow it (`/chat` and `/admin`), and removes it on leaving. `public/brand/appearance-gate.js` applies it before the first paint. The colours are in `globals.css`.
+
+| Token | Light | Dark | Used for |
+| --- | --- | --- | --- |
+| `surface` | #FFFFFF | #1A1A1A | page, panels, dialogs |
+| `ink` / `ink-muted` | #171717 / #525252 | #E6E6E6 / #B0B0B0 | text |
+| `on-gold` | #171717 | #171717 | text on the "gold" surfaces |
+| `on-navy` | #FFFFFF | #FFFFFF | text on buttons |
+| `danger` | #B91C1C | #F87171 | error text and borders |
+| neutral 50 to 500 | Tailwind | #202020, #282828, #333333, #444444, #868686 | hovers, dividers, control borders |
+
+| Theme colour | "Gold" surfaces | Buttons, light | Buttons, dark |
+| --- | --- | --- | --- |
+| Club (default) | #E4B550 | #020D65 | #4355C9 |
+| Ocean | #A5D8F3 | #075985 | #0369A1 |
+| Forest | #B7E4C7 | #14532D | #15803D |
+| Plum | #E9D5FF | #581C87 | #8B3FD1 |
+
+- **Toasts:** a dark card in both modes (#171717, and #333333 with a grey edge in dark mode), with white text. They must not use `ink`, which turns light in dark mode.
+- **Logo:** it has dark parts, so in dark mode it sits on a small white tile.
+- **Dark mode is softened (Frontend 3):** the page is a deep grey, between near-black and mid grey, and every "gold" and button colour is shown at **85%, mixed with the page colour**, so it does not dazzle. The table gives the colour before mixing. Text on them stays at full strength.
+- In chat code use these tokens, never `bg-white` or `text-white` on a button.
+- The three other theme colours are an exception to the club's three colours, only when a person chooses them. The default stays the club's.
+- **Corners, Square:** radii become small, pill buttons and fields too; round pictures stay round.
+- **Text size, Large:** the root size becomes 112.5%.
+- **Not measured yet:** contrast of these colours in the browser.
+
+## Tokens in code
+
+Defined in `web/src/app/globals.css`. Use these Tailwind classes; do not type colour values in components.
+
+| Token | CSS variable | Example classes |
+| --- | --- | --- |
+| Gold | `--color-brand-gold` | `bg-brand-gold`, `text-brand-gold` (on navy only) |
+| Navy | `--color-brand-navy` | `bg-brand-navy` |
+| Ink | `--color-ink` | `text-ink`, `outline-ink` |
+| Ink muted | `--color-ink-muted` | `text-ink-muted` |
+
+White uses Tailwind's `bg-white`. Add the other supporting colours as tokens when the first screen needs them.
+
+The tokens are **additive**: the shadcn variables (`--primary`, `--card` and the rest) are unchanged, so existing screens look the same. Moving shadcn to this theme is a later, app-wide change that touches shared UI (Frontend 2's folder).
+
+## Approval
+
+Two existing rules affect this theme:
+
+- #210 and #211 require wireframes in **greyscale with no brand colours**. Wireframes stay greyscale; the theme is applied to the built screens.
+- ADR 0006 left the theme decision open (PBI-046.1, revisit with PBI-043). ADR 0021 (accepted 2 December 2026) allows dark mode and the four theme colours; the brand colours themselves still need the agreement below.
+
+Get the Project Leader's agreement before a pull request applies this theme. A lasting theme decision may need an ADR.
+
+## Open decisions
+
+| Question | Current default |
+| --- | --- |
+| Text colour: ink or navy? | Ink, which keeps navy for buttons only |
+| Large gold cards: solid or a pale tint? | Solid `#E4B550`; long content stays on white |
+| Navy for links, selected items, focus? | No: buttons only |
+| Style direction | Clean and minimal |
+| One identity: club mark or FinThropic mark; spelling | FinThropic logo in the hero, club mark elsewhere |
+| A vector or large FinThropic logo | PNG cut from the video |
+| A pause control for the floating logo | None; it stops for reduced motion only |
+
+## Sling Button (sign-in page only)
+
+Adapted from React Bits (`components/auth/SignIn/sub-components/SlingButton.tsx`); no added package.
+
+| Part | Value |
+| --- | --- |
+| Pad | 64 px circle, navy `#020D65`, white icon |
+| Ring around it | pale gold `#F6EAD0`; a gold arc grows as you pull |
+| Bands | `#4A5290`, turning gold |
+| Pull | arms at 44 px, never past 120 px, springs back; gold dots fly the other way |
+| Arrow | points right at rest; while pulled, turns to point at the middle of the ring, then eases back (360 ms) |
+| Words under it | "Sign in" only |
+| Use | click, tap or Enter submits as usual; pull and release also submits |
+| Reduced motion | no dots, no spring; the pad returns at once |
+| Focus | 2 px ink outline outside the ring |
+
+The welcome page keeps the Specular Button.
+
+## Sign-in progress logo
+
+| Part | Value |
+| --- | --- |
+| Empty | the logo as a black silhouette at 10% (depth layers 3%) |
+| Fill | full colour rising from the bottom: 0%, 50%, 100% of the logo's height |
+| Level | eases to its new height in about 1.4 s; instant with reduced motion |
+| Surface | two waves moving against each other, 1.8% of the height when calm and up to 3.6% while rising; a second wave at 45% opacity sits 1.4% higher |
+| Flow | pale wave-shaped bands (white, 28%) drift sideways every 3.6 s inside the colour, also when full |
+| Reduced motion | flat surface, no drifting bands |
+| Width | 10 rem on phones, 14 rem from 640 px, 28 rem from 1024 px, 36 rem from 1280 px |
+
+The welcome logo has no empty state.
+
+## Buttons on the privacy notice
+
+**Accept** is the navy Specular Button. **Decline** is its secondary look: white body, ink text, grey `#737373` edge, same gold light and size, so declining is as easy as accepting. **Here the specular light shows only on the button under the pointer** (Frontend 3): none at rest and none on a nearby button. At rest, Accept is plain navy and Decline is white with its grey edge. Elsewhere the light also glows at rest and reacts to a nearby pointer. The placeholder label is gold with ink text.
+
+## Toasts (all pages)
+
+Adapted from React Bits Swipe Toast (`common/ui/toast/`); no added package.
+
+| Part | Value |
+| --- | --- |
+| Card | ink `#171717`, white title, extra lines white at 75%, 12 px radius, soft shadow, 356 px wide |
+| Icons | error `#FCA5A5`, information gold `#E4B550`, success `#86EFAC` (light tints, for the dark card) |
+| Time line | 2 px gold, burning down; pauses with the timer |
+| Motion | slides up in 400 ms, down on close; reduced motion fades only |
+
+## Shared by the guest pages
+
+The pieces used by both the welcome and sign-in pages live in `web/src/common/ui/brand/`: the glass header, the three-colour club name, the floating logo, the slide-in reveals (`brand.css`), the button look and the headline artwork.
+
+**Form fields:** 48 px high, white, control border, 16 px text, ink focus outline; errors in the error colour under the field.
+
+## Chat
+
+- **White:** the page, the answers, the panels and the question box.
+- **Gold, with ink text:** the question bubble, the open conversation, the source card, the "switched off" line and the chosen rating.
+- **Navy, buttons only:** send and stop, "New chat", and the citation chips. Chips have white text and a gold document icon, so they look pressable and differ from the gold question; a gold ring marks the open one.
+- **Red:** the border and icon of an error note, and the Delete button in its dialog. Words and an icon go with it.
+- **Prompt Bar** (React Bits, adapted): round white box, control border, ink outline when focused.
+- **Thought Line** (React Bits, adapted): ink, no gold on white; with reduced motion nothing moves.
+
+## Changes
+
+| Date | Change |
+| --- | --- |
+| 2026-12-01 | Version 1.0: main colours, supporting colours, type, spacing, motion, code tokens |
+| 2026-12-01 | Version 1.1: FinTech Club logo, watermark exception, welcome-page shapes and motion |
+| 2026-12-01 | Version 1.2: the floating 3D FinThropic logo replaces the club logo in the hero |
+| 2026-12-01 | Version 1.3: background watermark removed; unused card and word-band styles removed |
+| 2026-12-01 | Version 1.4: About on the gold block; muted ink allowed there for large text only |
+| 2026-12-01 | Version 1.5: Specular Button and Spotlight Card; large three-colour club name |
+| 2026-12-01 | Version 1.6: the three-colour club name also replaces "FinThropic" in the header |
+| 2026-12-01 | Version 1.7: club name in the header only; new headline with navy, gold and ink first words |
+| 2026-12-01 | Version 1.8: gold header bar with white pills |
+| 2026-12-01 | Version 1.9: Masked Heading style for the headline |
+| 2026-12-01 | Version 1.10: header is transparent |
+| 2026-12-01 | Version 1.11: gold glass header |
+| 2026-12-01 | Version 1.12: hero card and Spotlight Card removed; larger floating logo |
+| 2026-12-01 | Version 1.13: gold removed from the glass header |
+| 2026-12-01 | Version 1.14: shared brand pieces and form fields |
+| 2026-12-01 | Version 1.15: Sling Button for sign-in |
+| 2026-12-01 | Version 1.16: sign-in progress logo |
+| 2026-12-01 | Version 1.17: water fill from the bottom |
+| 2026-12-01 | Version 1.18: Swipe Toast |
+| 2026-12-01 | Version 1.19: secondary Specular Button for Decline |
+| 2026-12-01 | Version 1.20: on the privacy notice, the light shows on hover only |
+| 2026-12-01 | Version 1.21: chat colours, Prompt Bar and Thought Line |
+| 2026-12-01 | Version 1.22: citation chips are navy with a document icon |
+| 2026-12-01 | Version 1.23: Prompt Bar keeps its original colours |
+| 2026-12-01 | Version 1.24: Prompt Bar back to white and navy; no exception |
+| 2026-12-01 | Version 1.25: appearance choices and dark mode for the chat |
+| 2026-12-01 | Version 1.26: softer dark mode: grey page, gold and buttons at 85% |
+| 2026-12-01 | Version 1.27: dark mode a little darker |
+| 2026-12-01 | Version 1.28: appearance also covers the admin pages |
+| 2026-12-01 | Version 1.29: logo on a white tile in dark mode |
+| 2026-12-01 | Version 1.30: one-page components moved into their packages; no motion at all in Thought Line with reduced motion |
+| 2026-12-02 | Version 1.31: toasts stay dark in dark mode |
+| 2026-12-02 | Version 1.32: ADR 0021 accepted: animated chat components need its measurements; dark mode and theme colours agreed |

@@ -89,3 +89,10 @@ describe("chatAnswerDtoSchema", () => {
     ).toBe(false);
   });
 });
+
+describe("a citation says where it points", () => {
+  it("is refused with neither a page nor a label", () => {
+    const citations = [{ number: 1, chunkId: CHUNK_ID, documentName: "Club handbook" }];
+    expect(chatAnswerDtoSchema.safeParse({ ...answered, citations }).success).toBe(false);
+  });
+});

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { HealthDto } from "@/contracts/health.dto";
-import { fetchHealth } from "./health.service";
+import { fetchHealth } from "../services/health.service";
 
 // Hook: state and effects for this package. Calls the service, never fetch directly.
 export function useHealth(deep = false) {

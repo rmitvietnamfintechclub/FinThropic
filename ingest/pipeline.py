@@ -7,7 +7,8 @@ import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from ai.embedder import EmbeddingError
+from ai.embedder import EmbeddingError, configured_embedding_model
+from config import PIPELINE_VERSION
 from models.chunk import Context
 from repositories.documents import DocumentWriter, RepositoryError, SupabaseDocumentWriter
 from steps.base import Step
@@ -15,7 +16,7 @@ from steps.chunk import ChunkStep
 from steps.embed import EmbedStep
 from steps.enrich import EnrichStep
 from steps.parse import ParserError, ParseStep
-from steps.store import NO_CHUNK_ERROR, StoreStep
+from steps.store import NO_CHUNK_ERROR, StoreStep, is_unchanged, sha256_file
 
 log = logging.getLogger("ingest")
 
@@ -24,15 +25,42 @@ def default_steps(writer: DocumentWriter | None = None) -> list[Step]:
     return [ParseStep(), ChunkStep(), EnrichStep(), EmbedStep(), StoreStep(writer)]
 
 
+def _target_embedding_model(steps: Sequence[Step]) -> str:
+    for step in steps:
+        target_model = getattr(step, "target_model", None)
+        if isinstance(target_model, str):
+            return target_model
+    return configured_embedding_model()
+
+
 def run(
     ctx: Context,
     steps: Sequence[Step] | None = None,
     writer: DocumentWriter | None = None,
 ) -> Context:
     active_writer = writer or SupabaseDocumentWriter()
-    active_writer.mark_processing(ctx.document_id)
+    active_steps = default_steps(active_writer) if steps is None else steps
+    if ctx.content_hash is None:
+        ctx.content_hash = sha256_file(ctx.path)
+    if ctx.content_hash is not None:
+        state = active_writer.get_document_state(ctx.document_id)
+        if is_unchanged(
+            state,
+            ctx.content_hash,
+            _target_embedding_model(active_steps),
+            PIPELINE_VERSION,
+        ):
+            log.info("skipped unchanged document=%s", ctx.document_id)
+            ctx.skipped = "unchanged"
+            return ctx
+    if not active_writer.mark_processing(ctx.document_id):
+        log.info("skipped already processing document=%s", ctx.document_id)
+        ctx.skipped = "processing"
+        return ctx
+    released = False
+    failure_error: str | None = None
     try:
-        for step in default_steps(active_writer) if steps is None else steps:
+        for step in active_steps:
             started = time.perf_counter()
             ctx = step.run(ctx)
             log.info(
@@ -41,9 +69,22 @@ def run(
                 ctx.document_id,
                 (time.perf_counter() - started) * 1000,
             )
+        released = True
     except (ParserError, EmbeddingError) as exc:
-        active_writer.mark_failed(ctx.document_id, str(exc))
+        failure_error = str(exc)
         raise
+    except BaseException:
+        failure_error = "the file could not be read"
+        raise
+    finally:
+        if not released:
+            try:
+                active_writer.mark_failed(
+                    ctx.document_id,
+                    failure_error or "the file could not be read",
+                )
+            except Exception:  # noqa: BLE001 - never mask the original exception
+                log.exception("could not mark failed document=%s", ctx.document_id)
     return ctx
 
 
@@ -85,19 +126,19 @@ def run_batch(
             items.append(BatchItem(document_id, "failed", str(exc)))
         except Exception:  # noqa: BLE001 - one bad file must never stop the batch
             log.exception("unexpected failure document=%s", document_id)
-            try:
-                active_writer.mark_failed(document_id, "the file could not be read")
-            except Exception:  # noqa: BLE001 - a failed status write must not stop the batch
-                log.exception("could not mark failed document=%s", document_id)
             items.append(BatchItem(document_id, "failed", "the file could not be read"))
         else:
-            if finished.chunks:
+            if finished.skipped == "unchanged":
+                items.append(BatchItem(document_id, "ready"))
+            elif finished.skipped == "processing":
+                items.append(BatchItem(document_id, "skipped"))
+            elif finished.chunks:
                 items.append(BatchItem(document_id, "ready"))
             else:
                 # StoreStep already wrote NO_CHUNK_ERROR; count it, never write twice.
                 items.append(BatchItem(document_id, "failed", NO_CHUNK_ERROR))
     done = sum(1 for item in items if item.status == "ready")
-    failed = len(items) - done
+    failed = sum(1 for item in items if item.status == "failed")
     if batch_id is not None:
         try:
             active_writer.record_batch_progress(batch_id, done, failed)

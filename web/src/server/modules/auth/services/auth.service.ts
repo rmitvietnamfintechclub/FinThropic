@@ -1,7 +1,6 @@
 import "server-only";
 import type { ProfileRepository } from "@/server/modules/accounts";
 import { ROLES } from "../constants/auth.constants";
-import { AuthError } from "../errors";
 import type { AuthService, Role, Session, SessionRepository } from "../interfaces/auth.interface";
 import { readBearerToken } from "../validators/bearer.validator";
 
@@ -32,12 +31,5 @@ export class DefaultAuthService implements AuthService {
     if (!isRole(profile.role)) return null;
 
     return { userId, role: profile.role, accessToken };
-  }
-
-  async requireRole(request: Request, allowed: Role[]): Promise<Session> {
-    const session = await this.getSession(request);
-    if (!session) throw new AuthError(401);
-    if (!allowed.includes(session.role)) throw new AuthError(403);
-    return session;
   }
 }

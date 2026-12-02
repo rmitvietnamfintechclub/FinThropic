@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { ProfileRepository, StoredProfile } from "@/server/modules/accounts";
-import { AuthError } from "../errors";
 import type { SessionRepository } from "../interfaces/auth.interface";
 import { DefaultAuthService } from "./auth.service";
 
@@ -63,27 +62,5 @@ describe("DefaultAuthService.getSession", () => {
   it("is null for a role the app does not know", async () => {
     const { auth } = service({ profile: { userId: "u1", role: "superuser", status: "active" } });
     await expect(auth.getSession(signedIn)).resolves.toBeNull();
-  });
-});
-
-describe("DefaultAuthService.requireRole", () => {
-  it("returns the session when the role is allowed", async () => {
-    const { auth } = service({ profile: { userId: "u1", role: "admin", status: "active" } });
-    await expect(auth.requireRole(signedIn, ["admin"])).resolves.toMatchObject({ role: "admin" });
-  });
-
-  it("throws 401 unauthorized when there is no session", async () => {
-    const { auth } = service();
-    await expect(auth.requireRole(anonymous, ["admin"])).rejects.toMatchObject({
-      status: 401,
-      code: "unauthorized",
-    });
-  });
-
-  it("throws 403 forbidden when the role is not allowed", async () => {
-    const { auth } = service();
-    const error = await auth.requireRole(signedIn, ["admin"]).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(AuthError);
-    expect(error).toMatchObject({ status: 403, code: "forbidden" });
   });
 });

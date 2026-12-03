@@ -4,17 +4,10 @@
   "dirty": false,
   "createdAt": "2026-12-03T08:17:35.530Z",
   "mode": "gateway",
-  "embedder": "gateway",
-  "model": "google:gemini-embedding-001@768",
   "promptVersion": "answer-v1",
   "models": {
     "embedding": "google:gemini-embedding-001@768",
     "chat": "google:gemini-3.5-flash-lite"
-  },
-  "chunking": {
-    "targetTokens": 300,
-    "overlapRatio": 0.2,
-    "pipelineVersion": "v3"
   },
   "embeddings": {
     "fromCache": 5424,
@@ -24,15 +17,6 @@
   "questionCount": 50,
   "answerableCount": 40,
   "noAnswerCount": 10,
-  "ranking": {
-    "answerableCount": 40,
-    "recallAt": {
-      "@1": 0.2,
-      "@5": 0.725,
-      "@6": 0.725
-    },
-    "mrr": 0.3833333333333334
-  },
   "top1": {
     "answerable": {
       "count": 40,
@@ -56,8 +40,8 @@
   "metrics": {
     "correctAnswers": {
       "correct": 0,
-      "evaluable": 2,
-      "rate": 0
+      "rate": 0,
+      "evaluable": 2
     },
     "correctCitations": {
       "correct": 29,
@@ -68,8 +52,8 @@
     },
     "correctFallbacks": {
       "correct": 8,
-      "noAnswerCount": 10,
       "rate": 0.8,
+      "noAnswerCount": 10,
       "falseFallbackCount": 2
     },
     "ranking": {
@@ -135,7 +119,7 @@
   },
   "latencyMs": {
     "min": 378,
-    "median": 844,
+    "median": 842,
     "p95": 1375,
     "max": 1753
   }

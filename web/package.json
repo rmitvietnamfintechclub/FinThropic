@@ -15,6 +15,7 @@
     "arch": "depcruise src --config .dependency-cruiser.cjs",
     "check:bundle": "bun scripts/check-bundle-secrets.ts",
     "eval": "bun --conditions=react-server src/server/eval/run.ts",
+    "eval:baseline": "bun --conditions=react-server src/server/eval/baseline.ts",
     "eval:rescore": "bun --conditions=react-server src/server/eval/rescore.ts",
     "eval:compare": "bun --conditions=react-server src/server/eval/compare.ts",
     "eval:retrieval": "bun --conditions=react-server src/server/eval/retrieval/run.ts",

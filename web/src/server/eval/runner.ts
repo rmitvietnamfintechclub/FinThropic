@@ -1,6 +1,6 @@
 import "server-only";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
-import { createRagSteps, runPipeline, type RagChunk } from "@/server/modules/chat";
+import { createRagSteps, runPipeline, type RagChunk, type RagContext } from "@/server/modules/chat";
 import type { SearchRepository } from "@/server/modules/documents";
 import { matchesGold, type EvalChunkRow, type EvalGold, type EvalQuestionRow } from "./inputs";
 import {
@@ -42,6 +42,13 @@ export interface EvalQuestionResult {
   typedWithoutDiacritics?: boolean;
   expectedAnswer: string | null;
   expectedFacts: string[];
+  rewritten: boolean;
+  rewrittenQuestion: string | null;
+  modelCalls: number;
+  rewriteModelCalls: number;
+  generateModelCalls: number;
+  rewriteLatencyMs: number;
+  totalLatencyMs: number;
   firstHitRank: number | null;
   vectorHitRank: number | null;
   keywordHitRank: number | null;
@@ -64,11 +71,24 @@ export interface EvalQuestionResult {
   timings: Record<string, number>;
 }
 
+export interface EvalRewriteStats {
+  rewrittenCount: number;
+  totalModelCalls: number;
+  rewriteModelCalls: number;
+  generateModelCalls: number;
+  totalRewriteMs: number;
+  avgRewriteMs: number;
+  totalDurationMs: number;
+  avgDurationMs: number;
+}
+
 export interface EvalRunSummary {
   chunkCount: number;
   questionCount: number;
   answerableCount: number;
   noAnswerCount: number;
+  rewriteEnabled: boolean;
+  rewriteStats: EvalRewriteStats;
   metrics: EvalMetricsReport;
   questions: EvalQuestionResult[];
 }
@@ -77,6 +97,8 @@ export interface EvalRunnerDeps {
   embedder: Embedder;
   languageModel: LanguageModel;
   searchRepository?: SearchRepository;
+  /** Whether to include `rewriteFollowUp` in the RAG pipeline (default: `true`). */
+  rewrite?: boolean;
 }
 
 function toGoldCandidate(
@@ -130,16 +152,51 @@ export async function runEvaluation(
   }
 
   const activeRepository = searchRepository;
-  const steps = createRagSteps({
+  const rewriteEnabled = deps.rewrite ?? true;
+  let activeModelCalls = 0;
+  let currentRewriteCalls = 0;
+  let currentGenerateCalls = 0;
+  const trackedLanguageModel: LanguageModel = {
+    async generate(input) {
+      activeModelCalls += 1;
+      return deps.languageModel.generate(input);
+    },
+  };
+  const baseSteps = createRagSteps({
     embedder: deps.embedder,
     getSearchRepository: () => activeRepository,
-    languageModel: deps.languageModel,
+    languageModel: trackedLanguageModel,
   });
+  const steps = baseSteps
+    .filter((step) => rewriteEnabled || step.name !== "rewriteFollowUp")
+    .map((step) => ({
+      name: step.name,
+      async run(ctx: RagContext): Promise<RagContext> {
+        const before = activeModelCalls;
+        const next = await step.run(ctx);
+        const delta = activeModelCalls - before;
+        if (step.name === "rewriteFollowUp") {
+          currentRewriteCalls += delta;
+        } else if (step.name === "generate") {
+          currentGenerateCalls += delta;
+        }
+        return next;
+      },
+    }));
 
   const results: EvalQuestionResult[] = [];
   try {
     for (const question of questions) {
-      const ctx = await runPipeline({ question: question.question, history: [] }, steps);
+      const callsBefore = activeModelCalls;
+      currentRewriteCalls = 0;
+      currentGenerateCalls = 0;
+      const started = performance.now();
+      const ctx = await runPipeline(
+        { question: question.question, history: question.history ?? [] },
+        steps,
+      );
+      const totalLatencyMs = Math.round(performance.now() - started);
+      const modelCalls = activeModelCalls - callsBefore;
       const vectorMatches = ctx.vectorMatches ?? [];
       const keywordMatches = ctx.keywordMatches ?? [];
 
@@ -208,6 +265,13 @@ export async function runEvaluation(
         typedWithoutDiacritics: question.typedWithoutDiacritics,
         expectedAnswer,
         expectedFacts,
+        rewritten: ctx.rewritten !== undefined,
+        rewrittenQuestion: ctx.rewritten ?? null,
+        modelCalls,
+        rewriteModelCalls: currentRewriteCalls,
+        generateModelCalls: currentGenerateCalls,
+        rewriteLatencyMs: ctx.timings.rewriteFollowUp ?? 0,
+        totalLatencyMs,
         firstHitRank,
         vectorHitRank: goldHitRank(vectorMatches, question.gold, chunkById),
         keywordHitRank: goldHitRank(keywordMatches, question.gold, chunkById),
@@ -232,11 +296,27 @@ export async function runEvaluation(
   }
 
   const metrics = computeEvalMetrics(results);
+  const count = results.length;
+  const totalRewriteMs = results.reduce((sum, r) => sum + r.rewriteLatencyMs, 0);
+  const totalDurationMs = results.reduce((sum, r) => sum + r.totalLatencyMs, 0);
+  const rewriteStats: EvalRewriteStats = {
+    rewrittenCount: results.filter((r) => r.rewritten).length,
+    totalModelCalls: results.reduce((sum, r) => sum + r.modelCalls, 0),
+    rewriteModelCalls: results.reduce((sum, r) => sum + r.rewriteModelCalls, 0),
+    generateModelCalls: results.reduce((sum, r) => sum + r.generateModelCalls, 0),
+    totalRewriteMs,
+    avgRewriteMs: count === 0 ? 0 : Math.round(totalRewriteMs / count),
+    totalDurationMs,
+    avgDurationMs: count === 0 ? 0 : Math.round(totalDurationMs / count),
+  };
+
   return {
     chunkCount: chunks.length,
-    questionCount: results.length,
+    questionCount: count,
     answerableCount: metrics.ranking.answerableCount,
-    noAnswerCount: results.length - metrics.ranking.answerableCount,
+    noAnswerCount: count - metrics.ranking.answerableCount,
+    rewriteEnabled,
+    rewriteStats,
     metrics,
     questions: results,
   };

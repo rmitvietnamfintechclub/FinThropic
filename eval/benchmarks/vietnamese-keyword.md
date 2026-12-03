@@ -29,7 +29,6 @@ We also verified controlled Vietnamese matching (`"kinh phi"` vs `"kinh phí"` a
 - **PostgreSQL / Supabase support (`pg_trgm` vs `PGroonga`):**
   - `pg_trgm` is a core PostgreSQL contrib extension supported on both Supabase (`PostgreSQL 17` in `supabase/config.toml`) and `@electric-sql/pglite` (`0.6.1`).
   - `PGroonga` is supported as an extension on Supabase (`PostgreSQL 15` and `17`), **but** its default normalizers (`NormalizerAuto`, `NormalizerNFKC150`) perform NFKC folding without stripping Vietnamese diacritics (requiring `unaccent` pre-processing anyway), and `PGroonga` is **not** included in `@electric-sql/pglite` `0.6.1`. Adopting `PGroonga` would break the offline deterministic `PGlite` evaluation runner (`web/src/server/eval/sqlSearch.ts`).
-- **Local Supabase CLI check:** `supabase --version` (`3.4.0`) ran, while `docker` is absent in this environment; running `supabase test db` fails with `DbConnectError` (`dial error (connect ECONNREFUSED 127.0.0.1:54322)`).
 
 ## 3. Storage and Index Size Overhead (`5,374` Chunks)
 
@@ -108,4 +107,4 @@ Because `ts_rank(..., 32)` improved Dataset B (`55.0%/50.0% -> 95.0%/95.0%` `Rec
 | `ts_rank(..., 32)`                              | **30.0%** | **40.0%** |          20.0% | 67.5% (-5.0 pp) |          72.5% |        0.374 |
 | `ts_rank(..., 32)` + expanded stop words (`v2`) | **30.0%** | **42.5%** |          20.0% | 70.0% (-2.5 pp) |      **75.0%** |        0.383 |
 
-Changing `ts_rank_cd` to `ts_rank(..., 32)` immediately regresses Hybrid RRF `Recall@5` by `-5.0 pp` (`72.5% -> 67.5%`) on the official tuning set, while `ts_rank_cd(..., 33)` changes only `1` rank-`1` question (`20.0% -> 22.5%`, within the `[10%, 35%]` 95% Wilson CI) and leaves `Recall@5` and `Recall@6` unchanged (`72.5%`). With local Docker unavailable to verify a migration via `supabase test db`, keeping the baseline schema unchanged in `#150` is the safest evidence-backed choice.
+Changing `ts_rank_cd` to `ts_rank(..., 32)` immediately regresses Hybrid RRF `Recall@5` by `-5.0 pp` (`72.5% -> 67.5%`) on the official tuning set, while `ts_rank_cd(..., 33)` changes only `1` rank-`1` question (`20.0% -> 22.5%`, within the `[10%, 35%]` 95% Wilson CI) and leaves `Recall@5` and `Recall@6` unchanged (`72.5%`). Because neither `ts_rank(..., 32)` nor `ts_rank_cd(..., 33)` improves Hybrid RRF `Recall@5` on the official tuning set, keeping the baseline schema unchanged in `#150` is the evidence-backed choice.

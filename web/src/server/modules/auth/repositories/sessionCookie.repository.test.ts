@@ -81,9 +81,9 @@ function nextRequest(changes: CookieToSet[]) {
   return new Request("http://localhost/api/x", { headers: { cookie } });
 }
 
-describe("SupabaseSessionCookieRepository.refresh", () => {
-  afterEach(() => vi.useRealTimers());
+afterEach(() => vi.useRealTimers());
 
+describe("SupabaseSessionCookieRepository.refresh", () => {
   it("leaves a fresh session alone and never calls Supabase", async () => {
     const { repository, calls } = repositoryWith(async () => Response.json({}));
     const { cookies, changes } = jar(storedSession(3600));
@@ -152,6 +152,104 @@ describe("SupabaseSessionCookieRepository.refresh", () => {
     await vi.runAllTimersAsync();
     await refreshed;
     expect(calls.length).toBeGreaterThan(1);
+    expect(changes).toEqual([]);
+  });
+});
+
+describe("SupabaseSessionCookieRepository.signIn", () => {
+  const credentials = { email: "a@b.c", password: "test-only-password" };
+  const emptyJar = () => {
+    const changes: CookieToSet[] = [];
+    const cookies: SessionCookies = {
+      getAll: () => [],
+      setAll: (written) => changes.push(...written),
+    };
+    return { cookies, changes };
+  };
+
+  it("writes the session cookie and returns who signed in", async () => {
+    const session = storedSession(3600, "new");
+    const { repository, calls } = repositoryWith(async () => Response.json(session));
+    const { cookies, changes } = emptyJar();
+
+    await expect(repository.signIn(cookies, credentials)).resolves.toEqual({
+      userId: "u1",
+      accessToken: session.access_token,
+    });
+    expect(calls[0]).toContain("/auth/v1/token?grant_type=password");
+    await expect(readSessionCookie(nextRequest(changes))).resolves.toBe(session.access_token);
+    expect(changes[0]?.options).toMatchObject({ httpOnly: true, secure: true, sameSite: "lax" });
+  });
+
+  it("is null and writes nothing when Auth refuses the email and password", async () => {
+    const { repository } = repositoryWith(async () =>
+      Response.json(
+        { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" },
+        { status: 400 },
+      ),
+    );
+    const { cookies, changes } = emptyJar();
+    await expect(repository.signIn(cookies, credentials)).resolves.toBeNull();
+    expect(changes).toEqual([]);
+  });
+
+  it.each([
+    ["Auth throttles us (429)", 429],
+    ["Auth fails (500)", 500],
+  ])("throws when %s, so it is never mistaken for a wrong password", async (_case, status) => {
+    vi.useFakeTimers();
+    const { repository } = repositoryWith(async () =>
+      Response.json({ code: status, msg: "nope" }, { status }),
+    );
+    const signingIn = expect(repository.signIn(emptyJar().cookies, credentials)).rejects.toThrow(
+      "sign-in failed",
+    );
+    await vi.runAllTimersAsync();
+    await signingIn;
+  });
+
+  it("throws when Auth cannot be reached", async () => {
+    vi.useFakeTimers();
+    const { repository } = repositoryWith(async () => {
+      throw new TypeError("fetch failed");
+    });
+    const signingIn = expect(repository.signIn(emptyJar().cookies, credentials)).rejects.toThrow(
+      "sign-in failed",
+    );
+    await vi.runAllTimersAsync();
+    await signingIn;
+  });
+});
+
+describe("SupabaseSessionCookieRepository.signOut", () => {
+  it("removes the cookie and asks Auth to end this device's session", async () => {
+    const { repository, calls } = repositoryWith(async () => new Response(null, { status: 204 }));
+    const { cookies, changes } = jar(storedSession(3600));
+    await repository.signOut(cookies);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("/auth/v1/logout?scope=local");
+    expect(changes.length).toBeGreaterThan(0);
+    for (const change of changes) {
+      expect(change.value).toBe("");
+      expect(change.options.maxAge).toBe(0);
+    }
+  });
+
+  it("removes the cookie even when Auth cannot be reached, then throws", async () => {
+    const { repository } = repositoryWith(async () => {
+      throw new TypeError("fetch failed");
+    });
+    const { cookies, changes } = jar(storedSession(3600));
+    await expect(repository.signOut(cookies)).rejects.toThrow("sign-out failed");
+    expect(changes.length).toBeGreaterThan(0);
+    expect(changes.every((change) => change.options.maxAge === 0)).toBe(true);
+  });
+
+  it("does nothing without a session", async () => {
+    const { repository, calls } = repositoryWith(async () => new Response(null, { status: 204 }));
+    const changes: CookieToSet[] = [];
+    await repository.signOut({ getAll: () => [], setAll: (written) => changes.push(...written) });
+    expect(calls).toEqual([]);
     expect(changes).toEqual([]);
   });
 });

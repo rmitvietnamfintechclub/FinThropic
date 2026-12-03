@@ -56,4 +56,36 @@ export interface SessionRefresher {
 export interface SessionCookieRepository {
   /** Lets Supabase read the session cookie and refresh it if needed. Throws if Supabase fails. */
   refresh(cookies: SessionCookies): Promise<void>;
+  /**
+   * Signs in with Supabase Auth and writes the session cookie. Null when Auth refuses the email and
+   * password, for whatever reason (wrong password, no such email, no password set yet). Throws when
+   * Auth cannot answer or throttles us, so that is a 500 and never looks like a wrong password.
+   */
+  signIn(
+    cookies: SessionCookies,
+    credentials: { email: string; password: string },
+  ): Promise<{ userId: string; accessToken: string } | null>;
+  /**
+   * Ends the session in the cookie at Supabase Auth (this device only) and removes the cookie. Throws
+   * when Auth cannot be reached; the cookie may then still be there.
+   */
+  signOut(cookies: SessionCookies): Promise<void>;
+}
+
+/** How a sign-in ended. Only `signed_in` leaves a session cookie behind. */
+export type SignInResult =
+  | { kind: "signed_in"; role: Role }
+  /** Wrong email or password, or an account that cannot be used (no profile, unknown role). */
+  | { kind: "refused" }
+  /** The password was right, but an Admin deactivated the account. */
+  | { kind: "deactivated" };
+
+/** Sign-in and sign-out for the routes under /api/auth (#107). */
+export interface SignInService {
+  signIn(
+    cookies: SessionCookies,
+    credentials: { email: string; password: string },
+  ): Promise<SignInResult>;
+  /** Always leaves the person signed out on this device, even if Supabase Auth cannot be reached. */
+  signOut(cookies: SessionCookies): Promise<void>;
 }

@@ -22,7 +22,7 @@ function isSessionCookie({ name, value }: { name: string; value: string }): bool
 // proxy, which runs first and can write them on both the request and the response.
 export class DefaultSessionRefresher implements SessionRefresher {
   constructor(
-    private readonly repository: SessionCookieRepository,
+    private readonly repository: Pick<SessionCookieRepository, "refresh">,
     private readonly timeLimitMs = REFRESH_TIME_LIMIT_MS,
   ) {}
 

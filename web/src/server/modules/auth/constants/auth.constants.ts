@@ -23,3 +23,13 @@ export function sessionCookieOptions(production: boolean) {
     secure: production,
   } as const;
 }
+
+/**
+ * Sign-in attempts allowed (#107). Per IP and email: stops guessing one person's password, and someone
+ * on another network cannot lock them out. Per IP: stops trying many emails, kept loose because a
+ * campus network puts many people behind one address. A successful sign-in does not count.
+ */
+export const SIGN_IN_LIMITS = {
+  perIpAndEmail: { limit: 5, windowSeconds: 15 * 60 },
+  perIp: { limit: 30, windowSeconds: 15 * 60 },
+} as const;

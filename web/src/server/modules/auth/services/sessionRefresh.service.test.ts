@@ -21,7 +21,7 @@ function jar(names: string[], value = "secret-token-value") {
 /** A repository that writes NEW_COOKIE after `delayMs`, or fails with `error`. */
 function repository(options: { delayMs?: number; error?: Error } = {}) {
   const calls = { count: 0 };
-  const repo: SessionCookieRepository = {
+  const repo: Pick<SessionCookieRepository, "refresh"> = {
     async refresh(cookies) {
       calls.count += 1;
       if (options.delayMs) await new Promise((resolve) => setTimeout(resolve, options.delayMs));

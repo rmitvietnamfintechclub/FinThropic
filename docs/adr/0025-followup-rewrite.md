@@ -1,7 +1,7 @@
 # 0025 Keep follow-up question rewriting enabled in the answering pipeline
 
-Status: proposed
-Date: 2026-12-03 Decided by: AI/RAG 3 (Minh Long)
+Status: accepted
+Date: 2026-12-03 Decided by: Quoc Khanh
 
 ## Context
 

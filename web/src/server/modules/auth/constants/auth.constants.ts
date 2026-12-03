@@ -8,3 +8,18 @@ export const ROLES = ["member", "ebmb", "admin"] as const;
  * session is split into chunks named `finthropic-session.0`, `finthropic-session.1` and so on.
  */
 export const SESSION_COOKIE = "finthropic-session";
+
+/**
+ * How the session cookie is written. @supabase/ssr defaults to `httpOnly: false` so its browser client
+ * can read the cookie; this app never uses that client, so page scripts never see the token.
+ * `SameSite=Lax` keeps the cookie off POSTs from other sites. `Secure` everywhere but local http.
+ */
+export function sessionCookieOptions(production: boolean) {
+  return {
+    name: SESSION_COOKIE,
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    secure: production,
+  } as const;
+}

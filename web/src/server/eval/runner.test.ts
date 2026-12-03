@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { fakeWordEmbedder } from "@/server/ai/adapters/fake";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
-import { FALLBACK_REPLY, RELEVANCE_THRESHOLD } from "@/server/modules/chat";
+import { FALLBACK_REPLY, RELEVANCE_THRESHOLD, createRagSteps } from "@/server/modules/chat";
 import type { EvalChunkRow, EvalQuestionRow } from "./inputs";
-import { extractiveFakeLanguageModel, runEvaluation } from "./runner";
+import {
+  GENERATE_STEP_NAME,
+  REWRITE_STEP_NAME,
+  assertExpectedRagSteps,
+  extractiveFakeLanguageModel,
+  runEvaluation,
+} from "./runner";
 
 const chunks: EvalChunkRow[] = [
   {
@@ -191,4 +197,21 @@ describe("evaluation runner", () => {
     expect(withoutRewrite.questions[0]?.rewrittenQuestion).toBeNull();
     expect(withoutRewrite.questions[0]?.modelCalls).toBeLessThanOrEqual(1);
   }, 20_000);
+
+  it("guards expected createRagSteps names so --no-rewrite and call tracking cannot silently miss a renamed step", () => {
+    const steps = createRagSteps({
+      embedder: fakeWordEmbedder,
+      getSearchRepository: () => {
+        throw new Error("unused");
+      },
+      languageModel: extractiveFakeLanguageModel,
+    });
+    const names = steps.map((step) => step.name);
+    expect(names).toContain(REWRITE_STEP_NAME);
+    expect(names).toContain(GENERATE_STEP_NAME);
+    expect(() => assertExpectedRagSteps(steps)).not.toThrow();
+    expect(() =>
+      assertExpectedRagSteps(steps.filter((step) => step.name !== REWRITE_STEP_NAME)),
+    ).toThrow(`Expected RAG step "${REWRITE_STEP_NAME}"`);
+  });
 });

@@ -130,6 +130,22 @@ function goldHitRank(
   return null;
 }
 
+export const REWRITE_STEP_NAME = "rewriteFollowUp";
+export const GENERATE_STEP_NAME = "generate";
+
+/** Fail fast if a chat step is renamed so `--no-rewrite` and call tracking never silently drift. */
+export function assertExpectedRagSteps(
+  steps: readonly { name: string }[],
+  requiredNames: readonly string[] = [REWRITE_STEP_NAME, GENERATE_STEP_NAME],
+): void {
+  const present = new Set(steps.map((step) => step.name));
+  for (const name of requiredNames) {
+    if (!present.has(name)) {
+      throw new Error(`Expected RAG step "${name}" in createRagSteps() output`);
+    }
+  }
+}
+
 /**
  * Run every evaluation question through the real `createRagSteps` + `runPipeline` answering
  * pipeline and score retrieval, correctness, citations, fallbacks, and Faithfulness slots.
@@ -167,17 +183,18 @@ export async function runEvaluation(
     getSearchRepository: () => activeRepository,
     languageModel: trackedLanguageModel,
   });
+  assertExpectedRagSteps(baseSteps);
   const steps = baseSteps
-    .filter((step) => rewriteEnabled || step.name !== "rewriteFollowUp")
+    .filter((step) => rewriteEnabled || step.name !== REWRITE_STEP_NAME)
     .map((step) => ({
       name: step.name,
       async run(ctx: RagContext): Promise<RagContext> {
         const before = activeModelCalls;
         const next = await step.run(ctx);
         const delta = activeModelCalls - before;
-        if (step.name === "rewriteFollowUp") {
+        if (step.name === REWRITE_STEP_NAME) {
           currentRewriteCalls += delta;
-        } else if (step.name === "generate") {
+        } else if (step.name === GENERATE_STEP_NAME) {
           currentGenerateCalls += delta;
         }
         return next;

@@ -24,6 +24,7 @@
     "@ai-sdk/google": "^4.0.128",
     "@ai-sdk/openai-compatible": "^3.0.97",
     "@base-ui/react": "^1.9.0",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "ai": "^7.0.183",
     "class-variance-authority": "^0.7.1",

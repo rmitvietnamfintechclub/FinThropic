@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import { evalBaselineFileSchema, evalMetricsSchema } from "./baseline";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const DEFAULT_RESULTS_DIR = resolve(REPO_ROOT, "fixtures/private/eval/results");
@@ -35,11 +36,6 @@ export function wilsonInterval95(successes: number, total: number): WilsonInterv
   };
 }
 
-const rateCountSchema = z.object({
-  correct: z.int().nonnegative(),
-  rate: z.number().nullable(),
-});
-
 export const evalResultFileSchema = z.object({
   kind: z.literal("pipeline-eval"),
   commit: z.string().min(1),
@@ -60,33 +56,7 @@ export const evalResultFileSchema = z.object({
   questionCount: z.int().nonnegative(),
   answerableCount: z.int().nonnegative(),
   noAnswerCount: z.int().nonnegative(),
-  metrics: z.object({
-    correctAnswers: rateCountSchema.extend({ evaluable: z.int().nonnegative() }),
-    correctCitations: z.object({
-      correct: z.int().nonnegative(),
-      answerable: z.int().nonnegative(),
-      rate: z.number(),
-    }),
-    correctFallbacks: rateCountSchema.extend({ noAnswerCount: z.int().nonnegative() }),
-    ranking: z.object({
-      answerableCount: z.int().nonnegative(),
-      recallAt: z.record(z.string(), z.number()),
-      mrr: z.number(),
-    }),
-    keywordZeroResultRate: z.object({
-      zeroCount: z.int().nonnegative(),
-      total: z.int().nonnegative(),
-      rate: z.number(),
-    }),
-    faithfulness: z
-      .object({
-        reviewedAnswers: z.int().nonnegative(),
-        totalCitedSentences: z.int().nonnegative(),
-        supportedSentences: z.int().nonnegative(),
-        score: z.number().nullable(),
-      })
-      .optional(),
-  }),
+  metrics: evalMetricsSchema,
   questions: z.array(
     z.object({
       id: z.string(),
@@ -101,7 +71,13 @@ export const evalResultFileSchema = z.object({
   ),
 });
 
+export const evalComparableFileSchema = z.discriminatedUnion("kind", [
+  evalResultFileSchema,
+  evalBaselineFileSchema,
+]);
+
 export type EvalResultFile = z.infer<typeof evalResultFileSchema>;
+export type EvalComparableFile = z.infer<typeof evalComparableFileSchema>;
 
 export interface RunDifference {
   field: string;
@@ -114,6 +90,7 @@ export interface CompareOptions {
 }
 
 export interface RunMetadata {
+  kind: EvalComparableFile["kind"];
   commit: string;
   dirty: boolean;
   createdAt: string;
@@ -121,7 +98,8 @@ export interface RunMetadata {
   models: { embedding: string; chat: string };
   promptVersion: string;
   chunkCount: number;
-  inputs: { chunks: string; questions: string; noAnswerQuestions?: string };
+  questionCount: number;
+  inputs?: { chunks: string; questions: string; noAnswerQuestions?: string };
 }
 
 export interface MetricDeltaRow {
@@ -133,6 +111,17 @@ export interface MetricDeltaRow {
   candidateCi: WilsonInterval | null;
   format: "pct" | "decimal";
   lowerIsBetter?: boolean;
+}
+
+export interface QuestionChanges {
+  retrievalImproved: string[];
+  retrievalRegressed: string[];
+  answerImproved: string[];
+  answerRegressed: string[];
+  citationImproved: string[];
+  citationRegressed: string[];
+  fallbackImproved: string[];
+  fallbackRegressed: string[];
 }
 
 export interface RunComparison {
@@ -148,16 +137,7 @@ export interface RunComparison {
   candidateMetadata: RunMetadata;
   differences: RunDifference[];
   rows: MetricDeltaRow[];
-  changes: {
-    retrievalImproved: string[];
-    retrievalRegressed: string[];
-    answerImproved: string[];
-    answerRegressed: string[];
-    citationImproved: string[];
-    citationRegressed: string[];
-    fallbackImproved: string[];
-    fallbackRegressed: string[];
-  };
+  changes: QuestionChanges | null;
 }
 
 function isRegularFile(path: string): boolean {
@@ -301,6 +281,8 @@ export function resolveResultPath(
   if (isRegularFile(direct)) return direct;
 
   if (trimmed.endsWith(".json")) {
+    const inRepo = resolve(REPO_ROOT, trimmed);
+    if (isRegularFile(inRepo)) return inRepo;
     const exactInDir = isDirectory(resultsDir) ? resolve(resultsDir, trimmed) : null;
     if (exactInDir && isRegularFile(exactInDir)) return exactInDir;
     throw new Error(`No eval result file found for "${trimmed}" (checked path and ${resultsDir})`);
@@ -339,8 +321,8 @@ export function resolveResultPath(
   );
 }
 
-export function loadResultFile(path: string): EvalResultFile {
-  const parsed = evalResultFileSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
+export function loadResultFile(path: string): EvalComparableFile {
+  const parsed = evalComparableFileSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
   if (!parsed.success) {
     throw new Error(
       `Invalid eval result file ${path}: ${parsed.error.issues[0]?.message ?? "bad JSON"}`,
@@ -376,21 +358,25 @@ function checkQuestionIdSets(
 }
 
 function collectMetadataDifferences(
-  base: EvalResultFile,
-  candidate: EvalResultFile,
+  base: EvalComparableFile,
+  candidate: EvalComparableFile,
 ): RunDifference[] {
   const checks: [string, string, string][] = [
     ["mode", base.mode, candidate.mode],
     ["models.embedding", base.models.embedding, candidate.models.embedding],
     ["models.chat", base.models.chat, candidate.models.chat],
     ["promptVersion", base.promptVersion, candidate.promptVersion],
-    ["inputs.chunks", base.inputs.chunks, candidate.inputs.chunks],
-    ["inputs.questions", base.inputs.questions, candidate.inputs.questions],
-    [
-      "inputs.noAnswerQuestions",
-      base.inputs.noAnswerQuestions ?? "(none)",
-      candidate.inputs.noAnswerQuestions ?? "(none)",
-    ],
+    ...(base.kind === "pipeline-eval" && candidate.kind === "pipeline-eval"
+      ? ([
+          ["inputs.chunks", base.inputs.chunks, candidate.inputs.chunks],
+          ["inputs.questions", base.inputs.questions, candidate.inputs.questions],
+          [
+            "inputs.noAnswerQuestions",
+            base.inputs.noAnswerQuestions ?? "(none)",
+            candidate.inputs.noAnswerQuestions ?? "(none)",
+          ],
+        ] satisfies [string, string, string][])
+      : []),
     ["chunkCount", String(base.chunkCount), String(candidate.chunkCount)],
   ];
   return checks
@@ -398,8 +384,9 @@ function collectMetadataDifferences(
     .map(([field, baseVal, candVal]) => ({ field, base: baseVal, candidate: candVal }));
 }
 
-function extractMetadata(run: EvalResultFile): RunMetadata {
+function extractMetadata(run: EvalComparableFile): RunMetadata {
   return {
+    kind: run.kind,
     commit: run.commit,
     dirty: run.dirty,
     createdAt: run.createdAt,
@@ -407,7 +394,8 @@ function extractMetadata(run: EvalResultFile): RunMetadata {
     models: run.models,
     promptVersion: run.promptVersion,
     chunkCount: run.chunkCount,
-    inputs: run.inputs,
+    questionCount: run.questionCount,
+    ...(run.kind === "pipeline-eval" ? { inputs: run.inputs } : {}),
   };
 }
 
@@ -453,18 +441,82 @@ function pushBoolDelta(
   if (before === true && after === false) regressed.push(id);
 }
 
+function checkBaselineCounts(base: EvalComparableFile, candidate: EvalComparableFile): void {
+  if (
+    base.questionCount !== candidate.questionCount ||
+    base.answerableCount !== candidate.answerableCount ||
+    base.noAnswerCount !== candidate.noAnswerCount
+  ) {
+    throw new Error(
+      `Cannot compare runs with different question counts: base=${base.questionCount} (${base.answerableCount} answerable, ${base.noAnswerCount} no-answer) vs candidate=${candidate.questionCount} (${candidate.answerableCount} answerable, ${candidate.noAnswerCount} no-answer)`,
+    );
+  }
+}
+
+function computeQuestionChanges(
+  baseQuestions: EvalResultFile["questions"],
+  candidateQuestions: EvalResultFile["questions"],
+): QuestionChanges {
+  const baseById = new Map(baseQuestions.map((q) => [q.id, q]));
+  const changes: QuestionChanges = {
+    retrievalImproved: [],
+    retrievalRegressed: [],
+    answerImproved: [],
+    answerRegressed: [],
+    citationImproved: [],
+    citationRegressed: [],
+    fallbackImproved: [],
+    fallbackRegressed: [],
+  };
+
+  for (const candQ of candidateQuestions) {
+    const baseQ = baseById.get(candQ.id)!;
+    const rankShift = isBetterRank(baseQ.firstHitRank, candQ.firstHitRank);
+    if (rankShift > 0) changes.retrievalImproved.push(candQ.id);
+    if (rankShift < 0) changes.retrievalRegressed.push(candQ.id);
+    pushBoolDelta(
+      changes.answerImproved,
+      changes.answerRegressed,
+      candQ.id,
+      baseQ.scores.answerCorrect,
+      candQ.scores.answerCorrect,
+    );
+    if (candQ.answerable && baseQ.answerable) {
+      pushBoolDelta(
+        changes.citationImproved,
+        changes.citationRegressed,
+        candQ.id,
+        baseQ.scores.citationValid,
+        candQ.scores.citationValid,
+      );
+    }
+    pushBoolDelta(
+      changes.fallbackImproved,
+      changes.fallbackRegressed,
+      candQ.id,
+      baseQ.scores.fallbackCorrect,
+      candQ.scores.fallbackCorrect,
+    );
+  }
+  return changes;
+}
+
 /**
  * Validate comparability and compute signed deltas, Wilson 95% intervals for both runs,
- * and per-question changes between two runs. Differing question ID sets always throw;
- * differing setup metadata (`mode`, `models`, `promptVersion`, `inputs`, `chunkCount`) throws
- * unless `{ allowMismatch: true }` is passed.
+ * and per-question changes between two runs. Differing question ID sets or baseline counts always
+ * throw; differing setup metadata (`mode`, `models`, `promptVersion`, `inputs`, `chunkCount`)
+ * throws unless `{ allowMismatch: true }` is passed.
  */
 export function compareRuns(
-  base: EvalResultFile,
-  candidate: EvalResultFile,
+  base: EvalComparableFile,
+  candidate: EvalComparableFile,
   options: CompareOptions = {},
 ): RunComparison {
-  checkQuestionIdSets(base.questions, candidate.questions);
+  if (base.kind === "pipeline-eval" && candidate.kind === "pipeline-eval") {
+    checkQuestionIdSets(base.questions, candidate.questions);
+  } else {
+    checkBaselineCounts(base, candidate);
+  }
 
   const differences = collectMetadataDifferences(base, candidate);
   if (differences.length > 0 && !options.allowMismatch) {
@@ -586,47 +638,10 @@ export function compareRuns(
     );
   }
 
-  const baseById = new Map(base.questions.map((q) => [q.id, q]));
-  const changes: RunComparison["changes"] = {
-    retrievalImproved: [],
-    retrievalRegressed: [],
-    answerImproved: [],
-    answerRegressed: [],
-    citationImproved: [],
-    citationRegressed: [],
-    fallbackImproved: [],
-    fallbackRegressed: [],
-  };
-
-  for (const candQ of candidate.questions) {
-    const baseQ = baseById.get(candQ.id)!;
-    const rankShift = isBetterRank(baseQ.firstHitRank, candQ.firstHitRank);
-    if (rankShift > 0) changes.retrievalImproved.push(candQ.id);
-    if (rankShift < 0) changes.retrievalRegressed.push(candQ.id);
-    pushBoolDelta(
-      changes.answerImproved,
-      changes.answerRegressed,
-      candQ.id,
-      baseQ.scores.answerCorrect,
-      candQ.scores.answerCorrect,
-    );
-    if (candQ.answerable && baseQ.answerable) {
-      pushBoolDelta(
-        changes.citationImproved,
-        changes.citationRegressed,
-        candQ.id,
-        baseQ.scores.citationValid,
-        candQ.scores.citationValid,
-      );
-    }
-    pushBoolDelta(
-      changes.fallbackImproved,
-      changes.fallbackRegressed,
-      candQ.id,
-      baseQ.scores.fallbackCorrect,
-      candQ.scores.fallbackCorrect,
-    );
-  }
+  const changes =
+    base.kind === "pipeline-eval" && candidate.kind === "pipeline-eval"
+      ? computeQuestionChanges(base.questions, candidate.questions)
+      : null;
 
   return {
     baseCommit: base.commit,
@@ -671,6 +686,9 @@ function fmtCi(ci: WilsonInterval | null): string {
 
 function formatRunLine(label: string, meta: RunMetadata): string {
   const dirtyBadge = meta.dirty ? " +dirty" : "";
+  if (!meta.inputs) {
+    return `  ${label.padEnd(4)}: ${meta.commit.slice(0, 12)}${dirtyBadge} | mode=${meta.mode} | embed=${meta.models.embedding} | chat=${meta.models.chat} | prompt=${meta.promptVersion} | chunks=${meta.chunkCount} | questions=${meta.questionCount} (aggregate baseline)`;
+  }
   const extraNoAns = meta.inputs.noAnswerQuestions ? ` + ${meta.inputs.noAnswerQuestions}` : "";
   return `  ${label.padEnd(4)}: ${meta.commit.slice(0, 12)}${dirtyBadge} | mode=${meta.mode} | embed=${meta.models.embedding} | chat=${meta.models.chat} | prompt=${meta.promptVersion} | chunks=${meta.chunkCount} (${meta.inputs.chunks}) | questions=${meta.inputs.questions}${extraNoAns}`;
 }
@@ -702,11 +720,15 @@ export function formatComparison(comparison: RunComparison): string {
         `  ${row.label.padEnd(22)} ${fmtValue(row, row.base).padStart(8)}  ${fmtCi(row.baseCi).padEnd(11)} ${fmtValue(row, row.candidate).padStart(8)}  ${fmtCi(row.candidateCi).padEnd(11)} ${fmtDelta(row).padStart(10)}  ${fmtDirection(row)}`,
     ),
     "",
-    `Per-question deltas (IDs only):`,
-    `  retrieval +: ${comparison.changes.retrievalImproved.join(", ") || "none"} | -: ${comparison.changes.retrievalRegressed.join(", ") || "none"}`,
-    `  answers   +: ${comparison.changes.answerImproved.join(", ") || "none"} | -: ${comparison.changes.answerRegressed.join(", ") || "none"}`,
-    `  citations +: ${comparison.changes.citationImproved.join(", ") || "none"} | -: ${comparison.changes.citationRegressed.join(", ") || "none"}`,
-    `  fallbacks +: ${comparison.changes.fallbackImproved.join(", ") || "none"} | -: ${comparison.changes.fallbackRegressed.join(", ") || "none"}`,
+    ...(comparison.changes === null
+      ? ["Per-question deltas: unavailable (aggregate baseline has no per-question rows)"]
+      : [
+          `Per-question deltas (IDs only):`,
+          `  retrieval +: ${comparison.changes.retrievalImproved.join(", ") || "none"} | -: ${comparison.changes.retrievalRegressed.join(", ") || "none"}`,
+          `  answers   +: ${comparison.changes.answerImproved.join(", ") || "none"} | -: ${comparison.changes.answerRegressed.join(", ") || "none"}`,
+          `  citations +: ${comparison.changes.citationImproved.join(", ") || "none"} | -: ${comparison.changes.citationRegressed.join(", ") || "none"}`,
+          `  fallbacks +: ${comparison.changes.fallbackImproved.join(", ") || "none"} | -: ${comparison.changes.fallbackRegressed.join(", ") || "none"}`,
+        ]),
   ];
   return lines.join("\n");
 }

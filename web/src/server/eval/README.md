@@ -48,11 +48,20 @@ bun run eval:rescore ../fixtures/private/eval/results/<result>.json
 # Compare by git refs stored under fixtures/private/eval/results/:
 bun run eval:compare HEAD~1 HEAD
 
-# Or compare any two result JSON files directly (pass --allow-mismatch when settings intentionally differ, e.g., chunk sweep):
-bun run eval:compare ../fixtures/private/eval/results/run-a.json ../fixtures/private/eval/results/run-b.json
+# Or compare any two result JSON files directly, including eval/baseline.json
+# (pass --allow-mismatch when settings intentionally differ, e.g., chunk sweep):
+bun run eval:compare ../eval/baseline.json ../fixtures/private/eval/results/run-b.json
 ```
 
-`eval:compare` refuses differing question ID sets (even with `--allow-mismatch`), refuses differing `mode`, `models`, `promptVersion`, `inputs`, or `chunkCount` unless `--allow-mismatch` is passed, picks the newest run by `createdAt` when a commit or git ref has multiple suffixed reruns (`-2.json`, `-3.json`, ...; pass an explicit path or `<commit>-2` to target a specific rerun, which fails if that rerun is missing), and prints full metadata, `dirty` status, two-sided 95% Wilson score confidence intervals for both runs, signed deltas, direction (`better`/`worse`/`same`/`n/a`), and improved/regressed question IDs.
+`eval:compare` reads both full `pipeline-eval` files and aggregate `pipeline-eval-baseline` files (`eval/baseline.json`), refuses differing question ID sets (even with `--allow-mismatch`) or differing question counts against a baseline, refuses differing `mode`, `models`, `promptVersion`, `inputs` (when both files carry them), or `chunkCount` unless `--allow-mismatch` is passed, picks the newest run by `createdAt` when a commit or git ref has multiple suffixed reruns (`-2.json`, `-3.json`, ...; pass an explicit path or `<commit>-2` to target a specific rerun, which fails if that rerun is missing), and prints full metadata, `dirty` status, two-sided 95% Wilson score confidence intervals for both runs, signed deltas, direction (`better`/`worse`/`same`/`n/a`), and improved/regressed question IDs (unavailable when either side is an aggregate baseline).
+
+### Record aggregate baseline (`#120`)
+
+Derive `eval/baseline.json` from a clean `pipeline-eval` result file without committing private document names, question prose, `inputs`, or per-question rows (pass `--allow-dirty` only for local experiments):
+
+```sh
+bun run eval:baseline ../fixtures/private/eval/results/<commit>.json --out ../eval/baseline.json
+```
 
 ## Unified `camelCase` JSONL schema
 

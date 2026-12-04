@@ -13,10 +13,15 @@ export {
   MERGED_CONTEXT_LIMIT,
   RELEVANCE_THRESHOLD,
 } from "./constants/chat.constants";
-export { CITATION_MARKER_REGEX, extractCitationNumbers } from "./rag/citations";
+export {
+  buildCitation,
+  CITATION_MARKER_REGEX,
+  extractCitationNumbers,
+  formatCitationLabel,
+} from "./rag/citations";
 export { createRagSteps, runPipeline, type RagPipelineDeps } from "./rag/pipeline";
 export { PROMPT_VERSION } from "./rag/prompt";
-export type { KeywordMatch, RagChunk, RagContext, RagStep } from "./rag/types";
+export type { KeywordMatch, RagChunk, RagCitation, RagContext, RagStep } from "./rag/types";
 
 export const chatController = createChatController(
   new DefaultChatService((input) => runPipeline(input)),

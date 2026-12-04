@@ -26,6 +26,10 @@ export interface ChunkMatch {
   documentName: string;
   text: string;
   page: number | null;
+  section?: string | null;
+  sheet?: string | null;
+  row?: number | null;
+  rowEnd?: number | null;
   score: number;
 }
 
@@ -39,6 +43,10 @@ export interface KeywordChunkMatch {
   documentName: string;
   text: string;
   page: number | null;
+  section?: string | null;
+  sheet?: string | null;
+  row?: number | null;
+  rowEnd?: number | null;
   keywordRank: number;
 }
 

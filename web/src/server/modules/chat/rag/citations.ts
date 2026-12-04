@@ -17,14 +17,30 @@ export type CitationChunkInput = Pick<
 
 export type BuiltCitation = Omit<RagCitation, "number">;
 
+/** Parse the comma-separated integer list captured inside a citation marker (e.g. `"1, 2"`). */
+export function parseCitationMarkerList(rawList: string): number[] {
+  return rawList.split(",").map((part) => Number(part.trim()));
+}
+
 /** Extract all numeric citation markers (`[1]` and `[1, 2]`) in order of appearance. */
 export function extractCitationNumbers(text: string): number[] {
   return [...text.matchAll(CITATION_MARKER_REGEX)].flatMap((match) =>
-    match[1]
-      .split(",")
-      .map((part) => Number(part.trim()))
-      .filter((n) => Number.isInteger(n)),
+    parseCitationMarkerList(match[1]).filter((n) => Number.isSafeInteger(n)),
   );
+}
+
+/** Map each valid `[n]` marker in `text` (deduplicated in order of first use) to its built Citation. */
+export function citationsForText(text: string, chunks: readonly RagChunk[]): RagCitation[] {
+  const seen = new Set<number>();
+  const citations: RagCitation[] = [];
+  for (const num of extractCitationNumbers(text)) {
+    if (seen.has(num)) continue;
+    const chunk = chunks[num - 1];
+    if (!chunk) continue;
+    seen.add(num);
+    citations.push(buildCitation(chunk, num));
+  }
+  return citations;
 }
 
 function resolveRowEnd(chunk: CitationChunkInput, startRow: number): number | null {
@@ -58,7 +74,7 @@ function formatRowRange(startRow: number, endRow: number | null): string {
  * - CSV (`row` without `sheet`): `"rows 4 to 9"` or `"row 4"`
  */
 export function formatCitationLabel(chunk: CitationChunkInput): string | undefined {
-  if (chunk.page !== null) {
+  if (typeof chunk.page === "number") {
     return `page ${chunk.page}`;
   }
   const section = chunk.section?.trim();

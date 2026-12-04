@@ -201,4 +201,46 @@ describe("mergeRrfStep", () => {
     expect(result.chunks).toHaveLength(MERGED_CONTEXT_LIMIT);
     expect(result.chunks).toContainEqual(expect.objectContaining({ chunkId: "best", score: 0.9 }));
   });
+
+  it("preserves section, sheet, row, and rowEnd through RRF fusion for DOCX/XLSX citations (#87)", () => {
+    const merged = mergeRrf(
+      [
+        {
+          chunkId: "docx-1",
+          documentName: "Policy.docx",
+          text: "Board rules.",
+          page: null,
+          section: "3.2 Governance",
+          score: 0.85,
+        },
+      ],
+      [
+        {
+          chunkId: "xlsx-1",
+          documentName: "Budget.xlsx",
+          text: "[Events, rows 4-9]\nEvent | Cost",
+          page: null,
+          sheet: "Events",
+          row: 4,
+          rowEnd: 9,
+          keywordRank: 0.7,
+        },
+      ],
+    );
+
+    expect(merged.map((entry) => entry.chunk)).toEqual([
+      expect.objectContaining({
+        chunkId: "docx-1",
+        page: null,
+        section: "3.2 Governance",
+      }),
+      expect.objectContaining({
+        chunkId: "xlsx-1",
+        page: null,
+        sheet: "Events",
+        row: 4,
+        rowEnd: 9,
+      }),
+    ]);
+  });
 });

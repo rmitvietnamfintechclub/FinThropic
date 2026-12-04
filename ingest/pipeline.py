@@ -16,7 +16,7 @@ from steps.chunk import ChunkStep
 from steps.embed import EmbedStep
 from steps.enrich import EnrichStep
 from steps.parse import ParserError, ParseStep
-from steps.store import NO_CHUNK_ERROR, StoreStep, is_unchanged, sha256_file
+from steps.store import NO_CHUNK_ERROR, STORE_FAILED_ERROR, StoreStep, is_unchanged, sha256_file
 
 log = logging.getLogger("ingest")
 
@@ -25,21 +25,15 @@ def default_steps(writer: DocumentWriter | None = None) -> list[Step]:
     return [ParseStep(), ChunkStep(), EnrichStep(), EmbedStep(), StoreStep(writer)]
 
 
-def _target_embedding_model(steps: Sequence[Step]) -> str:
-    for step in steps:
-        target_model = getattr(step, "target_model", None)
-        if isinstance(target_model, str):
-            return target_model
-    return configured_embedding_model()
-
-
 def run(
     ctx: Context,
     steps: Sequence[Step] | None = None,
     writer: DocumentWriter | None = None,
+    embedding_model: str | None = None,
 ) -> Context:
     active_writer = writer or SupabaseDocumentWriter()
     active_steps = default_steps(active_writer) if steps is None else steps
+    target_model = embedding_model if embedding_model is not None else configured_embedding_model()
     if ctx.content_hash is None:
         ctx.content_hash = sha256_file(ctx.path)
     if ctx.content_hash is not None:
@@ -47,7 +41,7 @@ def run(
         if is_unchanged(
             state,
             ctx.content_hash,
-            _target_embedding_model(active_steps),
+            target_model,
             PIPELINE_VERSION,
         ):
             log.info("skipped unchanged document=%s", ctx.document_id)
@@ -72,6 +66,9 @@ def run(
         released = True
     except (ParserError, EmbeddingError) as exc:
         failure_error = str(exc)
+        raise
+    except RepositoryError:
+        failure_error = STORE_FAILED_ERROR
         raise
     except BaseException:
         failure_error = "the file could not be read"
@@ -121,9 +118,12 @@ def run_batch(
                 exc_info=exc,
             )
             items.append(BatchItem(document_id, "failed", str(exc)))
-        except (EmbeddingError, RepositoryError) as exc:
+        except EmbeddingError as exc:
             log.warning("pipeline failed document=%s type=%s", document_id, type(exc).__name__)
             items.append(BatchItem(document_id, "failed", str(exc)))
+        except RepositoryError as exc:
+            log.warning("pipeline failed document=%s type=%s", document_id, type(exc).__name__)
+            items.append(BatchItem(document_id, "failed", STORE_FAILED_ERROR))
         except Exception:  # noqa: BLE001 - one bad file must never stop the batch
             log.exception("unexpected failure document=%s", document_id)
             items.append(BatchItem(document_id, "failed", "the file could not be read"))

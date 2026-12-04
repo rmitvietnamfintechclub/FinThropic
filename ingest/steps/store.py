@@ -12,6 +12,8 @@ from repositories.documents import DocumentState, DocumentWriter, SupabaseDocume
 
 # The error saved when a file yields no chunk; the batch runner reports the same text.
 NO_CHUNK_ERROR = "no chunk produced"
+# The error saved when storing chunks fails; avoids reporting a DB outage as a bad file.
+STORE_FAILED_ERROR = "the index could not be saved, retry"
 _HASH_READ_BYTES = 65_536
 
 

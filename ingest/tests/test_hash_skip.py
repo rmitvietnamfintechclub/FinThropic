@@ -13,13 +13,18 @@ from ai.embedder import FakeEmbedder
 from config import PIPELINE_VERSION
 from models.chunk import Chunk, Context
 from pipeline import run, run_batch
-from repositories.documents import DocumentState, FakeDocumentWriter, SupabaseDocumentWriter
+from repositories.documents import (
+    DocumentState,
+    FakeDocumentWriter,
+    RepositoryError,
+    SupabaseDocumentWriter,
+)
 from steps.base import Step
 from steps.chunk import ChunkStep
 from steps.embed import EmbedStep
 from steps.enrich import EnrichStep
 from steps.parse import ParseStep
-from steps.store import StoreStep, sha256_file
+from steps.store import STORE_FAILED_ERROR, StoreStep, sha256_file
 from tests.pdf_factory import text_pdf
 
 
@@ -44,14 +49,24 @@ def test_second_run_skips_unchanged_file_with_zero_embedding_calls(
     embedder = _CountingEmbedder()
     writer = FakeDocumentWriter()
 
-    first = run(Context(document_id="doc-1", path=pdf_path), _steps(embedder, writer), writer)
+    first = run(
+        Context(document_id="doc-1", path=pdf_path),
+        _steps(embedder, writer),
+        writer,
+        embedding_model=embedder.model,
+    )
     assert first.skipped is None
     assert embedder.calls == 1
     assert writer.states["doc-1"].status == "ready"
     assert writer.states["doc-1"].content_hash == sha256_file(pdf_path)
 
     with caplog.at_level(logging.INFO, logger="ingest"):
-        second = run(Context(document_id="doc-1", path=pdf_path), _steps(embedder, writer), writer)
+        second = run(
+            Context(document_id="doc-1", path=pdf_path),
+            _steps(embedder, writer),
+            writer,
+            embedding_model=embedder.model,
+        )
 
     assert second.skipped == "unchanged"
     assert embedder.calls == 1
@@ -65,11 +80,21 @@ def test_reindexes_when_file_content_changes(tmp_path: Path) -> None:
     embedder = _CountingEmbedder()
     writer = FakeDocumentWriter()
 
-    run(Context(document_id="doc-1", path=pdf_path), _steps(embedder, writer), writer)
+    run(
+        Context(document_id="doc-1", path=pdf_path),
+        _steps(embedder, writer),
+        writer,
+        embedding_model=embedder.model,
+    )
     old_hash = writer.states["doc-1"].content_hash
 
     text_pdf(pdf_path, pages=3)
-    second = run(Context(document_id="doc-1", path=pdf_path), _steps(embedder, writer), writer)
+    second = run(
+        Context(document_id="doc-1", path=pdf_path),
+        _steps(embedder, writer),
+        writer,
+        embedding_model=embedder.model,
+    )
 
     assert second.skipped is None
     assert embedder.calls == 2
@@ -83,8 +108,18 @@ def test_reindexes_when_embedding_model_changes(tmp_path: Path) -> None:
     embedder_v1 = _CountingEmbedder(model="google:gemini-embedding-001")
     embedder_v2 = _CountingEmbedder(model="google:gemini-embedding-002")
 
-    run(Context(document_id="doc-1", path=pdf_path), _steps(embedder_v1, writer), writer)
-    second = run(Context(document_id="doc-1", path=pdf_path), _steps(embedder_v2, writer), writer)
+    run(
+        Context(document_id="doc-1", path=pdf_path),
+        _steps(embedder_v1, writer),
+        writer,
+        embedding_model=embedder_v1.model,
+    )
+    second = run(
+        Context(document_id="doc-1", path=pdf_path),
+        _steps(embedder_v2, writer),
+        writer,
+        embedding_model=embedder_v2.model,
+    )
 
     assert second.skipped is None
     assert embedder_v1.calls == 1
@@ -99,9 +134,19 @@ def test_reindexes_when_pipeline_version_changes(
     embedder = _CountingEmbedder()
     writer = FakeDocumentWriter()
 
-    run(Context(document_id="doc-1", path=pdf_path), _steps(embedder, writer), writer)
+    run(
+        Context(document_id="doc-1", path=pdf_path),
+        _steps(embedder, writer),
+        writer,
+        embedding_model=embedder.model,
+    )
     monkeypatch.setattr(pipeline, "PIPELINE_VERSION", "v999")
-    second = run(Context(document_id="doc-1", path=pdf_path), _steps(embedder, writer), writer)
+    second = run(
+        Context(document_id="doc-1", path=pdf_path),
+        _steps(embedder, writer),
+        writer,
+        embedding_model=embedder.model,
+    )
 
     assert second.skipped is None
     assert embedder.calls == 2
@@ -118,7 +163,12 @@ def test_reindexes_when_previous_status_is_failed(tmp_path: Path) -> None:
         pipeline_version=PIPELINE_VERSION,
     )
 
-    out = run(Context(document_id="doc-1", path=pdf_path), _steps(embedder, writer), writer)
+    out = run(
+        Context(document_id="doc-1", path=pdf_path),
+        _steps(embedder, writer),
+        writer,
+        embedding_model=embedder.model,
+    )
     assert out.skipped is None
     assert embedder.calls == 1
     assert writer.states["doc-1"].status == "ready"
@@ -130,7 +180,12 @@ def test_second_run_while_processing_exits_without_embedding(tmp_path: Path) -> 
     writer = FakeDocumentWriter()
     writer.states["doc-1"] = DocumentState(status="processing")
 
-    out = run(Context(document_id="doc-1", path=pdf_path), _steps(embedder, writer), writer)
+    out = run(
+        Context(document_id="doc-1", path=pdf_path),
+        _steps(embedder, writer),
+        writer,
+        embedding_model=embedder.model,
+    )
 
     assert out.skipped == "processing"
     assert embedder.calls == 0
@@ -153,6 +208,7 @@ def test_interleaved_double_run_exits_without_embedding(tmp_path: Path) -> None:
                 Context(document_id=ctx.document_id, path=ctx.path),
                 _steps(embedder_2, writer),
                 writer,
+                embedding_model=embedder_2.model,
             )
             second_outcome.append(second.skipped)
             return ctx
@@ -165,7 +221,12 @@ def test_interleaved_double_run_exits_without_embedding(tmp_path: Path) -> None:
         EmbedStep(embedder_1),
         StoreStep(writer),
     ]
-    first = run(Context(document_id="doc-1", path=pdf_path), steps, writer)
+    first = run(
+        Context(document_id="doc-1", path=pdf_path),
+        steps,
+        writer,
+        embedding_model=embedder_1.model,
+    )
 
     assert first.skipped is None
     assert second_outcome == ["processing"]
@@ -189,11 +250,34 @@ def test_unexpected_error_releases_processing_lock_for_next_run(tmp_path: Path) 
         run(Context(document_id="doc-1", path=pdf_path), [_Explode()], writer)
 
     assert writer.states["doc-1"].status == "failed"
+    assert writer.failures == [("doc-1", "the file could not be read")]
 
-    retry = run(Context(document_id="doc-1", path=pdf_path), _steps(embedder, writer), writer)
+    retry = run(
+        Context(document_id="doc-1", path=pdf_path),
+        _steps(embedder, writer),
+        writer,
+        embedding_model=embedder.model,
+    )
     assert retry.skipped is None
     assert embedder.calls == 1
     assert writer.states["doc-1"].status == "ready"
+
+
+def test_repository_error_records_store_failure_and_releases_lock(tmp_path: Path) -> None:
+    pdf_path = text_pdf(str(tmp_path / "budget.pdf"), pages=2)
+    writer = FakeDocumentWriter()
+
+    class _FailStore:
+        name = "store"
+
+        def run(self, ctx: Context) -> Context:
+            raise RepositoryError("replace_document_chunks failed: HTTP 503")
+
+    with pytest.raises(RepositoryError, match="HTTP 503"):
+        run(Context(document_id="doc-1", path=pdf_path), [_FailStore()], writer)
+
+    assert writer.states["doc-1"].status == "failed"
+    assert writer.failures == [("doc-1", STORE_FAILED_ERROR)]
 
 
 def test_supabase_mark_processing_locks_atomically(monkeypatch: pytest.MonkeyPatch) -> None:

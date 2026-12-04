@@ -13,6 +13,22 @@ describe("csvField", () => {
     expect(csvField("first\r\nsecond")).toBe('"first\r\nsecond"');
   });
 
+  it("puts a ' before a cell that a spreadsheet could run as a formula", () => {
+    expect(csvField("=SUM(A1:A9)")).toBe("'=SUM(A1:A9)");
+    expect(csvField("@import")).toBe("'@import");
+    expect(csvField("-1+2")).toBe("'-1+2");
+    expect(csvField("+cmd")).toBe("'+cmd");
+    // Quoted as well when it needs it.
+    expect(csvField('=HYPERLINK("x","y")')).toBe('"\'=HYPERLINK(""x"",""y"")"');
+  });
+
+  it("leaves a plain number alone, even a negative one", () => {
+    expect(csvField("-1200")).toBe("-1200");
+    expect(csvField("+5")).toBe("+5");
+    expect(csvField("12.5%")).toBe("12.5%");
+    expect(csvField("-1,200,000")).toBe('"-1,200,000"');
+  });
+
   it("doubles quotes inside a quoted field", () => {
     expect(csvField('the "Lead" role')).toBe('"the ""Lead"" role"');
   });

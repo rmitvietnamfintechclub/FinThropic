@@ -1,145 +1,158 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 
-// A SMALL STAND-IN for the safe Markdown renderer of PBI-011 (#90 trials one). It knows
-// paragraphs, headings, lists, tables, bold, inline code and the [n] citation markers. It only
-// builds React elements: text from a model is never read as HTML, and links stay plain text.
-
-type Block =
-  | { kind: "paragraph"; text: string }
-  | { kind: "heading"; text: string }
-  | { kind: "list"; ordered: boolean; start: number; items: string[] }
-  | { kind: "table"; head: string[]; rows: string[][] };
-
-const BULLET = /^\s*[-*]\s+/;
-const NUMBERED = /^\s*\d+[.)]\s+/;
-const HEADING = /^#{1,6}\s+/;
-const TABLE_ROW = /^\s*\|.*\|\s*$/;
-const TABLE_RULE = /^\s*\|(\s*:?-+:?\s*\|)+\s*$/;
-
-const cells = (line: string) =>
-  line
-    .trim()
-    .slice(1, -1)
-    .split("|")
-    .map((cell) => cell.trim());
-
-function parse(source: string): Block[] {
-  const lines = source.replace(/\r/g, "").split("\n");
-  const blocks: Block[] = [];
-  const startsBlock = (line: string) =>
-    BULLET.test(line) || NUMBERED.test(line) || HEADING.test(line) || TABLE_ROW.test(line);
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    if (!line.trim()) {
-      i += 1;
-    } else if (HEADING.test(line)) {
-      blocks.push({ kind: "heading", text: line.replace(HEADING, "") });
-      i += 1;
-    } else if (TABLE_ROW.test(line) && TABLE_RULE.test(lines[i + 1] ?? "")) {
-      const head = cells(line);
-      const rows: string[][] = [];
-      for (i += 2; TABLE_ROW.test(lines[i] ?? ""); i += 1) rows.push(cells(lines[i]));
-      blocks.push({ kind: "table", head, rows });
-    } else if (BULLET.test(line) || NUMBERED.test(line)) {
-      const ordered = NUMBERED.test(line);
-      const marker = ordered ? NUMBERED : BULLET;
-      // "2." on its own after a blank line must still read 2.
-      const start = ordered ? Number.parseInt(line, 10) : 1;
-      const items: string[] = [];
-      for (; marker.test(lines[i] ?? ""); i += 1) items.push(lines[i].replace(marker, ""));
-      blocks.push({ kind: "list", ordered, start, items });
-    } else {
-      const parts = [line];
-      for (i += 1; lines[i]?.trim() && !startsBlock(lines[i]); i += 1) parts.push(lines[i]);
-      blocks.push({ kind: "paragraph", text: parts.join(" ") });
-    }
-  }
-  return blocks;
-}
+// The safe Markdown renderer for model output (PBI-011, ADR 0028): react-markdown + remark-gfm.
+// Safety comes from configuration: `skipHtml` drops raw HTML, the default URL transform empties
+// `javascript:` and other unsafe addresses, links stay plain text (as in the stand-in before it),
+// and images never render an <img>, so nothing is fetched. Never add rehype-raw.
 
 type Cite = (number: number) => ReactNode;
 
-function inline(text: string, cite: Cite): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d+\])/).map((part, index) => {
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return <strong key={index}>{inline(part.slice(2, -2), cite)}</strong>;
-    }
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      return (
-        <code key={index} className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[0.9em]">
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    const marker = /^\[(\d+)\]$/.exec(part);
-    if (marker) return <span key={index}>{cite(Number(marker[1])) ?? part}</span>;
-    return part;
-  });
+/** The smallest slice of the Markdown syntax tree (mdast) the citation plugin walks. */
+type TreeNode = {
+  type: string;
+  value?: string;
+  children?: TreeNode[];
+  data?: { hName?: string; hProperties?: Record<string, unknown> };
+};
+
+const MARKER = /\[(\d+)\]/g;
+
+/** Splits one text value into text and citation-marker nodes; null when it has no marker. */
+function splitMarkers(value: string): TreeNode[] | null {
+  const parts: TreeNode[] = [];
+  let last = 0;
+  for (const match of value.matchAll(MARKER)) {
+    const index = match.index ?? 0;
+    if (index > last) parts.push({ type: "text", value: value.slice(last, index) });
+    // A marker becomes a <span data-cite="n"> that the `span` override below turns into cite(n).
+    parts.push({
+      type: "citationMarker",
+      children: [{ type: "text", value: match[0] }],
+      data: { hName: "span", hProperties: { dataCite: match[1] } },
+    });
+    last = index + match[0].length;
+  }
+  if (parts.length === 0) return null;
+  if (last < value.length) parts.push({ type: "text", value: value.slice(last) });
+  return parts;
+}
+
+/** Our own remark plugin: turns `[n]` in text into citation markers (code is left alone). */
+function remarkCitations() {
+  const walk = (node: TreeNode) => {
+    if (!node.children) return;
+    node.children = node.children.flatMap((child) => {
+      if (child.type === "text" && child.value) return splitMarkers(child.value) ?? [child];
+      walk(child);
+      return [child];
+    });
+  };
+  return (tree: TreeNode) => walk(tree);
+}
+
+/** A wide table scrolls inside its own box, never the page. Kept apart so #94 can lift it. */
+function MarkdownTable({ children }: { children?: ReactNode }) {
+  return (
+    <div
+      role="region"
+      aria-label="Table in the answer"
+      tabIndex={0}
+      className="max-w-full overflow-x-auto rounded-xl border border-neutral-200 focus-visible:outline-2 focus-visible:outline-ink"
+    >
+      <table className="w-max min-w-full border-collapse text-sm leading-6">{children}</table>
+    </div>
+  );
+}
+
+const heading = ({ children }: { children?: ReactNode }) => (
+  <h3 className="text-base font-semibold">{children}</h3>
+);
+
+/** Shows an address as text after its label, unless it is empty or the same as the label. */
+function withAddress(label: ReactNode, address: string | undefined) {
+  if (!address || address === label) return label;
+  return (
+    <>
+      {label} ({address})
+    </>
+  );
+}
+
+function components(cite: Cite): Components {
+  return {
+    h1: heading,
+    h2: heading,
+    h3: heading,
+    h4: heading,
+    h5: heading,
+    h6: heading,
+    ul: ({ children }) => <ul className="flex list-disc flex-col gap-1 pl-5">{children}</ul>,
+    ol: ({ children, start }) => (
+      <ol start={start} className="flex list-decimal flex-col gap-1 pl-5">
+        {children}
+      </ol>
+    ),
+    li: ({ children }) => <li className="[&>ol]:mt-1 [&>ul]:mt-1">{children}</li>,
+    code: ({ children, className }) => (
+      <code
+        className={`rounded bg-neutral-100 px-1 py-0.5 font-mono text-[0.9em] ${className ?? ""}`}
+      >
+        {children}
+      </code>
+    ),
+    pre: ({ children }) => (
+      <pre className="max-w-full overflow-x-auto rounded-xl bg-neutral-100 p-3 text-sm leading-6 [overflow-wrap:normal] [&>code]:bg-transparent [&>code]:p-0">
+        {children}
+      </pre>
+    ),
+    blockquote: ({ children }) => (
+      <blockquote className="flex flex-col gap-3 border-l-2 border-neutral-300 pl-3 text-ink-muted">
+        {children}
+      </blockquote>
+    ),
+    hr: () => <hr className="border-neutral-200" />,
+    table: MarkdownTable,
+    tr: ({ children }) => <tr className="border-b border-neutral-200 last:border-0">{children}</tr>,
+    th: ({ children, style }) => (
+      <th
+        scope="col"
+        style={style}
+        className="border-b border-neutral-300 px-3 py-2 text-left font-semibold whitespace-nowrap"
+      >
+        {children}
+      </th>
+    ),
+    td: ({ children, style }) => (
+      <td style={style} className="px-3 py-2 align-top whitespace-nowrap">
+        {children}
+      </td>
+    ),
+    // Links stay plain text, as in the stand-in: the label, then the address.
+    a: ({ children, href }) => <span>{withAddress(children, href)}</span>,
+    // Never an <img>: a remote image would be fetched. Show the alt text and the address.
+    img: ({ alt, src }) => (
+      <span>{withAddress(alt || "Image", typeof src === "string" ? src : undefined)}</span>
+    ),
+    span: ({ children, ...props }: ComponentProps<"span"> & { "data-cite"?: string }) => {
+      const number = props["data-cite"];
+      if (number === undefined) return <span>{children}</span>;
+      return <span>{cite(Number(number)) ?? children}</span>;
+    },
+  };
 }
 
 export function Markdown({ source, cite = () => null }: { source: string; cite?: Cite }) {
   return (
     <div className="flex min-w-0 flex-col gap-3 text-[0.9375rem] leading-7 [overflow-wrap:anywhere]">
-      {parse(source).map((block, index) => {
-        if (block.kind === "paragraph") return <p key={index}>{inline(block.text, cite)}</p>;
-        if (block.kind === "heading") {
-          return (
-            <h3 key={index} className="text-base font-semibold">
-              {inline(block.text, cite)}
-            </h3>
-          );
-        }
-        if (block.kind === "list") {
-          const items = block.items.map((item, row) => <li key={row}>{inline(item, cite)}</li>);
-          return block.ordered ? (
-            <ol key={index} start={block.start} className="flex list-decimal flex-col gap-1 pl-5">
-              {items}
-            </ol>
-          ) : (
-            <ul key={index} className="flex list-disc flex-col gap-1 pl-5">
-              {items}
-            </ul>
-          );
-        }
-        return (
-          // A wide table scrolls inside its own box, never the page.
-          <div
-            key={index}
-            role="region"
-            aria-label="Table in the answer"
-            tabIndex={0}
-            className="max-w-full overflow-x-auto rounded-xl border border-neutral-200 focus-visible:outline-2 focus-visible:outline-ink"
-          >
-            <table className="w-max min-w-full border-collapse text-sm leading-6">
-              <thead>
-                <tr>
-                  {block.head.map((cell, column) => (
-                    <th
-                      key={column}
-                      scope="col"
-                      className="border-b border-neutral-300 px-3 py-2 text-left font-semibold whitespace-nowrap"
-                    >
-                      {inline(cell, cite)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {block.rows.map((row, r) => (
-                  <tr key={r} className="border-b border-neutral-200 last:border-0">
-                    {row.map((cell, column) => (
-                      <td key={column} className="px-3 py-2 align-top whitespace-nowrap">
-                        {inline(cell, cite)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        );
-      })}
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkCitations]}
+        skipHtml
+        components={components(cite)}
+      >
+        {source}
+      </ReactMarkdown>
     </div>
   );
 }

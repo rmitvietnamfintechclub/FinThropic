@@ -9,7 +9,9 @@ import { Brand } from "./sub-components/Brand";
 import { DeleteDialog } from "./sub-components/DeleteDialog";
 import { HistoryList } from "./sub-components/HistoryList";
 import { IconButton } from "./sub-components/IconButton";
+import { ResizeHandle } from "./sub-components/ResizeHandle";
 import { useChatHistory } from "./hooks/useChatHistory.hook";
+import { useSidebarWidth } from "./hooks/useSidebarWidth.hook";
 
 const HEAD = "flex flex-none items-center justify-between gap-2 py-2 pr-2 pl-4";
 const FOOT = "flex-none border-t border-neutral-200 p-3";
@@ -28,6 +30,8 @@ export function ChatHistory({
   compactAccount?: ReactNode;
 }) {
   const history = useChatHistory();
+  // Dragging the edge far to the left closes the sidebar, as the close button does.
+  const sidebar = useSidebarWidth(() => press());
   const wide = useMediaQuery(WIDE_SCREEN);
   const open = useChatStore((state) => state.historyOpen);
   const setOpen = useChatStore((state) => state.setHistoryOpen);
@@ -97,9 +101,11 @@ export function ChatHistory({
         </div>
       ) : null}
 
-      {/* It stays mounted while closed, so the list and the search are kept. */}
+      {/* It stays mounted while closed, so the list, the search and the width are kept. Its
+          right edge can be dragged to show more of long titles. */}
       <div
-        className={`hidden min-h-0 w-72 flex-none flex-col border-r border-neutral-200 ${hidden ? "" : "lg:flex"}`}
+        style={{ width: sidebar.width }}
+        className={`relative hidden min-h-0 flex-none flex-col border-r border-neutral-200 transition-opacity duration-150 motion-reduce:transition-none ${sidebar.closing ? "opacity-40" : ""} ${hidden ? "" : "lg:flex"}`}
       >
         <div className={HEAD}>
           <Brand />
@@ -111,6 +117,7 @@ export function ChatHistory({
           <HistoryList history={history} />
         </nav>
         {account ? <div className={FOOT}>{account}</div> : null}
+        <ResizeHandle sidebar={sidebar} />
       </div>
 
       <Dialog.Root

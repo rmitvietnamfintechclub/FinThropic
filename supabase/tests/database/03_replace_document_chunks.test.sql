@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(16);
 
 -- Test data, inserted as the database owner -------------------------------
 insert into auth.users (id, email)
@@ -49,7 +49,8 @@ select throws_ok(
         'embedding_model', 'test-model',
         'pipeline_version', 'v1'
       )
-    )
+    ),
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
   )
   $$,
   '23514',
@@ -60,6 +61,11 @@ select is(
   (select status from public.documents where id = '00000000-0000-0000-0000-0000000000d1'),
   'processing',
   'status is unchanged after the failed call');
+
+select is(
+  (select content_hash from public.documents where id = '00000000-0000-0000-0000-0000000000d1'),
+  null,
+  'content_hash is unchanged after the failed call');
 
 select is(
   (select count(*)::int from public.chunks
@@ -87,7 +93,8 @@ select lives_ok(
         'embedding_model', 'test-model',
         'pipeline_version', 'v1'
       )
-    )
+    ),
+    'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
   )
   $$,
   'a valid call succeeds');
@@ -96,6 +103,11 @@ select is(
   (select status from public.documents where id = '00000000-0000-0000-0000-0000000000d1'),
   'ready',
   'status is ready after a valid call');
+
+select is(
+  (select content_hash from public.documents where id = '00000000-0000-0000-0000-0000000000d1'),
+  'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+  'content_hash is stored on the document');
 
 select is(
   (select warnings from public.documents where id = '00000000-0000-0000-0000-0000000000d1'),
@@ -135,19 +147,19 @@ select is(
 -- Permissions: only service_role may execute the function.
 select is(
   has_function_privilege(
-    'anon', 'public.replace_document_chunks(uuid,text,text,jsonb,jsonb)', 'execute'),
+    'anon', 'public.replace_document_chunks(uuid,text,text,jsonb,jsonb,text)', 'execute'),
   false,
   'anon cannot execute replace_document_chunks');
 
 select is(
   has_function_privilege(
-    'authenticated', 'public.replace_document_chunks(uuid,text,text,jsonb,jsonb)', 'execute'),
+    'authenticated', 'public.replace_document_chunks(uuid,text,text,jsonb,jsonb,text)', 'execute'),
   false,
   'authenticated cannot execute replace_document_chunks');
 
 select is(
   has_function_privilege(
-    'service_role', 'public.replace_document_chunks(uuid,text,text,jsonb,jsonb)', 'execute'),
+    'service_role', 'public.replace_document_chunks(uuid,text,text,jsonb,jsonb,text)', 'execute'),
   true,
   'service_role can execute replace_document_chunks');
 

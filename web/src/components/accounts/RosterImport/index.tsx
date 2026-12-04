@@ -47,8 +47,9 @@ function Rows({ label, rows }: { label: string; rows: RosterRowDto[] }) {
 function Count({ number, label }: { number: number; label: string }) {
   return (
     <div className="flex flex-col rounded-2xl border border-neutral-200 px-4 py-3">
-      <dd className="order-1 text-2xl font-semibold tabular-nums">{number}</dd>
+      {/* A term comes before its value; the number is shown on top. */}
       <dt className="order-2 text-sm text-ink-muted">{label}</dt>
+      <dd className="order-1 text-2xl font-semibold tabular-nums">{number}</dd>
     </div>
   );
 }

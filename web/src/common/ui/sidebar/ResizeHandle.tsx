@@ -1,4 +1,4 @@
-import { SIDEBAR_MAX, SIDEBAR_MIN, type useSidebarWidth } from "../hooks/useSidebarWidth.hook";
+import type { useSidebarWidth } from "./useSidebarWidth";
 
 /**
  * The right edge of the open sidebar. Drag it, or focus it and use the arrow keys (Home and End
@@ -12,8 +12,8 @@ export function ResizeHandle({ sidebar }: { sidebar: ReturnType<typeof useSideba
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize sidebar"
-      aria-valuemin={SIDEBAR_MIN}
-      aria-valuemax={SIDEBAR_MAX}
+      aria-valuemin={sidebar.min}
+      aria-valuemax={sidebar.max}
       aria-valuenow={sidebar.width}
       tabIndex={0}
       onPointerDown={sidebar.onPointerDown}

@@ -3,17 +3,19 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { PanelLeftClose, PanelLeftOpen, SquarePen, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { ResizeHandle } from "@/common/ui/sidebar/ResizeHandle";
+import { useSidebarWidth } from "@/common/ui/sidebar/useSidebarWidth";
 import { useMediaQuery, WIDE_SCREEN } from "@/hooks/useMediaQuery";
 import { useChatStore } from "@/stores/chat.store";
 import { Brand } from "./sub-components/Brand";
 import { DeleteDialog } from "./sub-components/DeleteDialog";
 import { HistoryList } from "./sub-components/HistoryList";
 import { IconButton } from "./sub-components/IconButton";
-import { ResizeHandle } from "./sub-components/ResizeHandle";
 import { useChatHistory } from "./hooks/useChatHistory.hook";
-import { useSidebarWidth } from "./hooks/useSidebarWidth.hook";
 
 const HEAD = "flex flex-none items-center justify-between gap-2 py-2 pr-2 pl-4";
+/** The chat sidebar: 288 px, up to 448 px for long titles. */
+const SIDEBAR = { min: 288, max: 448 };
 const FOOT = "flex-none border-t border-neutral-200 p-3";
 
 // Package entry: view only. Owner: Frontend 3. PBI-029, wireframe screens 6 and 13 (#210).
@@ -30,8 +32,6 @@ export function ChatHistory({
   compactAccount?: ReactNode;
 }) {
   const history = useChatHistory();
-  // Dragging the edge far to the left closes the sidebar, as the close button does.
-  const sidebar = useSidebarWidth(() => press());
   const wide = useMediaQuery(WIDE_SCREEN);
   const open = useChatStore((state) => state.historyOpen);
   const setOpen = useChatStore((state) => state.setHistoryOpen);
@@ -72,6 +72,8 @@ export function ChatHistory({
     toggle();
   };
   const newChat = () => history.show(null);
+  // Dragging the edge far to the left closes the sidebar, as the close button does.
+  const sidebar = useSidebarWidth(press, SIDEBAR);
 
   return (
     <>

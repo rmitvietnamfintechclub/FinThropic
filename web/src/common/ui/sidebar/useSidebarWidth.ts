@@ -6,22 +6,24 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 // Dragged well past its narrowest, it closes. Like the open or closed choice, the width lasts
 // until the page is reloaded. No JSX.
 
-/** The default width (w-72), and the narrowest it can be made. */
-export const SIDEBAR_MIN = 288;
-/** Wide enough for long titles, without taking over the page. */
-export const SIDEBAR_MAX = 448;
 const STEP = 16;
-/** Let go with the edge left of this and the sidebar closes. */
-export const SIDEBAR_CLOSE_BELOW = 160;
+/** Let go with the edge this far left of the narrowest width and the sidebar closes. */
+const CLOSE_MARGIN = 128;
 
-const clamp = (width: number) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(width)));
+export interface SidebarLimits {
+  /** The default width, and the narrowest it can be made. */
+  min: number;
+  /** Wide enough for the longest text, without taking over the page. */
+  max: number;
+}
 
-export function useSidebarWidth(onClose: () => void) {
-  const [width, setWidth] = useState(SIDEBAR_MIN);
+export function useSidebarWidth(onClose: () => void, { min, max }: SidebarLimits) {
+  const clamp = (width: number) => Math.min(max, Math.max(min, Math.round(width)));
+  const [width, setWidth] = useState(min);
   const [dragging, setDragging] = useState(false);
   /** Dragged far enough left that letting go will close the sidebar. */
   const [closing, setClosing] = useState(false);
-  const start = useRef({ x: 0, width: SIDEBAR_MIN });
+  const start = useRef({ x: 0, width: min });
 
   // While dragging, the whole page shows the resize pointer and no text gets selected.
   useEffect(() => {
@@ -43,13 +45,15 @@ export function useSidebarWidth(onClose: () => void) {
     setClosing(false);
     // A cancelled drag (another app took the pointer) never closes it.
     if (letGo && closing) {
-      setWidth(SIDEBAR_MIN);
+      setWidth(min);
       onClose();
     }
   };
 
   return {
     width,
+    min,
+    max,
     dragging,
     closing,
     onPointerDown(event: PointerEvent<HTMLElement>) {
@@ -62,7 +66,7 @@ export function useSidebarWidth(onClose: () => void) {
     onPointerMove(event: PointerEvent<HTMLElement>) {
       if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
       const wanted = start.current.width + event.clientX - start.current.x;
-      setClosing(wanted < SIDEBAR_CLOSE_BELOW);
+      setClosing(wanted < min - CLOSE_MARGIN);
       setWidth(clamp(wanted));
     },
     onPointerUp: (event: PointerEvent<HTMLElement>) => stop(event, true),
@@ -74,15 +78,15 @@ export function useSidebarWidth(onClose: () => void) {
           : event.key === "ArrowLeft"
             ? width - STEP
             : event.key === "Home"
-              ? SIDEBAR_MIN
+              ? min
               : event.key === "End"
-                ? SIDEBAR_MAX
+                ? max
                 : null;
       if (next === null) return;
       event.preventDefault();
       setWidth(clamp(next));
     },
     /** Back to the default width. */
-    reset: () => setWidth(SIDEBAR_MIN),
+    reset: () => setWidth(min),
   };
 }

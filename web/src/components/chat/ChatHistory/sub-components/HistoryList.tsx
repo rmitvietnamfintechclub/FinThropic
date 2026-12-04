@@ -1,5 +1,6 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useActiveMarker } from "../hooks/useActiveMarker.hook";
+import { ActiveMarker, SIDEBAR_MOTION, sidebarRowTone } from "@/common/ui/sidebar/ActiveMarker";
+import { useActiveMarker } from "@/common/ui/sidebar/useActiveMarker";
 import type { useChatHistory } from "../hooks/useChatHistory.hook";
 import { RenameField } from "./RenameField";
 
@@ -12,11 +13,9 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
-// Product motion is 150 to 200 ms (THEME.md); none with reduced motion.
-const MOTION = "duration-200 ease-out motion-reduce:transition-none";
-
 export function HistoryList({ history }: { history: ReturnType<typeof useChatHistory> }) {
-  const marker = useActiveMarker(
+  // The ref is taken apart from the measurement: a ref is only handed to an element.
+  const { list, ...marker } = useActiveMarker(
     history.activeId,
     history.status === "ready" ? history.items : null,
   );
@@ -73,18 +72,8 @@ export function HistoryList({ history }: { history: ReturnType<typeof useChatHis
           <p className="p-2 text-sm text-ink-muted">No conversation matches your search.</p>
         ) : null}
         {history.status === "ready" ? (
-          <ul ref={marker.list} className="relative flex flex-col gap-1">
-            {marker.box ? (
-              <li
-                aria-hidden
-                data-marker
-                className={`pointer-events-none absolute inset-x-0 top-0 rounded-xl bg-brand-gold ${marker.box.slide ? `transition-[transform,height] ${MOTION}` : ""}`}
-                style={{
-                  height: marker.box.height,
-                  transform: `translateY(${marker.box.top}px)`,
-                }}
-              />
-            ) : null}
+          <ul ref={list} className="relative flex flex-col gap-1">
+            {marker.box ? <ActiveMarker box={marker.box} /> : null}
             {history.items.map((item) => {
               const active = item.id === history.activeId;
               return (
@@ -93,13 +82,7 @@ export function HistoryList({ history }: { history: ReturnType<typeof useChatHis
                   data-active={active || undefined}
                   // Focusable from code only: RenameField parks the focus here for a moment.
                   tabIndex={-1}
-                  className={`relative flex outline-none items-center gap-1 rounded-xl transition-[color,background-color,opacity] ${MOTION} ${
-                    active
-                      ? `text-on-gold ${dim ? "" : "bg-brand-gold"}`
-                      : dim
-                        ? "text-ink-muted opacity-80 hover:bg-neutral-100 hover:text-ink hover:opacity-100 focus-within:text-ink focus-within:opacity-100"
-                        : "text-ink hover:bg-neutral-100"
-                  }`}
+                  className={`relative flex items-center gap-1 rounded-xl outline-none transition-[color,background-color,opacity] ${SIDEBAR_MOTION} ${sidebarRowTone(active, dim)}`}
                 >
                   {history.editingId === item.id ? (
                     <RenameField

@@ -2,7 +2,8 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
-// Where the gold marker behind the open conversation sits in the history list. No JSX.
+// Where the gold marker behind the open row sits in a sidebar list (chat history, admin menu).
+// No JSX.
 
 export type MarkerBox = {
   top: number;
@@ -12,8 +13,8 @@ export type MarkerBox = {
 };
 
 /**
- * Measures the row marked `data-active` inside the list, again when the open conversation, the
- * rows or the list's size change.
+ * Measures the row marked `data-active` inside the list, again when the open row, the rows or the
+ * list's size change.
  */
 export function useActiveMarker(activeId: string | null, rows: unknown) {
   const list = useRef<HTMLUListElement>(null);

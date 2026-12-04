@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useChatStore } from "@/stores/chat.store";
 import { ChatHistory } from "./index";
 
@@ -48,6 +48,48 @@ describe("ChatHistory", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.getByText("No conversations yet")).toBeInTheDocument());
     expect(fetchMock.mock.calls[1][1]?.method).toBe("DELETE");
+  });
+});
+
+describe("ChatHistory drawer on a phone or tablet", () => {
+  beforeEach(() =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })),
+  );
+  afterEach(() => {
+    useChatStore.getState().setHistoryOpen(false);
+    useChatStore.getState().show(null);
+  });
+
+  it("returns the focus to Open sidebar when deleting the open conversation closes it", async () => {
+    reply(ONE);
+    act(() => useChatStore.getState().show(ID));
+    render(<ChatHistory />);
+    act(() => useChatStore.getState().setHistoryOpen(true));
+    const drawer = await screen.findByRole("dialog", { name: "Chat history" });
+    fireEvent.click(
+      await within(drawer).findByRole("button", { name: "Delete conversation: Sample question" }),
+    );
+    const question = await screen.findByRole("dialog", { name: "Delete conversation?" });
+    fireEvent.click(within(question).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const [bar] = screen.getAllByRole("button", { name: "Open sidebar" });
+    await waitFor(() => expect(bar).toHaveFocus());
+  });
+
+  it("returns the focus to Open sidebar when choosing a conversation closes it", async () => {
+    reply(ONE);
+    render(<ChatHistory />);
+    act(() => useChatStore.getState().setHistoryOpen(true));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(await within(dialog).findByRole("button", { name: /^Sample question/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const [bar] = screen.getAllByRole("button", { name: "Open sidebar" });
+    await waitFor(() => expect(bar).toHaveFocus());
   });
 });
 
@@ -101,6 +143,24 @@ describe("ChatHistory focus after the delete question", () => {
     const { button, dialog } = await ask();
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it("keeps the focus on Delete while the delete runs", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((_url, init) =>
+        init?.method === "DELETE" ? new Promise(() => {}) : Promise.resolve(Response.json(TWO)),
+      ),
+    );
+    const { dialog } = await ask();
+    const remove = within(dialog).getByRole("button", { name: "Delete" });
+    remove.focus();
+    fireEvent.click(remove);
+    const pending = await within(dialog).findByRole("button", { name: "Deleting…" });
+    // A disabled button would drop the focus to the page.
+    expect(pending).not.toBeDisabled();
+    expect(pending).toHaveAttribute("aria-disabled", "true");
+    expect(pending).toHaveFocus();
   });
 
   it("moves to New chat when the row, and its button, are gone", async () => {

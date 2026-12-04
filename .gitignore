@@ -29,23 +29,3 @@ supabase/.branches/
 # Real club documents never enter the repo. Keep them local only.
 fixtures/private/*
 !fixtures/private/.gitkeep
-
-# AI documents, plans, and artifacts
-CLAUDE.md
-CLAUDE.local.md
-AGENTS.md
-GEMINI.md
-GLOSSARY.md
-docs/agents/
-docs/plans/
-plans/
-artifacts/
-.artifacts/
-.scratch/
-.out-of-scope/
-.claude/
-.agents/
-.gemini/
-.cursor/
-.codex/
-

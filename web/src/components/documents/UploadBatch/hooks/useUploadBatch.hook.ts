@@ -68,6 +68,8 @@ export function useUploadBatch() {
   const [invalid, setInvalid] = useState<"year" | null>(null);
   const [batchId, setBatchId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  /** How many of the files being sent have finished (arrived, failed or turned out to be copies). */
+  const [transfer, setTransfer] = useState({ done: 0, total: 0 });
   /** The batch exists, but the server has not been told that its files arrived. */
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -153,16 +155,19 @@ export function useUploadBatch() {
       });
       // Kept from here on: whatever happens next, this batch exists on the server.
       setBatchId(created.batchId);
+      setTransfer({ done: 0, total: created.files.length });
       // The reply is in the order sent.
       await Promise.all(
         created.files.map(async (result, index) => {
           const row = queued[index];
           if (!row) return;
+          const finished = () => setTransfer((now) => ({ ...now, done: now.done + 1 }));
           if (!result.documentId) {
             patch(row.key, {
               state: "duplicate",
               reason: `The same as “${result.duplicateOf}”. The first copy is kept.`,
             });
+            finished();
             return;
           }
           patch(row.key, {
@@ -175,6 +180,7 @@ export function useUploadBatch() {
           } catch {
             patch(row.key, { state: "failed", reason: TRANSFER_FAILED, transferFailed: true });
           }
+          finished();
         }),
       );
       await confirmUpload(created.batchId);
@@ -257,6 +263,7 @@ export function useUploadBatch() {
     started: batchId !== null,
     finished,
     sending,
+    transfer,
     needsConfirm: unconfirmed,
     confirming,
     canRetry: !sending && !confirming,
@@ -289,6 +296,7 @@ export function useUploadBatch() {
     startOver() {
       setRows([]);
       setBatchId(null);
+      setTransfer({ done: 0, total: 0 });
       setUnconfirmed(false);
       setAnnouncement("");
       replaceable.reload();

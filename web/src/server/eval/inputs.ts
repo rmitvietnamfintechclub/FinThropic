@@ -53,9 +53,15 @@ export const evalGoldSchema = z
     return families === 1;
   }, "gold must name exactly one location: page, section, or row (with optional sheet)");
 
+export const evalHistoryTurnSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  text: nonEmptyText,
+});
+
 export const evalQuestionRowSchema = z.object({
   id: z.string().min(1),
   question: nonEmptyText,
+  history: z.array(evalHistoryTurnSchema).optional(),
   /** null marks a no-answer question where only FALLBACK_REPLY passes. */
   gold: evalGoldSchema.nullable(),
   language: z.enum(["en", "vi", "mixed"]).optional(),
@@ -66,6 +72,7 @@ export const evalQuestionRowSchema = z.object({
 
 export type EvalChunkRow = z.infer<typeof evalChunkRowSchema>;
 export type EvalGold = z.infer<typeof evalGoldSchema>;
+export type EvalHistoryTurn = z.infer<typeof evalHistoryTurnSchema>;
 export type EvalQuestionRow = z.infer<typeof evalQuestionRowSchema>;
 
 function normalizeSection(value: string | null | undefined): string {

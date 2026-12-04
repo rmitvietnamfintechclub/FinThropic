@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-// The safe Markdown renderer for model output (PBI-011, ADR 0028): react-markdown + remark-gfm.
+// The safe Markdown renderer for model output (PBI-011, ADR 0031): react-markdown + remark-gfm.
 // Safety comes from configuration: `skipHtml` drops raw HTML, the default URL transform empties
 // `javascript:` and other unsafe addresses, links stay plain text (as in the stand-in before it),
 // and images never render an <img>, so nothing is fetched. Never add rehype-raw.

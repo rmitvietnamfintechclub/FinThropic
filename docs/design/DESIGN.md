@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.47, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.49, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -317,13 +317,14 @@ Source: #210 items 1 to 3 and the member part of item 4; #70, #71, #118. Wirefra
 
 | Width | History | Source panel |
 | --- | --- | --- |
-| from 1024 px | sidebar, 288 px | beside the chat, 352 px (416 px from 1280 px) |
+| from 1024 px | sidebar, 288 px; its right edge drags it wider, up to 448 px | beside the chat, 352 px (416 px from 1280 px) |
 | below 640 px | full-screen drawer from "History" | full screen |
 | 640 to 1023 px | 320 px drawer | 448 px sheet over the chat |
 
 This answers the #210 open point with its recommendation (overlay below 1024 px). **Checked (#118)** at 360 by 740, 768 by 1024 and 1280 by 800: no page scrolls sideways in any state (wide table, long words, source open, history drawer, delete question, profile menu, settings), and every action works. Focus never falls to the page: closing the drawer by choosing or deleting a conversation returns it to "Open sidebar"; Retry moves it to the conversation, not the question box, so a phone keyboard does not open; a rated answer keeps it on the thumb pressed, and "Delete" keeps it while the delete runs. The inline `[n]` markers are smaller than 44 px, as text links in a sentence may be; the chip below the answer is the full-size way to open the same source.
 
 - **Left sidebar, like Claude's web app (Frontend 3):** there is no header across the page.
+  - **Resizing (from 1024 px):** the right edge of the open sidebar is a handle ("Resize sidebar", a vertical separator) to show more of long titles: drag it, or focus it and use the arrow keys (16 px a step; Home and End for the narrowest and widest). 288 px to 448 px, so it never takes over the page. Dragged well past the narrowest (the edge left of 160 px), the sidebar fades to 40% as a warning, and letting go there closes it, as the close button does (the focus moves to "Open sidebar"; it reopens at 288 px). Dragging back before letting go cancels. The arrow keys never close it. A double click goes back to 288 px. The width lasts until the page is reloaded. Phones and tablets keep the drawer.
   - **Open (from 1024 px, 288 px wide):** logo and "FinThropic" with a close button at the top; "New chat", search and history in the middle; the profile button at the bottom.
   - **Closed:** a 64 px strip with "Open sidebar", "New chat" and the avatar. **No logo.** It starts open, and the choice lasts until the page is reloaded.
   - **Below 1024 px:** a slim top bar with "Open sidebar" and "New chat", without the logo. The sidebar opens as a drawer with the same content.
@@ -352,6 +353,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | Stopped | "You stopped this answer.", Retry |
 | Switched off (404) | a note, a gold line above the box, and the box disabled |
 | Rated | thumbs up or down, then gold on the choice and "Feedback submitted" |
+| Code block | scrolls sideways in its own box; a copy icon ("Copy code") in its top-right corner copies only that code, with a tick for 2 seconds and the toast "Code copied."; without clipboard access an error toast asks to select and copy instead |
 | Copied | a copy button before the thumbs ("Copy answer") puts the answer's Markdown on the clipboard, with a "Sources:" list under it so the [n] markers still make sense when pasted; the icon becomes a tick for 2 seconds and a toast says "Answer copied." Without clipboard access, an error toast asks to select and copy the text instead |
 | Session ended (401) | to `/sign-in` with "Your session has ended. Sign in again." |
 
@@ -447,3 +449,5 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-04 | Version 1.45: admin review (#139): a field in error takes the focus and is described by its error; a menu item reached by keyboard has a ring |
 | 2026-12-04 | Version 1.46: chat checked at 360, 768 and 1280 px (#118); focus kept after closing the drawer, Retry, rating and Delete |
 | 2026-12-04 | Version 1.47: history list highlights the open conversation with a sliding gold marker and dims the others; each row can be renamed; answers have a copy button |
+| 2026-12-04 | Version 1.48: a copy icon on each code block in an answer |
+| 2026-12-04 | Version 1.49: the chat sidebar can be dragged wider, from 288 px to 448 px, and dragged far left to close it |

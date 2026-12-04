@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.53, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.63, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -344,7 +344,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | New chat | "Ask a question about your club documents.", that answers come only from them, and a Vietnamese line |
 | Waiting | Thought Line; the send button stops the request |
 | Cited answer | `[n]` markers in the text and navy chips with a document icon, `[n] document name, page` (or section, sheet and row, row) |
-| Markdown, wide table | the table scrolls inside its own box, never the page; under it a quiet "Copy as CSV" button copies the cells as shown (header row first, markers as `[n]`), with a success or error toast |
+| Markdown, wide table | the table scrolls inside its own box, never the page; under it a quiet "Copy as CSV" button copies the cells as shown (header row first, markers as `[n]`), with a success or error toast. A cell that starts with `=`, `+`, `-` or `@` (and is not a plain number) gets a `'` in front in the copied CSV, so a spreadsheet does not run it as a formula |
 | Not available | grey note with the reply and "Try rephrasing your question or contact a club administrator."; no chips |
 | Service error | red-bordered note, "The assistant cannot answer right now. Try again.", request id, Retry; never the not-found wording |
 | Too many questions | the wait time if known, Retry |
@@ -377,10 +377,10 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | Screen | Route | What it has |
 | --- | --- | --- |
 | Documents | `/admin/documents` | search by name; filters for status, access level, and current or archived versions; name with version and what it replaces; access (EBMB is gold with a lock); status with the failure reason; owner and date. Change access, delete, Retry on failed files. Refreshes while a file is processing |
-| Upload files | `/admin/upload` | drop or choose; access level (**EBMB by default**); academic year or effective date (one is required); per file, an older version it replaces |
+| Upload files | `/admin/upload` | **two pills.** The first, in place of the dashed drop zone, takes real files by drop or click: dragged over, it reaches up (it lifts and grows); dropped or chosen, a file icon drops into it and it gulps. The second is the upload button: once sending starts it shows "Uploading 42%" with a file icon riding on the edge of a green fill, and when the files have arrived it fills green and shrinks to "Uploaded" with a tick and a few bubbles. Progress is the share of files finished, with a slow creep toward 90% while waiting and a speed limit (about 2 seconds from empty to full), so a single file or the local mock, which sends nothing, still travels. If a file did not transfer it ends as "Sent with errors" in a red outline, not green. With reduced motion nothing flies or floats and the states change at once. Then: drop or choose; access level (**EBMB by default**); academic year or effective date (one is required); per file, an older version it replaces |
 | Accounts | `/admin/accounts` | search by name or email; role and status filters; create (name, email, role); change role; deactivate; reactivate; resend invitation (only before the first sign-in). Nobody can change their own role or status |
 | Import roster | `/admin/accounts/import` | choose a .csv; preview with New, Existing and Invalid counts and rows; create; saved result with the rows not created |
-| Audit log | `/admin/audit` | filters for who, action, from and to; read only; empty with and without filters |
+| Audit log | `/admin/audit` | filters for who, from and to (fields), and for **action** and **role** as rows of tags that look like the tags on the cards (each action in its colour with its icon; Admin, EBMB, Member and System as on the cards): press one to pick it, press it again to go back to all; the picked tag has an ink ring and the others fade; each button has a 44 px hit area and `aria-pressed`; "Clear filters" resets them all; read only; empty with and without filters. The events are a **line list** in the style of React Bits' Line Sidebar, not a table: a heading for each day (newest first), and under it each event as its own **card** (surface fill, thin border, a soft shadow) on a line, with a thin marker line on the left and the time in mono type. Each card has three levels that can be read at a glance: a **coloured tag for the action** with its icon (upload green, delete document red, level change gold, create account blue, role change purple, deactivate red, reactivated teal), a **role tag** at the top right of the card (Admin solid ink, EBMB gold, Member outlined, System dashed; none when the log does not know the role), kept away from the name, and below the action "By <name>" as plain text: a name has no colour and no weight, so it is not read as a role, and the target in a mono box. **An event on several things**, such as a batch upload, is one card: the count ("6 files") in medium weight, the first three names in mono boxes, and a button "Show all 6 (3 more)" that opens the whole list (it scrolls inside the card when long) and then reads "Show fewer"; the button has `aria-expanded`. The words are always there, so colour never carries the meaning alone. Near the pointer, cards glide a few pixels to the right, their shadow deepens and their line grows and darkens; it eases back when the pointer leaves, and with reduced motion it follows without easing. Touch has no such effect. Deleting a document and deactivating an account have a red line, and the action says it in words too. The pager under it is unchanged |
 | Unanswered | `/admin/unanswered` | **only a notice that it waits for a decision; no data** |
 
 **Recovering an upload:** if telling the server the files arrived fails, the batch is kept and "Try again" sends that again. Retry on a file that never arrived sends the file again, one retry at a time. Retry shows only after the first upload has finished, and the batch is marked as uploaded only when no file is still on its way.
@@ -456,3 +456,13 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-04 | Version 1.51: the admin sidebar gets the chat sidebar's sliding gold marker, faded links and resizable edge |
 | 2026-12-04 | Version 1.52: answers fade in block by block, as in T3 Code, in place of typing out word by word |
 | 2026-12-04 | Version 1.53: the answer fade-in is slower: 900 ms a block, 120 to 250 ms between blocks |
+| 2026-12-04 | Version 1.54: the audit log is a timeline grouped by day, not a table |
+| 2026-12-04 | Version 1.55: the audit log is a Line Sidebar style list grouped by day, in place of the timeline with icons |
+| 2026-12-04 | Version 1.56: the upload page gets the two pills: one that reaches up for a file and swallows it, one that carries it along, fills green and shrinks to "Uploaded" |
+| 2026-12-04 | Version 1.57: each audit event is a card with a shadow (a decision for this screen; cards elsewhere stay flat) |
+| 2026-12-04 | Version 1.58: coloured action tags and role tags on the audit cards; proposed `actorRole` on audit events |
+| 2026-12-04 | Version 1.59: on the audit cards the role tag sits top right and the name is plain text, so a name is not read as a role |
+| 2026-12-04 | Version 1.60: an audit event on several files (a batch upload) is one card with a count, the first three names and "Show all" |
+| 2026-12-04 | Version 1.61: the Audit log and Accounts screens have no line under their title; a page header's description is optional |
+| 2026-12-04 | Version 1.62: the audit action filter is a row of coloured tags in place of a drop-down, and there is a role filter in the same style |
+| 2026-12-04 | Version 1.63: Copy as CSV puts a ' before a cell that could run as a formula (review of #325) |

@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { MarkdownTable } from "./MarkdownTable";
 
 // The safe Markdown renderer for model output (PBI-011, ADR 0028): react-markdown + remark-gfm.
 // Safety comes from configuration: `skipHtml` drops raw HTML, the default URL transform empties
@@ -50,20 +51,6 @@ function remarkCitations() {
     });
   };
   return (tree: TreeNode) => walk(tree);
-}
-
-/** A wide table scrolls inside its own box, never the page. Kept apart so #94 can lift it. */
-function MarkdownTable({ children }: { children?: ReactNode }) {
-  return (
-    <div
-      role="region"
-      aria-label="Table in the answer"
-      tabIndex={0}
-      className="max-w-full overflow-x-auto rounded-xl border border-neutral-200 focus-visible:outline-2 focus-visible:outline-ink"
-    >
-      <table className="w-max min-w-full border-collapse text-sm leading-6">{children}</table>
-    </div>
-  );
 }
 
 const heading = ({ children }: { children?: ReactNode }) => (

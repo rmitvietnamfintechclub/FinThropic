@@ -23,6 +23,19 @@ export function ChatWindow() {
     if (element && follow.current) element.scrollTop = element.scrollHeight;
   }, [chat.turns]);
 
+  // Typed-out text makes the conversation grow without the turns changing: keep following it.
+  const hasTurns = chat.turns.length > 0;
+  useEffect(() => {
+    const list = conversation.current;
+    const element = scroller.current;
+    if (!list || !element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (follow.current) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [hasTurns]);
+
   const empty = chat.load === "ready" && chat.turns.length === 0;
 
   return (

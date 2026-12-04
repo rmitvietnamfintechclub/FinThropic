@@ -86,6 +86,9 @@ function Rating({
 
 export function AnswerView({
   answer,
+  shownText,
+  typing = false,
+  fade = false,
   rating,
   ratingPending,
   openNumber,
@@ -93,6 +96,12 @@ export function AnswerView({
   onRate,
 }: {
   answer: ChatAnswerDto;
+  /** The blocks shown so far; all of the text when left out. */
+  shownText?: string;
+  /** Still being revealed: the sources and the buttons wait until it is done. */
+  typing?: boolean;
+  /** Fade the blocks in as they are shown: the answer arrived in one piece in this visit. */
+  fade?: boolean;
   rating: RatingDto | null;
   ratingPending: boolean;
   /** The citation of this answer whose source is open. */
@@ -116,13 +125,13 @@ export function AnswerView({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3" aria-busy={typing}>
       {answer.outcome === "not_available" ? (
-        <NotAvailable text={answer.text} />
+        <NotAvailable text={shownText ?? answer.text} />
       ) : (
-        <Markdown source={answer.text} cite={marker} />
+        <Markdown source={shownText ?? answer.text} cite={marker} streaming={fade} />
       )}
-      {answer.citations.length > 0 ? (
+      {!typing && answer.citations.length > 0 ? (
         <ul aria-label="Sources" className="flex flex-wrap gap-2">
           {answer.citations.map((citation) => (
             <li key={citation.number} className="max-w-full">
@@ -144,7 +153,9 @@ export function AnswerView({
           ))}
         </ul>
       ) : null}
-      <Rating answer={answer} rating={rating} pending={ratingPending} onRate={onRate} />
+      {typing ? null : (
+        <Rating answer={answer} rating={rating} pending={ratingPending} onRate={onRate} />
+      )}
     </div>
   );
 }

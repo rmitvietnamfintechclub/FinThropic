@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.36, 4 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Version 1.39, 4 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -337,6 +337,8 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 - **Red:** the border and icon of an error note, and the Delete button in its dialog. Words and an icon go with it.
 - **Prompt Bar** (React Bits, adapted): round white box, control border, ink outline when focused.
 - **Thought Line** (React Bits, adapted): ink, no gold on white; with reduced motion nothing moves.
+- **Answer fade-in:** each block of an answer goes from 0 to full opacity in 900 ms, ease out, with nothing else changing (taken from T3 Code, which uses 600 ms; `.chat-markdown[data-streaming]` in `globals.css`). None with reduced motion.
+- **Admin menu:** the same marker, fading and resize handle as the chat history (shared code in `common/ui/sidebar`); the admin sidebar is 256 px to 384 px.
 - **Sidebar resize handle:** a 12 px hit area on the sidebar's right edge with a resize pointer; a 2 px line shows on it, neutral 300 on hover and ink on focus or while dragging (150 ms, none with reduced motion). Dragged into the close zone, the sidebar fades to 40% opacity.
 - **Code blocks:** neutral fill, 12 px radius. A quiet copy icon sits in the top-right corner, outside the scrolling part: muted ink, 44 px target, neutral hover, ink focus outline; a tick for 2 seconds after copying.
 - **Answer tables:** divider border, no fill. "Copy as CSV" under them is a quiet text button: muted ink with a copy icon, neutral hover, ink focus outline; no gold or navy, since it is not a main action.
@@ -383,3 +385,6 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 | 2026-12-04 | Version 1.34: history list: the gold marker slides to the open conversation, the other rows dim; the opened conversation fades in |
 | 2026-12-04 | Version 1.35: code blocks have a quiet copy icon in the top-right corner |
 | 2026-12-04 | Version 1.36: the sidebar resize handle |
+| 2026-12-04 | Version 1.37: the admin menu shares the sidebar marker and handle |
+| 2026-12-04 | Version 1.38: the answer fade-in, from T3 Code |
+| 2026-12-04 | Version 1.39: the answer fade-in takes 900 ms |

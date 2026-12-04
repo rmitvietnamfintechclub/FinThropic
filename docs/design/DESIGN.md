@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.49, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.53, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -353,6 +353,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | Stopped | "You stopped this answer.", Retry |
 | Switched off (404) | a note, a gold line above the box, and the box disabled |
 | Rated | thumbs up or down, then gold on the choice and "Feedback submitted" |
+| Fade in | an answer fades in block by block (paragraph, list, code block, table), each block taking 900 ms and changing only its opacity: the effect T3 Code uses (there it takes 600 ms), copied with its licence (THIRD_PARTY_NOTICES.md). A streamed answer fades each new block as it arrives. One that arrives in one piece is shown a block at a time, 120 to 250 ms apart and never more than 3 seconds in all; the sources and the thumbs and copy buttons appear when it is done. A reopened conversation, a block already shown, and reduced motion show no fade. The conversation follows the new text while the reader is at the bottom |
 | Code block | scrolls sideways in its own box; a copy icon ("Copy code") in its top-right corner copies only that code, with a tick for 2 seconds and the toast "Code copied."; without clipboard access an error toast asks to select and copy instead |
 | Copied | a copy button before the thumbs ("Copy answer") puts the answer's Markdown on the clipboard, with a "Sources:" list under it so the [n] markers still make sense when pasted; the icon becomes a tick for 2 seconds and a toast says "Answer copied." Without clipboard access, an error toast asks to select and copy the text instead |
 | Session ended (401) | to `/sign-in` with "Your session has ended. Sign in again." |
@@ -369,7 +370,7 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 
 **Open point of #211, tabs or routes. Proposal: separate routes with a side navigation.** Each screen has its own link to share, the back button returns to the last screen, and each route can be guarded and loaded on its own. `/admin` opens Documents. The Project Leader decides. (The two checks in "judge by" have not been tried in a browser yet.)
 
-**Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one gold with `aria-current`) and the profile button. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. No Chat link (open point). After signing in, and after accepting the notice, an Admin lands here.
+**Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one on a gold marker with `aria-current`) and the profile button. It behaves like the chat sidebar too: the gold slides to the page just opened and the other links fade back (full ink on hover or focus); its right edge drags from 256 px up to 384 px, and dragged far to the left it fades and closes when let go. The closed icon strip keeps a plain gold current icon. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. No Chat link (open point). After signing in, and after accepting the notice, an Admin lands here.
 
 **Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button; the item reached with the arrow keys has a ring as well as a fill. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
 
@@ -451,3 +452,7 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-04 | Version 1.47: history list highlights the open conversation with a sliding gold marker and dims the others; each row can be renamed; answers have a copy button |
 | 2026-12-04 | Version 1.48: a copy icon on each code block in an answer |
 | 2026-12-04 | Version 1.49: the chat sidebar can be dragged wider, from 288 px to 448 px, and dragged far left to close it |
+| 2026-12-04 | Version 1.50: answers are typed out when they arrive |
+| 2026-12-04 | Version 1.51: the admin sidebar gets the chat sidebar's sliding gold marker, faded links and resizable edge |
+| 2026-12-04 | Version 1.52: answers fade in block by block, as in T3 Code, in place of typing out word by word |
+| 2026-12-04 | Version 1.53: the answer fade-in is slower: 900 ms a block, 120 to 250 ms between blocks |

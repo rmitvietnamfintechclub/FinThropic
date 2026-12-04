@@ -67,7 +67,8 @@ export function ChatWindow() {
             </div>
           ) : null}
           {chat.turns.length > 0 ? (
-            <ol className="flex flex-col gap-8">
+            // Mounted afresh each time a conversation opens, so it fades in on every switch.
+            <ol className="flex flex-col gap-8 duration-200 ease-out animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none">
               {chat.turns.map((turn) => (
                 <TurnView
                   key={turn.key}

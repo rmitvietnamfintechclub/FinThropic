@@ -1,6 +1,6 @@
 import "server-only";
 import type { ConversationDto } from "@/contracts/conversations.dto";
-import { citedAnswer, tableAnswer } from "./chatData";
+import { renderSamples } from "./chatData";
 
 // TEMPORARY MOCK STORAGE, in memory: it empties when the dev server restarts or at
 // /api/mock/reset. Kept on globalThis because each route may be bundled on its own.
@@ -24,30 +24,23 @@ export const resetMockChat = () => {
   holder.mockChatState = undefined;
 };
 
-function sample(
-  n: number,
-  daysAgo: number,
-  question: string,
-  content: ReturnType<typeof citedAnswer>,
-): MockConversation {
-  return {
+/** Saved some minutes apart, newest first, so the list keeps the order of the samples. */
+function sampleHistory(): MockConversation[] {
+  const now = Date.now();
+  return renderSamples().map(({ question, content }, index) => ({
     id: crypto.randomUUID(),
     title: question,
-    updatedAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
-    turns: [{ question, answer: { ...content, requestId: `sample-${n}` }, rating: null }],
-  };
+    updatedAt: new Date(now - (index + 1) * 37 * 60_000).toISOString(),
+    turns: [{ question, answer: { ...content, requestId: `sample-${index + 1}` }, rating: null }],
+  }));
 }
 
-/** One person's conversations. A new person starts with three made-up ones. */
+/** One person's conversations. A new person starts with one made-up one per kind of answer. */
 export function conversationsOf(email: string): MockConversation[] {
   const all = state().conversations;
   let own = all.get(email);
   if (!own) {
-    own = [
-      sample(1, 0, "What does the technology team do?", citedAnswer(false)),
-      sample(2, 1, "Ban công nghệ làm gì?", citedAnswer(true)),
-      sample(3, 6, "Show the event budget as a table", tableAnswer(false)),
-    ];
+    own = sampleHistory();
     all.set(email, own);
   }
   return own;
@@ -59,6 +52,18 @@ export function removeConversation(email: string, id: string): boolean {
   if (index < 0) return false;
   own.splice(index, 1);
   return true;
+}
+
+/** The renamed conversation, or null when the person has none with that id. */
+export function renameConversation(
+  email: string,
+  id: string,
+  title: string,
+): MockConversation | null {
+  const found = conversationsOf(email).find((conversation) => conversation.id === id);
+  if (!found) return null;
+  found.title = title;
+  return found;
 }
 
 /** True the first time it is asked about a question, false after that. */

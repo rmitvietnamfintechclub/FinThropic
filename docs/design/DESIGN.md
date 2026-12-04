@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.41, 2 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.42, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -352,11 +352,12 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | Stopped | "You stopped this answer.", Retry |
 | Switched off (404) | a note, a gold line above the box, and the box disabled |
 | Rated | thumbs up or down, then gold on the choice and "Feedback submitted" |
+| Copied | a copy button before the thumbs ("Copy answer") puts the answer's Markdown on the clipboard, with a "Sources:" list under it so the [n] markers still make sense when pasted; the icon becomes a tick for 2 seconds and a toast says "Answer copied." Without clipboard access, an error toast asks to select and copy the text instead |
 | Session ended (401) | to `/sign-in` with "Your session has ended. Sign in again." |
 
 **Source panel:** gold card with the document name, file type and place; the cited passage below. PDF page, DOCX section, XLSX sheet and row, CSV row. Refused or deleted: only "Access unavailable". Every opening asks the server again. Escape closes it, and focus returns to the chip.
 
-**History:** navy "New chat", search by title, newest first, the open one gold. Delete asks first ("Delete conversation?", Cancel, red Delete). Empty: "No conversations yet", "Start a new chat to see it here."
+**History:** navy "New chat", search by title, newest first, the open one gold. Opening another conversation slides the gold to it, and while one is open the others are dimmed (values in THEME.md, "Chat"); the conversation fades in. "New chat" removes the gold and the dimming. Each row has an edit button (pencil, "Rename conversation: <title>") beside Delete: the row itself becomes the field, with no box of its own: the title stays in place at the same size and weight with the date under it, the row keeps its height and colour, and only a 2 px ink outline around the row shows it is being edited. The text starts selected; Enter or leaving the field saves, Escape cancels, and an empty or unchanged title changes nothing. Enter and Escape give the focus back to the edit button. The result is a toast: "Conversation renamed." or "We could not rename the conversation. Try again." (the old title stays). Delete asks first ("Delete conversation?", Cancel, red Delete). Empty: "No conversations yet", "Start a new chat to see it here."
 
 **Not final:** only `POST /api/chat` exists, and it neither streams nor keeps history. Streaming, citation places other than PDF pages, history, sources and ratings run on the local mock with **proposed** contracts (see `docs/ENDPOINTS.md`). The Markdown renderer is a small stand-in until PBI-011 (#90). The dialogs use Base UI directly, not shadcn's dialog.
 
@@ -440,3 +441,4 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-01 | Version 1.39: second review: "Try again" for upload recovery, no sending unless the conversation is open, PR #247 marked closed |
 | 2026-12-02 | Version 1.40: toasts at the top on phones and dark in both modes; the session message survives the reload; retry waits for the first upload |
 | 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |
+| 2026-12-04 | Version 1.42: history list highlights the open conversation with a sliding gold marker and dims the others; each row can be renamed; answers have a copy button |

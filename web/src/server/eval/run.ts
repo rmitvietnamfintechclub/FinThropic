@@ -123,16 +123,18 @@ export function formatEvalTerminalReport(summary: EvalRunSummary, header: string
     ),
     `  MRR                ${metrics.ranking.mrr.toFixed(3)}`,
     `  KW zero-result     ${metrics.keywordZeroResultRate.zeroCount}/${metrics.keywordZeroResultRate.total} (${pct(metrics.keywordZeroResultRate.rate)})`,
+    `  Rewrite            ${summary.rewriteEnabled ? "on" : "off"} (${summary.rewriteStats.rewrittenCount}/${summary.questionCount} rewritten, ${summary.rewriteStats.totalModelCalls} model calls: ${summary.rewriteStats.rewriteModelCalls} rewrite + ${summary.rewriteStats.generateModelCalls} generate, avg rewrite ${summary.rewriteStats.avgRewriteMs} ms, avg total ${summary.rewriteStats.avgDurationMs} ms)`,
     `  Faithfulness       ${metrics.faithfulness.score === null ? "pending manual review (20-30 answers)" : `${metrics.faithfulness.supportedSentences}/${metrics.faithfulness.totalCitedSentences} (${pct(metrics.faithfulness.score)})`}`,
     "",
     "Per question (IDs and numbers only)",
-    `  ${"id".padEnd(14)} ${"outcome".padEnd(14)} ${"hit".padStart(4)} ${"ans".padStart(4)} ${"cite".padStart(4)} ${"fb".padStart(4)} ${"vec1".padStart(6)} ${"kw".padStart(3)}`,
+    `  ${"id".padEnd(14)} ${"outcome".padEnd(14)} ${"hit".padStart(4)} ${"ans".padStart(4)} ${"cite".padStart(4)} ${"fb".padStart(4)} ${"rw".padStart(3)} ${"mc".padStart(3)} ${"rwms".padStart(5)} ${"vec1".padStart(6)} ${"kw".padStart(3)}`,
     ...summary.questions.map((q) => {
       const hit = q.answerable ? (q.firstHitRank === null ? "miss" : String(q.firstHitRank)) : "-";
       const ans = q.scores.answerCorrect === null ? "-" : q.scores.answerCorrect ? "ok" : "fail";
       const cite = q.answerable ? (q.scores.citationValid ? "ok" : "fail") : "-";
       const fb = q.scores.fallbackCorrect === null ? "-" : q.scores.fallbackCorrect ? "ok" : "fail";
-      return `  ${q.id.padEnd(14)} ${q.outcome.padEnd(14)} ${hit.padStart(4)} ${ans.padStart(4)} ${cite.padStart(4)} ${fb.padStart(4)} ${q.top1VectorSimilarity.toFixed(3).padStart(6)} ${String(q.keywordResultCount).padStart(3)}`;
+      const rw = q.rewritten ? "yes" : "no";
+      return `  ${q.id.padEnd(14)} ${q.outcome.padEnd(14)} ${hit.padStart(4)} ${ans.padStart(4)} ${cite.padStart(4)} ${fb.padStart(4)} ${rw.padStart(3)} ${String(q.modelCalls).padStart(3)} ${String(q.rewriteLatencyMs).padStart(5)} ${q.top1VectorSimilarity.toFixed(3).padStart(6)} ${String(q.keywordResultCount).padStart(3)}`;
     }),
   ];
   return lines.join("\n");
@@ -160,6 +162,7 @@ async function main(): Promise<number> {
       force: { type: "boolean", default: false },
       cache: { type: "string", default: resolve(PRIVATE_DIR, "embedding-cache.json") },
       "no-cache": { type: "boolean", default: false },
+      "no-rewrite": { type: "boolean", default: false },
     },
   });
 
@@ -195,9 +198,11 @@ async function main(): Promise<number> {
   const cache = new EmbeddingCache(values["no-cache"] ? null : resolve(values.cache));
   const embedder = cachedEmbedder(adapters.embedder, adapters.embeddingModel, cache);
 
+  const rewriteEnabled = !values["no-rewrite"];
   const summary = await runEvaluation(chunks, questions, {
     embedder,
     languageModel: adapters.languageModel,
+    rewrite: rewriteEnabled,
   });
 
   const payload = {

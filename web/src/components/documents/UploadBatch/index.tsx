@@ -14,7 +14,8 @@ const ACCEPT = FILE_TYPES.map((type) => `.${type}`).join(",");
 
 // Package entry: view only. Owner: Frontend 3. PBI-021, #136, wireframe screen 8 (#211).
 export function UploadBatch() {
-  const batch = useUploadBatch();
+  // The ref is taken apart from the state: refs are only handed to elements.
+  const { yearRef, ...batch } = useUploadBatch();
   const [dragging, setDragging] = useState(false);
   const editable = !batch.started && !batch.sending;
 
@@ -77,7 +78,8 @@ export function UploadBatch() {
           label="Academic year"
           hint="For example 2026 or 2026-2027. Needed, unless a date is given."
           disabled={!editable}
-          invalid={batch.invalid === "year"}
+          ref={yearRef}
+          error={batch.yearError}
           value={batch.academicYear}
           onChange={(event) => batch.setAcademicYear(event.target.value)}
         />

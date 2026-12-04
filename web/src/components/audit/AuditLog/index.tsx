@@ -8,6 +8,8 @@ import { SECONDARY_BUTTON } from "@/common/ui/data/styles";
 import { AUDIT_ACTIONS } from "@/contracts/audit.dto";
 import { useAuditLog } from "./hooks/useAuditLog.hook";
 
+const BAD_RANGE = "“To” is before “From”, so it is not applied.";
+
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 // Package entry: view only. Owner: Frontend 1 in the README; #138 gives the screen to Frontend 3.
@@ -45,14 +47,14 @@ export function AuditLog() {
         <TextField
           label="To"
           type="date"
-          invalid={screen.badRange}
+          error={screen.badRange ? BAD_RANGE : undefined}
           value={screen.filters.to}
           onChange={(event) => screen.filter({ to: event.target.value })}
         />
       </div>
       {screen.badRange ? (
         <p role="alert" className="text-sm text-danger">
-          “To” is before “From”, so it is not applied.
+          {BAD_RANGE}
         </p>
       ) : null}
       {screen.filtered ? (

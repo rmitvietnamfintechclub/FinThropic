@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.41, 2 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.42, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -115,7 +115,7 @@ Use shadcn/ui (`base-nova`) from `web/src/common/ui/` (ADR 0006). To change one 
 | Status badge | Icon and word together: Uploading, Processing, Ready, Failed; Active, Deactivated |
 | Access level badge | Word: Member or EBMB |
 | Message after an action | **Swipe Toast** (every page): see "Toasts" below |
-| Field in error | Red border, with a description for screen readers; the words are in a toast |
+| Field in error | Red border, with a description for screen readers, and the focus moves to it; the words are in a toast |
 | Lasting page state | In the page, where it belongs: empty lists, "not available" answers, refused sources, loading |
 | Dialog and sheet | White, with shadow; focus stays inside and returns on close |
 
@@ -368,7 +368,7 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 
 **Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one gold with `aria-current`) and the profile button. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. No Chat link (open point). After signing in, and after accepting the notice, an Admin lands here.
 
-**Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
+**Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button; the item reached with the arrow keys has a ring as well as a fill. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
 
 | Screen | Route | What it has |
 | --- | --- | --- |
@@ -440,3 +440,4 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-01 | Version 1.39: second review: "Try again" for upload recovery, no sending unless the conversation is open, PR #247 marked closed |
 | 2026-12-02 | Version 1.40: toasts at the top on phones and dark in both modes; the session message survives the reload; retry waits for the first upload |
 | 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |
+| 2026-12-04 | Version 1.42: admin review (#139): a field in error takes the focus and is described by its error; a menu item reached by keyboard has a ring |

@@ -1,7 +1,7 @@
 import "server-only";
 import { logger } from "@/server/utils/logger";
-import { buildCitation, CITATION_MARKER_REGEX, extractCitationNumbers } from "../citations";
-import type { RagCitation, RagContext, RagStep } from "../types";
+import { CITATION_MARKER_REGEX, citationsForText, parseCitationMarkerList } from "../citations";
+import type { RagContext, RagStep } from "../types";
 
 const TRAILING_PUNCTUATION = /^[.,;:!?)\r\n]/;
 
@@ -18,15 +18,12 @@ function stripInvalidCitations(
     const start = match.index;
     const raw = match[0];
     const end = start + raw.length;
-    const numbers = match[1]
-      .split(",")
-      .map((part) => Number(part.trim()))
-      .filter((n) => Number.isInteger(n));
+    const numbers = parseCitationMarkerList(match[1]);
 
     const valid: number[] = [];
     let hadInvalid = false;
     for (const num of numbers) {
-      if (num >= 1 && num <= chunkCount) {
+      if (Number.isSafeInteger(num) && num >= 1 && num <= chunkCount) {
         valid.push(num);
       } else {
         hadInvalid = true;
@@ -69,19 +66,6 @@ function stripInvalidCitations(
   return { cleaned: result, droppedNumbers };
 }
 
-function validCitationsFor(answer: string, chunks: RagContext["chunks"]): RagCitation[] {
-  const seen = new Set<number>();
-  const citations: RagCitation[] = [];
-  for (const num of extractCitationNumbers(answer)) {
-    if (seen.has(num)) continue;
-    const chunk = chunks[num - 1];
-    if (!chunk) continue;
-    seen.add(num);
-    citations.push(buildCitation(chunk, num));
-  }
-  return citations;
-}
-
 /**
  * Every citation number must point to a retrieved chunk (#88). Out-of-range markers are stripped
  * from the answer text and logged (without question or answer text); surviving markers are mapped
@@ -97,7 +81,7 @@ export const checkCitationsStep: RagStep = {
     }
 
     const { cleaned, droppedNumbers } = stripInvalidCitations(ctx.answer, ctx.chunks.length);
-    const citations = validCitationsFor(cleaned, ctx.chunks);
+    const citations = citationsForText(cleaned, ctx.chunks);
 
     if (droppedNumbers.length > 0) {
       logger.warn("chat.invalid_citations_dropped", {

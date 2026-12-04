@@ -1,4 +1,4 @@
-# 0028 Markdown renderer for chat answers
+# 0031 Markdown renderer for chat answers
 
 Status: proposed (decision to be confirmed in #93)
 Date: 2026-12-04 Decided by: Frontend 3 (Hoang Minh)

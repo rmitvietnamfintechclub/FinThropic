@@ -147,10 +147,12 @@ export const mockCreateBatch = adminOnly(async (request, { account }) => {
     };
     state.documents.push(document);
     ids.push(document.id);
-    record(nameOf(account), "upload", file.name);
     return { name: file.name, documentId: document.id, uploadUrl: null, duplicateOf: null };
   });
   state.batches.set(batchId, ids);
+  // One event for the whole batch, listing every file that was accepted.
+  const accepted = files.flatMap((file) => (file.documentId ? [file.name] : []));
+  if (accepted.length > 0) record(nameOf(account), "upload", accepted);
   return Response.json(batchCreatedDtoSchema.parse({ batchId, files }), { status: 201 });
 });
 
@@ -326,6 +328,8 @@ export const mockListAudit = adminOnly(async (request) => {
       (event) =>
         has(event.actor ?? "system", filter.actor) &&
         (!filter.action || event.action === filter.action) &&
+        (!filter.role ||
+          (filter.role === "system" ? event.actor === null : event.actorRole === filter.role)) &&
         // Whole days, in UTC.
         (!filter.from || event.time.slice(0, 10) >= filter.from) &&
         (!filter.to || event.time.slice(0, 10) <= filter.to),

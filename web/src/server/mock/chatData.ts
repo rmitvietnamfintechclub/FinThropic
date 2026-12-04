@@ -133,3 +133,239 @@ export function streamedAnswer(vietnamese: boolean): Content {
       : `${base.text}\n\n- Manages shared accounts and tools [1]\n- Prepares equipment before each event [2]\n- Reports to the executive board every month [2]`,
   };
 }
+
+/** One saved conversation of the history list, made to show one way an answer can render. */
+export interface RenderSample {
+  question: string;
+  content: Content;
+}
+
+const answered = (text: string, ...sources: Source[]): Content => ({
+  text,
+  citations: cite(...sources),
+  outcome: "answered",
+});
+
+/**
+ * The made-up history every mock account starts with: one conversation per kind of answer, so
+ * the renderer can be checked by opening each one. Newest first.
+ */
+export function renderSamples(): RenderSample[] {
+  return [
+    {
+      question: "Render: headings and text styles",
+      content: answered(
+        [
+          "# Heading level 1",
+          "Plain paragraph with **bold**, *italic*, ***bold italic***, ~~strikethrough~~ and `inline code` [1].",
+          "",
+          "## Heading level 2",
+          "A second paragraph that is long enough to wrap onto several lines on a phone, so the line height and the reading width can be checked at 360 px as well as on a wide screen [2].",
+          "",
+          "### Heading level 3",
+          "#### Heading level 4",
+          "##### Heading level 5",
+          "###### Heading level 6",
+          "Line one of a paragraph  ",
+          "line two after a hard break.",
+        ].join("\n"),
+        HANDBOOK,
+        CHARTER,
+      ),
+    },
+    {
+      question: "Render: bullet, numbered and nested lists",
+      content: answered(
+        [
+          "Bullet list:",
+          "",
+          "- Manages shared accounts [1]",
+          "- Prepares equipment before each event",
+          "  - Projector and cables",
+          "  - Microphones",
+          "    - Spare batteries",
+          "- Reports to the board every month [2]",
+          "",
+          "Numbered list:",
+          "",
+          "1. Send the request form",
+          "2. Wait for approval from the team lead",
+          "3. Collect the equipment",
+          "",
+          "A list that starts at 4:",
+          "",
+          "4. Return the equipment",
+          "5. Sign the return sheet",
+          "",
+          "Task list:",
+          "",
+          "- [x] Book the room",
+          "- [ ] Print the agenda",
+        ].join("\n"),
+        HANDBOOK,
+        CHARTER,
+      ),
+    },
+    {
+      question: "Render: wide table with citations",
+      content: answered(
+        [
+          "Event budget by item, all numbers made up:",
+          "",
+          "| Item | Team | Quantity | Unit price (VND) | Total (VND) | Paid from | Approved by | Due date | Status | Note |",
+          "| --- | --- | ---: | ---: | ---: | --- | --- | --- | :---: | --- |",
+          "| Software subscriptions [1] | Technology | 3 | 400,000 | 1,200,000 | Club fund | Treasurer | 15 Jan | Paid | Renewed every year |",
+          "| Projector [2] | Events | 2 | 0 | 0 | Already owned | Events lead | 20 Jan | Ready | Borrowed with a form |",
+          "| Printed agendas | Marketing | 120 | 2,500 | 300,000 | Sponsorship | Marketing lead | 22 Jan | Pending | A very long note that should wrap or scroll inside the table box, never the page |",
+          '| Snacks, "light" | Events | 1 | 850,000 | 850,000 | Club fund | Treasurer | 25 Jan | Pending | Contains a comma, and quotes |',
+        ].join("\n"),
+        BUDGET,
+        EQUIPMENT,
+      ),
+    },
+    {
+      question: "Render: code blocks",
+      content: answered(
+        [
+          "Inline: run `bun run dev` from `web/` [1].",
+          "",
+          "TypeScript:",
+          "",
+          "```ts",
+          "export function total(items: { amount: number }[]): number {",
+          "  return items.reduce((sum, item) => sum + item.amount, 0);",
+          "}",
+          "```",
+          "",
+          "SQL with a very long line that must scroll inside the block:",
+          "",
+          "```sql",
+          "select item, team, amount from budget_rows where team = 'Technology' and amount > 1000000 order by amount desc limit 20;",
+          "```",
+          "",
+          "Without a language:",
+          "",
+          "```",
+          "<script>alert('shown as text, never run')</script>",
+          "```",
+        ].join("\n"),
+        HANDBOOK,
+      ),
+    },
+    {
+      question: "Render: quote and divider",
+      content: answered(
+        [
+          "The charter says:",
+          "",
+          "> The technology team gives technical support at club events and reports to the executive board each month [1].",
+          ">",
+          "> A second paragraph inside the same quote.",
+          "",
+          "---",
+          "",
+          "Text after the divider.",
+        ].join("\n"),
+        CHARTER,
+      ),
+    },
+    {
+      question: "Render: links, safe and unsafe",
+      content: answered(
+        [
+          "- A normal link: [club website](https://example.com/club) [1]",
+          "- A bare address: https://example.com/handbook",
+          "- An email: <member@example.com>",
+          "- An unsafe link that must not be clickable: [click me](javascript:alert(1))",
+        ].join("\n"),
+        HANDBOOK,
+      ),
+    },
+    {
+      question: "Render: images are never loaded",
+      content: answered(
+        [
+          "The answer below contains a remote image. It must show its description and address as text, and nothing may be fetched:",
+          "",
+          "![Club logo on a stage](https://example.com/images/logo.png)",
+          "",
+          "An image inside a sentence: ![tiny icon](https://example.com/icon.svg) followed by text [1].",
+        ].join("\n"),
+        HANDBOOK,
+      ),
+    },
+    {
+      question: "Render: raw HTML is not run",
+      content: answered(
+        [
+          "Everything below must appear as plain text or be dropped, never run:",
+          "",
+          "<script>alert('xss')</script>",
+          "",
+          '<img src=x onerror="alert(1)">',
+          "",
+          '<b>bold written as HTML</b> and <a href="https://example.com">an HTML link</a> [1].',
+        ].join("\n"),
+        HANDBOOK,
+      ),
+    },
+    {
+      question: "Render: many citations and a withdrawn source",
+      content: answered(
+        "The team looks after the tools [1], supports events [2], plans its budget [3] and keeps the equipment list [4][5]. Source 5 can no longer be opened.",
+        HANDBOOK,
+        CHARTER,
+        BUDGET,
+        EQUIPMENT,
+        WITHDRAWN,
+      ),
+    },
+    {
+      question: "Render: not in the documents",
+      content: notAvailableAnswer(false),
+    },
+    {
+      question: "Render: Vietnamese with a table",
+      content: tableAnswer(true),
+    },
+    {
+      question: "Render: long answer with everything",
+      content: answered(
+        [
+          "## Summary",
+          "The technology team has **three** main duties [1]:",
+          "",
+          "1. Tools and accounts",
+          "2. Event support [2]",
+          "3. Monthly reports",
+          "",
+          "## Budget",
+          "",
+          "| Item | Amount (VND) |",
+          "| --- | ---: |",
+          "| Software [3] | 1,200,000 |",
+          "| Projector [4] | 0 |",
+          "",
+          "## Steps",
+          "",
+          "```",
+          "1. Fill in the form",
+          "2. Send it to the team lead",
+          "```",
+          "",
+          "> Remember to return the equipment within three days [4].",
+          "",
+          ...Array.from(
+            { length: 6 },
+            (_, i) =>
+              `Paragraph ${i + 1}. Filler text so the conversation is long enough to scroll, to check that the question box stays at the bottom and the reader can scroll back up [${(i % 4) + 1}].\n`,
+          ),
+        ].join("\n"),
+        HANDBOOK,
+        CHARTER,
+        BUDGET,
+        EQUIPMENT,
+      ),
+    },
+  ];
+}

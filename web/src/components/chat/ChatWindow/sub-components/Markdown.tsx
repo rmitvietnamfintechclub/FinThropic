@@ -5,7 +5,7 @@ import { splitMarkdownBlocks } from "../markdownStreamBlocks";
 import { MarkdownCode } from "./MarkdownCode";
 import { MarkdownTable } from "./MarkdownTable";
 
-// The safe Markdown renderer for model output (PBI-011, ADR 0028): react-markdown + remark-gfm.
+// The safe Markdown renderer for model output (PBI-011, ADR 0031): react-markdown + remark-gfm.
 // Safety comes from configuration: `skipHtml` drops raw HTML, the default URL transform empties
 // `javascript:` and other unsafe addresses, links stay plain text (as in the stand-in before it),
 // and images never render an <img>, so nothing is fetched. Never add rehype-raw.
@@ -152,7 +152,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
 /**
  * `streaming` is for an answer that is still arriving: each new block fades in (the
  * `.chat-markdown[data-streaming]` rule in globals.css, taken from T3 Code), and one that is
- * finished stays as it is. The effect follows ADR 0028.
+ * finished stays as it is. The effect follows ADR 0031.
  */
 export function Markdown({
   source,

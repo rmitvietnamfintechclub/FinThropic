@@ -40,7 +40,7 @@ export function buildPagePolicy({ nonce, supabaseUrl, isDev }: PagePolicyInput):
     // style="" attributes. React renders `style` props (the landing hero, React Bits motion, chat)
     // as attributes in the server HTML, and a nonce cannot cover an attribute: without this every
     // page logs violations and the hero loses its look. An attribute cannot run script, and
-    // img-src still limits any url() in it. See docs/adr/0029-content-security-policy.md.
+    // img-src still limits any url() in it. See docs/adr/0032-content-security-policy.md.
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",

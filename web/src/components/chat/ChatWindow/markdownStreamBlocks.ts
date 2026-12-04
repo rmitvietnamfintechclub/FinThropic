@@ -1,7 +1,7 @@
 // Copied from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), apps/web/src/components/chat/
 // markdownStreamBlocks.ts at commit 8b882372, with `githubHeadingSlug` from markdownFragments.ts
 // placed here and the import removed. See THIRD_PARTY_NOTICES.md. Splits a streamed answer into
-// blocks, so a finished block keeps its DOM and only a new one fades in (ADR 0028).
+// blocks, so a finished block keeps its DOM and only a new one fades in (ADR 0031).
 
 // GitHub keeps Ruby's \p{Word} (UTS #18 \w), spaces and hyphens.
 function githubHeadingSlug(text: string): string {

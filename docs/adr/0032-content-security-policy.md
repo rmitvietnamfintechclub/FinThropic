@@ -1,4 +1,4 @@
-# 0029 Content Security Policy with a per-request nonce
+# 0032 Content Security Policy with a per-request nonce
 
 Status: proposed
 Date: 2026-12-04   Decided by:

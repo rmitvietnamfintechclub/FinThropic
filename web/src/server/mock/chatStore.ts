@@ -61,6 +61,18 @@ export function removeConversation(email: string, id: string): boolean {
   return true;
 }
 
+/** The renamed conversation, or null when the person has none with that id. */
+export function renameConversation(
+  email: string,
+  id: string,
+  title: string,
+): MockConversation | null {
+  const found = conversationsOf(email).find((conversation) => conversation.id === id);
+  if (!found) return null;
+  found.title = title;
+  return found;
+}
+
 /** True the first time it is asked about a question, false after that. */
 export function breaksNow(key: string): boolean {
   const { broken } = state();

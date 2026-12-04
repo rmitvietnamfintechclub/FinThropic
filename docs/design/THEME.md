@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.32, 2 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Version 1.33, 5 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -337,6 +337,9 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 - **Red:** the border and icon of an error note, and the Delete button in its dialog. Words and an icon go with it.
 - **Prompt Bar** (React Bits, adapted): round white box, control border, ink outline when focused.
 - **Thought Line** (React Bits, adapted): ink, no gold on white; with reduced motion nothing moves.
+- **Audit filters:** the filter tags are the card tags themselves, in a row with a 44 px hit area each; the picked one has a 2 px ink ring (2 px offset), the others drop to 60% opacity (back to full on hover), 200 ms, none with reduced motion.
+- **Audit tags:** a pill with an icon. Action tags mix their colour into the card: fill 14% colour on the surface, border 35%, text 55% colour with 45% ink (6:1 or more on every hue, light and dark): upload green `#16A34A`, delete document and deactivate the error red, create account blue `#2563EB`, role change purple `#9333EA`, reactivated teal `#0D9488`; level change is the gold surface with ink text (9.41:1). Role tags: Admin ink fill with surface text, EBMB gold with ink text, Member a neutral 500 outline with muted ink, System a dashed outline. These hues are used on the audit log only; navy stays for buttons.
+- **Audit line list (React Bits Line Sidebar, adapted):** a 1 px marker line before each event, neutral 500 at rest, ink (red for removing a document or deactivating an account) at full effect, drawn 60% to 100% of its length; the time in mono type, ink muted. Each event is a card: surface fill, a 1 px neutral 200 border (it keeps the card visible in dark mode, where a shadow barely shows) and a soft shadow, `0 1px 4px -2px` at 10% black at rest, `0 6px 14px -2px` at 20% at full effect. This is an exception to "no shadows on cards", agreed for the audit log only. Cards near the pointer shift right by 8 px (6 px on phones), within 90 px of the pointer, easing over about 110 ms. No gold text; no easing with reduced motion. Day headings are small, bold, muted ink.
 
 ## Changes
 
@@ -375,3 +378,4 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 | 2026-12-01 | Version 1.30: one-page components moved into their packages; no motion at all in Thought Line with reduced motion |
 | 2026-12-02 | Version 1.31: toasts stay dark in dark mode |
 | 2026-12-02 | Version 1.32: ADR 0021 accepted: animated chat components need its measurements; dark mode and theme colours agreed |
+| 2026-12-05 | Version 1.33: colours and shadows of the audit cards, action and role tags and filter tags |

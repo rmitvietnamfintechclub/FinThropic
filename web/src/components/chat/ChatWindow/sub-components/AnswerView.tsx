@@ -1,6 +1,7 @@
-import { Check, FileText, SearchX, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, Copy, FileText, SearchX, ThumbsDown, ThumbsUp } from "lucide-react";
 import type { ChatAnswerDto, ChatCitationDto } from "@/contracts/chat.dto";
 import type { RatingDto } from "@/contracts/conversations.dto";
+import { useCopyAnswer } from "../hooks/useCopyAnswer.hook";
 import { Markdown } from "./Markdown";
 
 /** ", page 3", ", section 4 Budget", or nothing when the reply does not say where. */
@@ -27,11 +28,25 @@ function NotAvailable({ text }: { text: string }) {
   );
 }
 
+const ACTION = `inline-grid size-11 cursor-pointer place-items-center rounded-full text-ink-muted hover:bg-neutral-100 hover:text-ink ${FOCUS}`;
+
+/** Copies the answer, with its sources, to paste somewhere else. A tick shows for a moment. */
+function CopyButton({ answer }: { answer: ChatAnswerDto }) {
+  const { copied, copy } = useCopyAnswer(answer);
+  return (
+    <button type="button" aria-label="Copy answer" onClick={() => void copy()} className={ACTION}>
+      {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+    </button>
+  );
+}
+
 function Rating({
+  answer,
   rating,
   pending,
   onRate,
 }: {
+  answer: ChatAnswerDto;
   rating: RatingDto | null;
   pending: boolean;
   onRate: (rating: RatingDto) => void;
@@ -50,6 +65,7 @@ function Rating({
   );
   return (
     <div className="flex items-center gap-1">
+      <CopyButton answer={answer} />
       {choice("up", "Helpful answer", ThumbsUp)}
       {choice("down", "Unhelpful answer", ThumbsDown)}
       <p role="status" className="ml-2 flex items-center gap-1 text-sm text-ink-muted">
@@ -124,7 +140,7 @@ export function AnswerView({
           ))}
         </ul>
       ) : null}
-      <Rating rating={rating} pending={ratingPending} onRate={onRate} />
+      <Rating answer={answer} rating={rating} pending={ratingPending} onRate={onRate} />
     </div>
   );
 }

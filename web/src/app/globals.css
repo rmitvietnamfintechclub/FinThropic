@@ -206,3 +206,20 @@ html[data-text-size="large"] {
 html[data-intro="play"] .intro-splash {
   display: flex;
 }
+
+/* Answer blocks fade in as they arrive. Taken from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.;
+   see THIRD_PARTY_NOTICES.md), apps/web/src/index.css. Paragraphs, lists, code blocks and tables
+   arrive in chunks while an answer streams. Fade each new block in so the chunk does not pop.
+   @starting-style only applies when an element is first inserted, and Markdown leaves
+   data-streaming off an answer that is finished, so reopening a conversation never plays the
+   fade. Opacity only, one shot, no layout change. T3 Code fades in 600 ms; here it is 900 ms,
+   a little slower (DESIGN.md). */
+@media (prefers-reduced-motion: no-preference) {
+  .chat-markdown[data-streaming] > * {
+    transition: opacity 900ms ease-out;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}

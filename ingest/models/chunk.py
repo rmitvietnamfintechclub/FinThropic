@@ -54,3 +54,5 @@ class Context:
     # and this keeps a hypothetical positional caller from binding pages to title
     title: str | None = None  # documents.name when the worker knows it
     embed_texts: list[str] = field(default_factory=list)  # what the embedder reads
+    content_hash: str | None = None  # SHA-256 hex digest of the raw file bytes
+    skipped: str | None = None  # "unchanged" or "processing" when the run exited early

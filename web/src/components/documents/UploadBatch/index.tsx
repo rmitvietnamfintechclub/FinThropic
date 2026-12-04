@@ -1,13 +1,13 @@
 "use client";
 
-import { Upload, UploadCloud } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import { SelectField, TextField } from "@/common/ui/data/Field";
 import { PageHeader } from "@/common/ui/data/parts";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/common/ui/data/styles";
 import { FILE_TYPES, MAX_BATCH_FILES, type AccessLevelDto } from "@/contracts/documents.dto";
+import { UploadIntake } from "./sub-components/UploadIntake";
 import { UploadRowView } from "./sub-components/UploadRowView";
+import { UploadSendPill } from "./sub-components/UploadSendPill";
 import { useUploadBatch } from "./hooks/useUploadBatch.hook";
 
 const ACCEPT = FILE_TYPES.map((type) => `.${type}`).join(",");
@@ -16,7 +16,6 @@ const ACCEPT = FILE_TYPES.map((type) => `.${type}`).join(",");
 export function UploadBatch() {
   // The ref is taken apart from the state: refs are only handed to elements.
   const { yearRef, ...batch } = useUploadBatch();
-  const [dragging, setDragging] = useState(false);
   const editable = !batch.started && !batch.sending;
 
   return (
@@ -26,37 +25,7 @@ export function UploadBatch() {
         description={`Up to ${MAX_BATCH_FILES} PDF, DOCX, XLSX or CSV files of 20 MB each, with one access level.`}
       />
 
-      {editable ? (
-        <label
-          className={`flex cursor-pointer flex-col items-center gap-2 rounded-3xl border-2 border-dashed px-4 py-10 text-center has-focus-visible:ring-2 has-focus-visible:ring-ink ${dragging ? "border-ink bg-neutral-100" : "border-neutral-500 hover:bg-neutral-50"}`}
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            batch.add(Array.from(event.dataTransfer.files));
-          }}
-        >
-          <UploadCloud aria-hidden className="size-8" />
-          <span className="font-medium">Choose files</span>
-          <span className="text-sm text-ink-muted">or drop them here</span>
-          <input
-            type="file"
-            multiple
-            accept={ACCEPT}
-            aria-label="Choose files"
-            className="sr-only"
-            onChange={(event) => {
-              batch.add(Array.from(event.target.files ?? []));
-              // So the same file can be chosen again after removing it.
-              event.target.value = "";
-            }}
-          />
-        </label>
-      ) : null}
+      {editable ? <UploadIntake accept={ACCEPT} onFiles={batch.add} /> : null}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <SelectField
@@ -124,7 +93,7 @@ export function UploadBatch() {
         </ul>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {batch.needsConfirm ? (
           <button
             type="button"
@@ -134,29 +103,27 @@ export function UploadBatch() {
           >
             {batch.confirming ? "Trying again…" : "Try again"}
           </button>
-        ) : batch.started && !batch.sending ? (
-          <>
-            <Link href="/admin/documents" className={PRIMARY_BUTTON}>
-              View documents
-            </Link>
-            <button type="button" className={SECONDARY_BUTTON} onClick={batch.startOver}>
-              Upload more files
-            </button>
-          </>
         ) : (
-          <button
-            type="button"
-            className={PRIMARY_BUTTON}
-            disabled={batch.queuedCount === 0 || batch.sending}
-            onClick={batch.upload}
-          >
-            <Upload aria-hidden className="size-4" />
-            {batch.sending
-              ? "Uploading…"
-              : batch.queuedCount > 0
-                ? `Upload ${batch.queuedCount} ${batch.queuedCount === 1 ? "file" : "files"}`
-                : "Upload files"}
-          </button>
+          <>
+            <UploadSendPill
+              queuedCount={batch.queuedCount}
+              sending={batch.sending}
+              started={batch.started}
+              transfer={batch.transfer}
+              failed={batch.rows.some((row) => row.transferFailed)}
+              onUpload={batch.upload}
+            />
+            {batch.started && !batch.sending ? (
+              <>
+                <Link href="/admin/documents" className={PRIMARY_BUTTON}>
+                  View documents
+                </Link>
+                <button type="button" className={SECONDARY_BUTTON} onClick={batch.startOver}>
+                  Upload more files
+                </button>
+              </>
+            ) : null}
+          </>
         )}
       </div>
     </section>

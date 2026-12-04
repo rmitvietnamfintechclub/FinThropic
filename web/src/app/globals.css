@@ -16,6 +16,9 @@
   --color-on-gold: #171717;
   --color-on-navy: #ffffff;
   --color-danger: #b91c1c;
+  /* Success: a finished upload (docs/design/THEME.md). White text on it is 7.13:1. */
+  --color-success: #166534;
+  --color-on-success: #ffffff;
 }
 
 /* The chosen look, set on <html> by AppearanceScope on the signed-in pages only. Dark changes the
@@ -27,6 +30,8 @@ html.dark {
   --color-ink: #e6e6e6;
   --color-ink-muted: #b0b0b0;
   --color-danger: #f87171;
+  --color-success: #86efac;
+  --color-on-success: #14532d;
   --color-neutral-50: #202020;
   --color-neutral-100: #282828;
   --color-neutral-200: #333333;

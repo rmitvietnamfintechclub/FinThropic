@@ -2,7 +2,7 @@ import "server-only";
 import { ProviderError } from "@/server/ai/errors";
 import type { LanguageModel } from "@/server/ai/ports";
 import { FALLBACK_REPLY } from "../../constants/chat.constants";
-import { extractCitationNumbers } from "../citations";
+import { buildCitation, extractCitationNumbers } from "../citations";
 import { buildPrompt, SYSTEM_PROMPT } from "../prompt";
 import type { RagContext, RagStep } from "../types";
 
@@ -76,8 +76,6 @@ function citationsIn(text: string, chunks: RagContext["chunks"]): RagContext["ci
   const numbers = new Set(extractCitationNumbers(text));
   return [...numbers].flatMap((number) => {
     const chunk = chunks[number - 1];
-    return chunk
-      ? [{ number, chunkId: chunk.chunkId, documentName: chunk.documentName, page: chunk.page }]
-      : [];
+    return chunk ? [buildCitation(chunk, number)] : [];
   });
 }

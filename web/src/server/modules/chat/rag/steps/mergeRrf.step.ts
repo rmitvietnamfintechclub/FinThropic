@@ -52,20 +52,36 @@ export function mergeRrf(
 ): MergedChunk[] {
   const entries = new Map<string, MergedChunk>();
 
-  addRankedList(entries, vectorMatches, ({ chunkId, documentName, text, page, score }) => ({
-    chunkId,
-    documentName,
-    text,
-    page,
-    score,
-  }));
-  addRankedList(entries, keywordMatches, ({ chunkId, documentName, text, page }) => ({
-    chunkId,
-    documentName,
-    text,
-    page,
-    score: 0,
-  }));
+  addRankedList(
+    entries,
+    vectorMatches,
+    ({ chunkId, documentName, text, page, section, sheet, row, rowEnd, score }) => ({
+      chunkId,
+      documentName,
+      text,
+      page,
+      ...(section !== undefined ? { section } : {}),
+      ...(sheet !== undefined ? { sheet } : {}),
+      ...(row !== undefined ? { row } : {}),
+      ...(rowEnd !== undefined ? { rowEnd } : {}),
+      score,
+    }),
+  );
+  addRankedList(
+    entries,
+    keywordMatches,
+    ({ chunkId, documentName, text, page, section, sheet, row, rowEnd }) => ({
+      chunkId,
+      documentName,
+      text,
+      page,
+      ...(section !== undefined ? { section } : {}),
+      ...(sheet !== undefined ? { sheet } : {}),
+      ...(row !== undefined ? { row } : {}),
+      ...(rowEnd !== undefined ? { rowEnd } : {}),
+      score: 0,
+    }),
+  );
 
   const cap = Math.max(0, limit);
   const top = [...entries.values()]

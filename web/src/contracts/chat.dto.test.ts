@@ -95,4 +95,30 @@ describe("a citation says where it points", () => {
     const citations = [{ number: 1, chunkId: CHUNK_ID, documentName: "Club handbook" }];
     expect(chatAnswerDtoSchema.safeParse({ ...answered, citations }).success).toBe(false);
   });
+
+  it("preserves structured section, sheet, row, and label fields per file type (#87)", () => {
+    const rich = {
+      ...answered,
+      citations: [
+        {
+          number: 1,
+          chunkId: CHUNK_ID,
+          documentName: "Policy.docx",
+          page: null,
+          section: "3.2 Budget",
+          label: "section 3.2 Budget",
+        },
+        {
+          number: 2,
+          chunkId: CHUNK_ID,
+          documentName: "Budget.xlsx",
+          page: null,
+          sheet: "Events",
+          row: 4,
+          label: "sheet Events, rows 4 to 9",
+        },
+      ],
+    };
+    expect(chatAnswerDtoSchema.parse(rich)).toEqual(rich);
+  });
 });

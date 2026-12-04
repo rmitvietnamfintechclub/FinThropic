@@ -56,7 +56,13 @@ describe("generate step", () => {
     expect(ctx.outcome).toBe("answered");
     expect(ctx.answer).toContain("[1]");
     expect(ctx.citations).toEqual([
-      { number: 1, chunkId: "chunk-budget", documentName: "Finance handbook.pdf", page: 4 },
+      {
+        number: 1,
+        chunkId: "chunk-budget",
+        documentName: "Finance handbook.pdf",
+        page: 4,
+        label: "page 4",
+      },
     ]);
   });
 
@@ -67,7 +73,13 @@ describe("generate step", () => {
       chunks: three,
     });
     expect(only2.citations).toEqual([
-      { number: 2, chunkId: "chunk-events", documentName: "Events guide.pdf", page: 9 },
+      {
+        number: 2,
+        chunkId: "chunk-events",
+        documentName: "Events guide.pdf",
+        page: 9,
+        label: "page 9",
+      },
     ]);
 
     const outOfRange = await createGenerateStep(modelReplying("See [7], then [2].").model).run({

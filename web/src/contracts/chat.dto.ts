@@ -34,10 +34,16 @@ export const chatCitationDtoSchema = z
      */
     page: z.int().positive().nullable().optional(),
     /**
-     * PROPOSED (the v2 shape in docs/ENDPOINTS.md, PBI-010): the place as the screen shows it, for
-     * the other file types, for example "section 3.2 Budget" or "sheet Events, rows 4 to 9".
+     * Human-readable Citation Label formatted by file type (#87), for example
+     * "page 3", "section 3.2 Budget", or "sheet Events, rows 4 to 9".
      */
     label: z.string().min(1).optional(),
+    /** DOCX section heading path (#87). */
+    section: z.string().min(1).nullable().optional(),
+    /** XLSX sheet name (#87). */
+    sheet: z.string().min(1).nullable().optional(),
+    /** First data row (from 1) of an XLSX or CSV chunk (#87). */
+    row: z.int().positive().nullable().optional(),
   })
   // It says where it points: a page (null for a file without pages) or a label.
   .refine((citation) => citation.page !== undefined || citation.label !== undefined, {

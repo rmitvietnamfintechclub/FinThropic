@@ -36,6 +36,8 @@ export interface Turn {
   error?: TurnError;
   rating: RatingDto | null;
   ratingPending: boolean;
+  /** The answer arrived in this visit, so it is typed out. A reopened one is shown at once. */
+  live?: boolean;
 }
 
 type Load = "ready" | "loading" | "failed";
@@ -91,7 +93,14 @@ export function useChatWindow() {
     const current = () => mine === generation.current && !abort.signal.aborted;
     let received = "";
     setAnnouncement("");
-    patch(key, { status: "waiting", partial: "", startedAt, error: undefined, answer: undefined });
+    patch(key, {
+      status: "waiting",
+      partial: "",
+      startedAt,
+      error: undefined,
+      answer: undefined,
+      live: false,
+    });
 
     try {
       const answer = await askQuestion(
@@ -105,7 +114,12 @@ export function useChatWindow() {
         },
       );
       if (!current()) return;
-      patch(key, { status: "done", answer, seconds: (Date.now() - startedAt) / 1000 });
+      patch(key, {
+        status: "done",
+        answer,
+        seconds: (Date.now() - startedAt) / 1000,
+        live: true,
+      });
       setAnnouncement(`FinThropic answered: ${answer.text}`);
       if (answer.conversationId) {
         conversationId.current = answer.conversationId;

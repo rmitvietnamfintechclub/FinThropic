@@ -121,3 +121,11 @@ with out.open("w", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 PY
 ```
+
+## Run on demand in CI (`#124`)
+
+From the repository **Actions** tab, open **Evaluation** (`.github/workflows/eval.yml`) and click **Run workflow**:
+
+- **`mode` (`fake` or `gateway`, default `fake`):** `fake` runs offline against the synthetic `example/` fixtures with zero secrets; `gateway` runs the live AI gateway on the same synthetic fixtures and requires repository secrets `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEY`, and `GEMINI_API_KEY` (optional repository variables: `AI_CHAT_MODEL`, `AI_EMBEDDING_MODEL`).
+- **`no_rewrite` (`false` or `true`, default `false`):** passes `--no-rewrite` to skip `rewriteFollowUp`.
+- **Privacy & artifacts:** the workflow runs only on committed synthetic `example/` fixtures so uploaded artifacts (`eval-results-<mode>-<run_id>`, storing `fixtures/private/eval/results/*.json` for 30 days) never contain club documents or private question prose on this public repository.

@@ -250,16 +250,16 @@ All messages below are toasts; there is no message box in the card.
 | State | What the person sees | Fields |
 | --- | --- | --- |
 | Empty | the form | empty |
-| Missing or malformed | "Enter an email like name@rmit.edu.vn." / "Enter your password." in one toast titled "Check your details" for **3 seconds**, or until a field changes; the red borders go with it; focus goes to the first | kept |
-| Loading | spinner on the pad, "Signing in…" under it, button disabled; fields read only | kept |
+| Missing or malformed | "Enter an email like name@rmit.edu.vn." / "Enter your password." in one toast titled "Check your details" for **3 seconds**, or until a field changes. The red borders and the same words as screen reader descriptions stay until a field changes. Focus goes to the first field in error | kept |
+| Loading | spinner on the pad, "Signing in…" under it and announced politely, button disabled; fields read only | kept |
 | Wrong details (400, 401) | "Email or password is wrong." The same for an unknown email | email kept, password cleared and focused |
 | Too many attempts (429) | "Too many attempts. Try again in N minutes." from `Retry-After`; button disabled until then. Without the header: "…in a few minutes.", button usable | email kept, password cleared |
 | Deactivated (403) | "This account is no longer active. If you think this is a mistake, contact a club admin." in an information toast | email kept, password cleared |
 | Service down (anything else, or no answer) | "Sign-in isn't available right now. Try again in a minute." | both kept |
 
-**Clearing messages:** changing either field removes field messages and server messages at once. The one exception is a timed "too many attempts" lock, whose message stays while the button is disabled. Only the missing or malformed messages also disappear after 3 seconds.
+**Clearing messages:** changing either field removes field messages and server messages at once. The one exception is a timed "too many attempts" lock, whose message stays while the button is disabled. Only the missing or malformed toast also disappears after 3 seconds; the fields stay marked.
 
-**Open:** a message that disappears after 3 seconds can be missed, especially with a screen reader or zoom. Check it in the accessibility review (#127).
+**Checked in #127:** a toast that disappears after 3 seconds can be missed with a screen reader or zoom. The error toast is announced at once (`role="alert"`) and focus moves to the first field in error, so a screen reader reads its label, "invalid" and the message. To keep the message findable after the toast goes, the red border, `aria-invalid` and the description stay on the field until a field changes. The toast itself keeps its 3 seconds and pauses on hover and focus.
 
 Success: Member and EBMB go to `/chat`, Admin to `/admin`.
 
@@ -442,3 +442,4 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |
 | 2026-12-04 | Version 1.42: "Copy as CSV" under each answer table (#94); copy as Markdown not added |
 | 2026-12-04 | Version 1.42: the privacy notice has its draft text with a "Draft, waiting for approval" label; do not launch before the draft is approved |
+| 2026-12-04 | Version 1.42: sign-in accessibility review (#127): fields stay marked after the 3-second toast; loading is announced |

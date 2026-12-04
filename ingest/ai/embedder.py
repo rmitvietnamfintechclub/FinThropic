@@ -174,6 +174,12 @@ class FakeEmbedder:
         return vectors
 
 
+def configured_embedding_model() -> str:
+    """The 'provider:model' string configured by env, without requiring GEMINI_API_KEY."""
+    raw = os.environ.get("AI_EMBEDDING_MODEL", _DEFAULT_MODEL)
+    return f"{_PROVIDER}:{_google_model_name(raw)}"
+
+
 def build_embedder() -> Embedder:
     """Read the environment at run time, never at import time (see D9)."""
     api_key = os.environ.get("GEMINI_API_KEY")

@@ -20,6 +20,7 @@ import {
   conversationListDtoSchema,
   deleteConversationResponseDtoSchema,
   ratingResponseDtoSchema,
+  renameConversationResponseDtoSchema,
 } from "@/contracts/conversations.dto";
 import {
   batchCreatedDtoSchema,
@@ -230,6 +231,15 @@ const success: Case[] = [
     path: (fx) => `/api/conversations/${fx.conversationId}`,
     status: 200,
     schema: conversationDtoSchema,
+  },
+  {
+    route: "PATCH /api/conversations/:id",
+    handler: chat.mockRenameConversation,
+    who: "member",
+    path: (fx) => `/api/conversations/${fx.conversationId}`,
+    body: { title: "Renamed conversation" },
+    status: 200,
+    schema: renameConversationResponseDtoSchema,
   },
   {
     route: "DELETE /api/conversations/:id",
@@ -493,6 +503,22 @@ const errors: Case[] = [
     who: "member",
     path: `/api/conversations/${UNKNOWN}`,
     status: 404,
+  },
+  {
+    route: "PATCH /api/conversations/:id, not the caller's",
+    handler: chat.mockRenameConversation,
+    who: "member",
+    path: `/api/conversations/${UNKNOWN}`,
+    body: { title: "Renamed conversation" },
+    status: 404,
+  },
+  {
+    route: "PATCH /api/conversations/:id, empty title",
+    handler: chat.mockRenameConversation,
+    who: "member",
+    path: (fx) => `/api/conversations/${fx.conversationId}`,
+    body: { title: "   " },
+    status: 400,
   },
   {
     route: "DELETE /api/conversations/:id, not the caller's",

@@ -30,7 +30,7 @@ describe("proxy: Content Security Policy", () => {
     expect(policy).toContain("frame-ancestors 'none'");
     expect(policy).toContain("object-src 'none'");
     expect(policy).not.toContain("unsafe-eval");
-    // Style elements need the nonce; only style="" attributes are let through (ADR 0025).
+    // Style elements need the nonce; only style="" attributes are let through (ADR 0029).
     expect(policy).toMatch(/style-src-elem 'self' 'nonce-[^']+'(;|$)/);
     expect(policy).toContain("style-src-attr 'unsafe-inline'");
     expect(policy.match(/unsafe-inline/g)).toHaveLength(1);

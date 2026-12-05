@@ -141,12 +141,15 @@ describe("buildCitation (PBI-010.1 #87)", () => {
     });
   });
 
-  it("extractCitationNumbers ignores markers inside inline code spans and fenced code blocks", () => {
+  it("extractCitationNumbers ignores markers inside inline code spans, fenced blocks, and indented code blocks", () => {
     const text = [
       "Use `values[1]` and ``arr[2]`` here [3].",
       "```ts",
       "const x = list[4];",
       "```",
+      "",
+      "    total = cells[6]",
+      "",
       "See [5].",
     ].join("\n");
     expect(extractCitationNumbers(text)).toEqual([3, 5]);

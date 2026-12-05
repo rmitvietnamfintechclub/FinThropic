@@ -193,6 +193,49 @@ describe("checkCitationsStep (PBI-010.2 #88)", () => {
     });
   });
 
+  it("keeps cells[9] inside an indented code block", async () => {
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    const answer = "Use this formula [1]:\n\n    total = cells[9]\n\nThen check it [2].";
+    const out = await checkCitationsStep.run(makeCtx({ chunks: makeChunks(2), answer }));
+
+    expect(out.answer).toBe(answer);
+    expect(out.citations.map((c) => c.number)).toEqual([1, 2]);
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it("handles multi-line indented code blocks and still checks list continuations and paragraph continuations", async () => {
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+    // Multi-line indented code block with internal blank line and tab indent.
+    const multiIndented = "Example:\n\n    first = cells[1]\n\n\tsecond = cells[9]\n\nSee [2].";
+    const multiOut = await checkCitationsStep.run(
+      makeCtx({ chunks: makeChunks(2), answer: multiIndented }),
+    );
+    expect(multiOut.answer).toBe(multiIndented);
+    // [1] inside the indented code block must not be extracted as a citation.
+    expect(multiOut.citations.map((c) => c.number)).toEqual([2]);
+    expect(warnSpy).not.toHaveBeenCalled();
+
+    // Indented continuation inside a list is prose, so out-of-range [9] is still stripped.
+    const listContinuation = "- First item [1]\n\n    Continuation text [9].";
+    const listOut = await checkCitationsStep.run(
+      makeCtx({ chunks: makeChunks(2), answer: listContinuation }),
+    );
+    expect(listOut.answer).toBe("- First item [1]\n\n    Continuation text.");
+    expect(warnSpy).toHaveBeenCalledWith("chat.invalid_citations_dropped", {
+      droppedNumbers: [9],
+      droppedCount: 1,
+      retrievedCount: 2,
+    });
+
+    // Indented line without a preceding blank line cannot interrupt a paragraph.
+    const paraContinuation = "Paragraph line [1]\n    continued line [8].";
+    const paraOut = await checkCitationsStep.run(
+      makeCtx({ chunks: makeChunks(2), answer: paraContinuation }),
+    );
+    expect(paraOut.answer).toBe("Paragraph line [1]\n    continued line.");
+  });
+
   it("passes through not_available replies unchanged", async () => {
     const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
     const ctx = makeCtx({

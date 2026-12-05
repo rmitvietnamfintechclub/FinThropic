@@ -99,7 +99,7 @@ describe("POST /api/chat", () => {
       ],
       outcome: "answered" as const,
     };
-    const response = await route(fakeService(structured))(
+    const response = await route(fakeService(structured)).handler(
       post({ question: "Where is budget?" }, { "x-request-id": "req-cit" }),
     );
     const body = await response.json();
@@ -318,6 +318,7 @@ describe("POST /api/chat permissions (PBI-017.1 #110)", () => {
           chunkId: CHUNK_ID,
           documentName: "Member Budget Guide.pdf",
           page: 1,
+          label: "page 1",
         },
       ],
       outcome: "answered",

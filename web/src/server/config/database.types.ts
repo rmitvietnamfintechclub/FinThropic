@@ -366,7 +366,10 @@ export type Database = {
           document_id: string;
           document_name: string;
           keyword_rank: number;
-          page: number;
+          page: number | null;
+          row: number | null;
+          section: string | null;
+          sheet: string | null;
         }[];
       };
       search_chunks_vector: {
@@ -376,7 +379,10 @@ export type Database = {
           chunk_text: string;
           document_id: string;
           document_name: string;
-          page: number;
+          page: number | null;
+          row: number | null;
+          section: string | null;
+          sheet: string | null;
           similarity: number;
         }[];
       };

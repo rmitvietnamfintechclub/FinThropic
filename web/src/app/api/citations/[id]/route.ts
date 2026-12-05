@@ -1,6 +1,11 @@
+import { withAuth } from "@/server/middlewares/withAuth";
 import { withErrorHandler } from "@/server/middlewares/withErrorHandler";
-import { mockCitation } from "@/server/mock/chatHandlers";
+import { withRole } from "@/server/middlewares/withRole";
+import { mockCitation, mockOr } from "@/server/mock/chatHandlers";
+import { CITATION_ALLOWED_ROLES, citationController } from "@/server/modules/documents";
 
-// TEMPORARY MOCK (server/mock). 404 unless MOCK_AUTH_ENABLED=true outside production. The real
-// route replaces this file (#112).
-export const GET = withErrorHandler(mockCitation);
+// Route: GET /api/citations/:id re-checks the signed-in caller's live access on every open (#112).
+// TEMPORARY: while the local chat mock is on (never in production), mockCitation answers instead.
+export const GET = withErrorHandler(
+  mockOr(mockCitation, withAuth(withRole(CITATION_ALLOWED_ROLES, citationController))),
+);

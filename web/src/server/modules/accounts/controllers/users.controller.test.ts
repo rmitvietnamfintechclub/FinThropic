@@ -93,6 +93,8 @@ describe("users controller: create", () => {
     ["no email", { name: "An", role: "member" }],
     ["an unknown role", { ...body, role: "owner" }],
     ["a bad semester", { ...body, semester: "Fall 2026" }],
+    ["no semester", { name: body.name, email: body.email, role: body.role }],
+    ["an email outside rmit.edu.vn", { ...body, email: "an@gmail.com" }],
   ])(
     "throws a ZodError (400 in the route) for %s, and never calls the service",
     async (_what, bad) => {

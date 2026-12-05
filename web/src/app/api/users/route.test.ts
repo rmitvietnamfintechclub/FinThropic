@@ -30,7 +30,12 @@ function post() {
   return new Request("http://localhost/api/users", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name: "An", email: "s3999001@rmit.edu.vn", role: "admin" }),
+    body: JSON.stringify({
+      name: "An",
+      email: "s3999001@rmit.edu.vn",
+      role: "admin",
+      semester: "2026C",
+    }),
   });
 }
 

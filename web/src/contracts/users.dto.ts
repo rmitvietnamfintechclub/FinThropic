@@ -13,6 +13,9 @@ export const USER_NAME_MAX_LENGTH = 80;
 /** A semester as the club writes it: the year, then A, B or C. For example "2026C". */
 export const SEMESTER_PATTERN = /^\d{4}[ABC]$/;
 
+/** Only RMIT addresses get an account: members sign in with <student id>@rmit.edu.vn. */
+export const ACCOUNT_EMAIL_DOMAIN = "rmit.edu.vn";
+
 export const userStatusDtoSchema = z.enum(["active", "deactivated"]);
 
 // Request: POST /api/users -----------------------------------------------------
@@ -20,14 +23,23 @@ export const userStatusDtoSchema = z.enum(["active", "deactivated"]);
 export const createUserRequestDtoSchema = z.object({
   /** Surrounding spaces are removed first, so "   " counts as empty and is rejected. */
   name: z.string().trim().min(1).max(USER_NAME_MAX_LENGTH),
-  /** Stored lowercase, so "S1@RMIT.edu.vn" and "s1@rmit.edu.vn" are the same account. */
-  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  /**
+   * Stored lowercase, so "S1@RMIT.edu.vn" and "s1@rmit.edu.vn" are the same account. Only
+   * @rmit.edu.vn, checked after lowercasing; a subdomain such as x.rmit.edu.vn is refused too.
+   */
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254)
+    .pipe(
+      z.email().endsWith(`@${ACCOUNT_EMAIL_DOMAIN}`, {
+        message: `use an @${ACCOUNT_EMAIL_DOMAIN} address`,
+      }),
+    ),
   role: roleDtoSchema,
-  /** Optional. Omitted, null or "" all mean not recorded; "2026c" is read as "2026C". */
-  semester: z
-    .union([z.string().trim().toUpperCase().regex(SEMESTER_PATTERN), z.literal(""), z.null()])
-    .optional()
-    .transform((value) => value || null),
+  /** Required. "2026c" is read as "2026C". */
+  semester: z.string().trim().toUpperCase().regex(SEMESTER_PATTERN),
 });
 
 export type CreateUserRequestDto = z.infer<typeof createUserRequestDtoSchema>;

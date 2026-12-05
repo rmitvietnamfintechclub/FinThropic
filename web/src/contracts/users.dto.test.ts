@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { createUserRequestDtoSchema, USER_NAME_MAX_LENGTH, userDtoSchema } from "./users.dto";
 
-const valid = { name: "Nguyen Van An", email: "s3999001@rmit.edu.vn", role: "member" };
+const valid = {
+  name: "Nguyen Van An",
+  email: "s3999001@rmit.edu.vn",
+  role: "member",
+  semester: "2026C",
+};
 
 describe("createUserRequestDtoSchema", () => {
-  it("accepts name, email and role, and fills a missing semester with null", () => {
-    expect(createUserRequestDtoSchema.parse(valid)).toEqual({ ...valid, semester: null });
+  it("accepts name, email, role and semester", () => {
+    expect(createUserRequestDtoSchema.parse(valid)).toEqual(valid);
   });
 
   it("trims the name and the email, and lowercases the email", () => {
@@ -30,6 +35,19 @@ describe("createUserRequestDtoSchema", () => {
     }
   });
 
+  it("rejects an address outside rmit.edu.vn, with the error on the email field", () => {
+    for (const email of [
+      "an@gmail.com",
+      "an@rmit.edu.vn.example.com",
+      "an@staff.rmit.edu.vn",
+      "an@rmit.edu",
+    ]) {
+      const result = createUserRequestDtoSchema.safeParse({ ...valid, email });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((issue) => issue.path)).toEqual([["email"]]);
+    }
+  });
+
   it("rejects a role the app does not know, or none", () => {
     expect(createUserRequestDtoSchema.safeParse({ ...valid, role: "superuser" }).success).toBe(
       false,
@@ -39,12 +57,18 @@ describe("createUserRequestDtoSchema", () => {
     );
   });
 
-  it("accepts a semester like 2026C, upper-casing it, and reads null or empty as none", () => {
-    expect(createUserRequestDtoSchema.parse({ ...valid, semester: "2026c" }).semester).toBe(
+  it("trims and upper-cases the semester", () => {
+    expect(createUserRequestDtoSchema.parse({ ...valid, semester: " 2026c " }).semester).toBe(
       "2026C",
     );
-    expect(createUserRequestDtoSchema.parse({ ...valid, semester: null }).semester).toBeNull();
-    expect(createUserRequestDtoSchema.parse({ ...valid, semester: "" }).semester).toBeNull();
+  });
+
+  it("requires a semester", () => {
+    const noSemester = { name: valid.name, email: valid.email, role: valid.role };
+    expect(createUserRequestDtoSchema.safeParse(noSemester).success).toBe(false);
+    for (const semester of [null, "", "   "]) {
+      expect(createUserRequestDtoSchema.safeParse({ ...valid, semester }).success).toBe(false);
+    }
   });
 
   it("rejects a semester in another format", () => {
@@ -59,7 +83,7 @@ describe("createUserRequestDtoSchema", () => {
       status: "deactivated",
       id: "x",
     });
-    expect(parsed).toEqual({ ...valid, semester: null });
+    expect(parsed).toEqual(valid);
   });
 });
 

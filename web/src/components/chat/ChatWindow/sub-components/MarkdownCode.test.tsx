@@ -40,4 +40,11 @@ describe("code block copy", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
     await screen.findByText("Could not copy the code");
   });
+
+  it("says so when the page has no clipboard", async () => {
+    vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+    renderCode();
+    fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
+    await screen.findByText("Could not copy the code");
+  });
 });

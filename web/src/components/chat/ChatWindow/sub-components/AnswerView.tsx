@@ -41,12 +41,10 @@ function CopyButton({ answer }: { answer: ChatAnswerDto }) {
 }
 
 function Rating({
-  answer,
   rating,
   pending,
   onRate,
 }: {
-  answer: ChatAnswerDto;
   rating: RatingDto | null;
   pending: boolean;
   onRate: (rating: RatingDto) => void;
@@ -64,8 +62,7 @@ function Rating({
     </button>
   );
   return (
-    <div className="flex items-center gap-1">
-      <CopyButton answer={answer} />
+    <>
       {choice("up", "Helpful answer", ThumbsUp)}
       {choice("down", "Unhelpful answer", ThumbsDown)}
       <p role="status" className="ml-2 flex items-center gap-1 text-sm text-ink-muted">
@@ -76,7 +73,7 @@ function Rating({
           </>
         ) : null}
       </p>
-    </div>
+    </>
   );
 }
 
@@ -140,7 +137,10 @@ export function AnswerView({
           ))}
         </ul>
       ) : null}
-      <Rating answer={answer} rating={rating} pending={ratingPending} onRate={onRate} />
+      <div className="flex items-center gap-1">
+        <CopyButton answer={answer} />
+        <Rating rating={rating} pending={ratingPending} onRate={onRate} />
+      </div>
     </div>
   );
 }

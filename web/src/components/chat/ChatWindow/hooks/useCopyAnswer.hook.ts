@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { toast } from "@/common/ui/toast/toastStore";
+import { useCopyText } from "@/common/hooks/useCopyText.hook";
 import type { ChatAnswerDto, ChatCitationDto } from "@/contracts/chat.dto";
 
 // Copying one answer to the clipboard. No JSX.
@@ -22,32 +21,11 @@ export function answerAsText(answer: ChatAnswerDto): string {
   return `${answer.text}\n\nSources:\n${sources.join("\n")}`;
 }
 
-/** How long the button shows a tick after a copy. */
-const COPIED_MS = 2000;
-
 export function useCopyAnswer(answer: ChatAnswerDto) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  async function copy() {
-    try {
-      if (!navigator.clipboard) throw new Error("No clipboard");
-      await navigator.clipboard.writeText(answerAsText(answer));
-      setCopied(true);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(false), COPIED_MS);
-      toast.show({ id: "chat-copy", tone: "success", title: "Answer copied.", duration: 3000 });
-    } catch {
-      toast.show({
-        id: "chat-copy",
-        tone: "error",
-        title: "We could not copy the answer. Select the text and copy it instead.",
-        duration: 6000,
-      });
-    }
-  }
-
-  return { copied, copy };
+  const { copied, copy } = useCopyText({
+    id: "chat-copy",
+    done: "Answer copied.",
+    failed: "We could not copy the answer. Select the text and copy it instead.",
+  });
+  return { copied, copy: () => copy(answerAsText(answer)) };
 }

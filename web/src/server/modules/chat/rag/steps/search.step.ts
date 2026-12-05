@@ -25,14 +25,14 @@ function pickPassageFields(match: {
  * (#84) can fuse them and cap the prompt context. `getRepository` is called once per question so
  * the database client is built per request.
  */
-export function createSearchStep(getRepository: () => SearchRepository): RagStep {
+export function createSearchStep(getRepository: (ctx: RagContext) => SearchRepository): RagStep {
   return {
     name: "search",
     async run(ctx: RagContext): Promise<RagContext> {
       if (ctx.questionEmbedding === undefined) {
         throw new Error("search needs the question embedding: run embedQuestion first");
       }
-      const repository = getRepository();
+      const repository = getRepository(ctx);
       const query = ctx.rewritten ?? ctx.question;
       const [vectorResults, keywordResults] = await Promise.all([
         repository.searchVector(ctx.questionEmbedding, VECTOR_SEARCH_LIMIT),

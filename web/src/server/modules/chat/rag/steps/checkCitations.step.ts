@@ -1,16 +1,23 @@
 import "server-only";
 import { logger } from "@/server/utils/logger";
-import { CITATION_MARKER_REGEX, citationsForText, parseCitationMarkerList } from "../citations";
+import {
+  CITATION_MARKER_REGEX,
+  citationsForText,
+  parseCitationMarkerList,
+  splitMarkdownCodeSegments,
+} from "../citations";
 import type { RagContext, RagStep } from "../types";
 
 const TRAILING_PUNCTUATION = /^[.,;:!?)\r\n]/;
 
-function stripInvalidCitations(
+function stripInvalidProseCitations(
   text: string,
   chunkCount: number,
-): { cleaned: string; droppedNumbers: number[] } {
-  const droppedSet = new Set<number>();
-  const droppedNumbers: number[] = [];
+  atLineStart: boolean,
+  isLastSegment: boolean,
+  droppedSet: Set<number>,
+  droppedNumbers: number[],
+): string {
   let result = "";
   let cursor = 0;
 
@@ -48,13 +55,14 @@ function stripInvalidCitations(
     }
 
     const rest = text.slice(end);
-    if (rest.length === 0 || TRAILING_PUNCTUATION.test(rest)) {
+    const startsLine = (atLineStart && result.length === 0) || result.endsWith("\n");
+    if ((isLastSegment && rest.length === 0) || TRAILING_PUNCTUATION.test(rest)) {
       result = result.replace(/[ \t]+$/, "");
       cursor = end;
     } else if (/[ \t]$/.test(result) && /^[ \t]/.test(rest)) {
       result = result.replace(/[ \t]+$/, "");
       cursor = end;
-    } else if ((result.length === 0 || result.endsWith("\n")) && /^[ \t]/.test(rest)) {
+    } else if (startsLine && /^[ \t]/.test(rest)) {
       const leadingSpaces = rest.match(/^[ \t]+/)?.[0].length ?? 0;
       cursor = end + leadingSpaces;
     } else {
@@ -63,13 +71,46 @@ function stripInvalidCitations(
   }
 
   result += text.slice(cursor);
-  return { cleaned: result, droppedNumbers };
+  return result;
+}
+
+function stripInvalidCitations(
+  text: string,
+  chunkCount: number,
+): { cleaned: string; droppedNumbers: number[] } {
+  const droppedSet = new Set<number>();
+  const droppedNumbers: number[] = [];
+  const segments = splitMarkdownCodeSegments(text);
+  let cleaned = "";
+  let atLineStart = true;
+
+  for (let index = 0; index < segments.length; index++) {
+    const segment = segments[index];
+    if (segment.isCode) {
+      cleaned += segment.text;
+    } else {
+      cleaned += stripInvalidProseCitations(
+        segment.text,
+        chunkCount,
+        atLineStart,
+        index === segments.length - 1,
+        droppedSet,
+        droppedNumbers,
+      );
+    }
+    atLineStart = segment.text.endsWith("\n");
+  }
+
+  return { cleaned, droppedNumbers };
 }
 
 /**
- * Every citation number must point to a retrieved chunk (#88). Out-of-range markers are stripped
- * from the answer text and logged (without question or answer text); surviving markers are mapped
- * to structured Citations per file type (#87). Fact-paragraph marking comes next in #89.
+ * Every citation number must point to a retrieved chunk (#88). Out-of-range markers in prose
+ * (including any standalone bracketed number outside `1..chunks.length`, such as `[2026]`) are
+ * stripped from the answer text and logged (without question or answer text); inline code spans
+ * and fenced code blocks are left untouched so array indexes and cell references survive intact.
+ * Surviving markers are mapped to structured Citations per file type (#87). Fact-paragraph marking
+ * comes next in #89.
  *
  * Owner: AI/RAG 2. PBI-010.2 (#88).
  */

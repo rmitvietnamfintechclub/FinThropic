@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCitation } from "./citations";
+import { buildCitation, extractCitationNumbers } from "./citations";
 
 describe("buildCitation (PBI-010.1 #87)", () => {
   it("AC1 TC1: builds a PDF citation with page and label", () => {
@@ -139,5 +139,16 @@ describe("buildCitation (PBI-010.1 #87)", () => {
       page: 3,
       label: "page 3",
     });
+  });
+
+  it("extractCitationNumbers ignores markers inside inline code spans and fenced code blocks", () => {
+    const text = [
+      "Use `values[1]` and ``arr[2]`` here [3].",
+      "```ts",
+      "const x = list[4];",
+      "```",
+      "See [5].",
+    ].join("\n");
+    expect(extractCitationNumbers(text)).toEqual([3, 5]);
   });
 });

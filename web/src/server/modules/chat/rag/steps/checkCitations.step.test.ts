@@ -117,6 +117,82 @@ describe("checkCitationsStep (PBI-010.2 #88)", () => {
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
+  it("leaves inline code spans and fenced code blocks untouched while still checking prose citations", async () => {
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    const inlineCtx = makeCtx({
+      chunks: makeChunks(2),
+      answer: "Use `values[5]` in the sheet [1].",
+    });
+
+    const inlineOut = await checkCitationsStep.run(inlineCtx);
+
+    expect(inlineOut.answer).toBe("Use `values[5]` in the sheet [1].");
+    expect(inlineOut.citations.map((c) => c.number)).toEqual([1]);
+    expect(warnSpy).not.toHaveBeenCalled();
+
+    const fencedAnswer = [
+      "Copy this snippet [1]:",
+      "```python",
+      "x = arr[7]",
+      "y = arr[2]",
+      "```",
+      "Invalid prose marker [9] still drops.",
+    ].join("\n");
+    const fencedCtx = makeCtx({
+      chunks: makeChunks(2),
+      answer: fencedAnswer,
+    });
+
+    const fencedOut = await checkCitationsStep.run(fencedCtx);
+
+    expect(fencedOut.answer).toBe(
+      [
+        "Copy this snippet [1]:",
+        "```python",
+        "x = arr[7]",
+        "y = arr[2]",
+        "```",
+        "Invalid prose marker still drops.",
+      ].join("\n"),
+    );
+    // [2] inside the fenced block must not be extracted as a citation either.
+    expect(fencedOut.citations.map((c) => c.number)).toEqual([1]);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith("chat.invalid_citations_dropped", {
+      droppedNumbers: [9],
+      droppedCount: 1,
+      retrievedCount: 2,
+    });
+  });
+
+  it("handles multi-backtick code spans, tilde fences, and unmatched backticks safely", async () => {
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    const answer = [
+      "Double ticks ``use `arr[8]` here`` and prose [5].",
+      "~~~ts",
+      "const cell = grid[6];",
+      "~~~",
+      "A stray ` backtick still drops [7] and keeps [1].",
+    ].join("\n");
+    const out = await checkCitationsStep.run(makeCtx({ chunks: makeChunks(2), answer }));
+
+    expect(out.answer).toBe(
+      [
+        "Double ticks ``use `arr[8]` here`` and prose.",
+        "~~~ts",
+        "const cell = grid[6];",
+        "~~~",
+        "A stray ` backtick still drops and keeps [1].",
+      ].join("\n"),
+    );
+    expect(out.citations.map((c) => c.number)).toEqual([1]);
+    expect(warnSpy).toHaveBeenCalledWith("chat.invalid_citations_dropped", {
+      droppedNumbers: [5, 7],
+      droppedCount: 2,
+      retrievedCount: 2,
+    });
+  });
+
   it("passes through not_available replies unchanged", async () => {
     const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
     const ctx = makeCtx({

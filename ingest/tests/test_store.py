@@ -152,7 +152,7 @@ def test_contract_every_chunk_field_is_a_column() -> None:
 
 def test_contract_every_document_field_the_writer_uses_is_a_column() -> None:
     columns = columns_from_migrations(MIGRATIONS, "documents")
-    assert {"status", "error", "warnings"} <= columns
+    assert {"status", "error", "warnings", "content_hash"} <= columns
 
 
 def test_contract_fails_when_a_field_has_no_column() -> None:

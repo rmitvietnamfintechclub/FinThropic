@@ -111,6 +111,16 @@ describe("SupabaseCitationRepository.findAccessibleChunk", () => {
     ).resolves.toBeNull();
   });
 
+  it("returns null when the joined document has an unknown file_type", async () => {
+    const { factory } = fakeFactory({
+      data: { ...chunkRow, documents: { name: "Deck.pptx", file_type: "pptx" } },
+      error: null,
+    });
+    await expect(
+      new SupabaseCitationRepository(factory).findAccessibleChunk("member-jwt", CHUNK_ID),
+    ).resolves.toBeNull();
+  });
+
   it.each(["", "   ", "\t\n"])(
     "fails closed without calling the database when the access token is blank (%j)",
     async (blankToken) => {

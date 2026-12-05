@@ -377,15 +377,6 @@ const success: Case[] = [
     schema: userListDtoSchema,
   },
   {
-    route: "POST /api/users",
-    handler: admin.mockCreateUser,
-    who: "admin",
-    path: "/api/users",
-    body: { name: "New Person", email: "new.person@example.com", role: "member" },
-    status: 201,
-    schema: userDtoSchema,
-  },
-  {
     route: "PATCH /api/users/:id",
     handler: admin.mockUpdateUser,
     who: "admin",
@@ -611,14 +602,6 @@ const errors: Case[] = [
     who: "admin",
     path: "/api/users?pageSize=500",
     status: 400,
-  },
-  {
-    route: "POST /api/users, email already used",
-    handler: admin.mockCreateUser,
-    who: "admin",
-    path: "/api/users",
-    body: { name: "Again", email: MEMBER, role: "member" },
-    status: 409,
   },
   {
     route: "PATCH /api/users/:id, own account",

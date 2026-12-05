@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.42, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.45, 5 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -344,6 +344,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | Waiting | Thought Line; the send button stops the request |
 | Cited answer | `[n]` markers in the text and navy chips with a document icon, `[n] document name, page` (or section, sheet and row, row) |
 | Markdown, wide table | the table scrolls inside its own box |
+| Code block | scrolls sideways in its own box; a copy icon ("Copy code") in its top-right corner copies only that code, with a tick for 2 seconds and the toast "Code copied."; without clipboard access an error toast asks to select and copy instead; a long line ends before the icon |
 | Not available | grey note with the reply and "Try rephrasing your question or contact a club administrator."; no chips |
 | Service error | red-bordered note, "The assistant cannot answer right now. Try again.", request id, Retry; never the not-found wording |
 | Too many questions | the wait time if known, Retry |
@@ -441,3 +442,4 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-02 | Version 1.40: toasts at the top on phones and dark in both modes; the session message survives the reload; retry waits for the first upload |
 | 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |
 | 2026-12-04 | Version 1.42: the privacy notice has its draft text with a "Draft, waiting for approval" label; do not launch before the draft is approved |
+| 2026-12-05 | Version 1.45: a copy icon on each code block in an answer |

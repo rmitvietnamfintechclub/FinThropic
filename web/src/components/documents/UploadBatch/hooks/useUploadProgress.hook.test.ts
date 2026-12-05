@@ -47,4 +47,26 @@ describe("useUploadProgress", () => {
     expect(result.current.shown).toBeLessThan(0.9);
     expect(result.current.phase).toBe("carrying");
   });
+
+  it("turns from partial to done when a retry succeeds after the pill has ended", () => {
+    const { result, rerender } = renderHook(({ problem }) => useUploadProgress(1, true, problem), {
+      initialProps: { problem: true },
+    });
+    act(() => vi.advanceTimersByTime(3000));
+    expect(result.current.phase).toBe("partial");
+    rerender({ problem: false });
+    act(() => vi.advanceTimersByTime(3000));
+    expect(result.current.phase).toBe("done");
+  });
+
+  it("turns from done to partial when a problem appears after the pill has ended", () => {
+    const { result, rerender } = renderHook(({ problem }) => useUploadProgress(1, true, problem), {
+      initialProps: { problem: false },
+    });
+    act(() => vi.advanceTimersByTime(3000));
+    expect(result.current.phase).toBe("done");
+    rerender({ problem: true });
+    act(() => vi.advanceTimersByTime(3000));
+    expect(result.current.phase).toBe("partial");
+  });
 });

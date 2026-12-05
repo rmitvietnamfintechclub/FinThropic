@@ -19,7 +19,9 @@ const FILL_MS = 450;
  */
 export function useUploadProgress(real: number, settled: boolean, problem: boolean) {
   const [shown, setShown] = useState(0);
-  const [phase, setPhase] = useState<PillPhase>("carrying");
+  // The animation only knows carrying, filling and ended. How it ended is read from the current
+  // `problem` on every render, so a retry that succeeds later turns "partial" into "done".
+  const [stage, setStage] = useState<"carrying" | "filling" | "ended">("carrying");
   const latest = useRef({ real, settled, problem });
 
   useEffect(() => {
@@ -43,11 +45,11 @@ export function useUploadProgress(real: number, settled: boolean, problem: boole
       setShown(current);
       if (current >= 1) {
         if (failed) {
-          setPhase("partial");
+          setStage("ended");
           return;
         }
-        setPhase("filling");
-        timer = setTimeout(() => setPhase("done"), reduced ? 0 : FILL_MS);
+        setStage("filling");
+        timer = setTimeout(() => setStage("ended"), reduced ? 0 : FILL_MS);
         return;
       }
       frame = requestAnimationFrame(tick);
@@ -59,5 +61,6 @@ export function useUploadProgress(real: number, settled: boolean, problem: boole
     };
   }, []);
 
+  const phase: PillPhase = stage === "ended" ? (problem ? "partial" : "done") : stage;
   return { shown, phase };
 }

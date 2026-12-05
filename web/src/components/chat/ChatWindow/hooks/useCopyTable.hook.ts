@@ -1,32 +1,24 @@
 "use client";
 
 import { useRef } from "react";
-import { toast } from "@/common/ui/toast/toastStore";
+import { useCopyText } from "@/common/hooks/useCopyText.hook";
 import { tableRows, toCsv } from "../tableCsv";
 
-// Copies one answer table to the clipboard as CSV and reports the result in a toast. No JSX.
-
-const TOAST_ID = "copy-table";
+// Copies one answer table to the clipboard as CSV. The clipboard and the toast are in the shared hook. No JSX.
 
 export function useCopyTable() {
   const tableRef = useRef<HTMLTableElement>(null);
+  const { copy } = useCopyText({
+    id: "copy-table",
+    done: "Table copied as CSV",
+    failed: "Could not copy the table",
+    failedLines: ["Your browser did not allow it. Select the table and copy it instead."],
+  });
 
   async function copyAsCsv() {
     const table = tableRef.current;
     if (!table) return;
-    try {
-      // `navigator.clipboard` is missing on an insecure page and rejects without permission.
-      await navigator.clipboard.writeText(toCsv(tableRows(table)));
-      toast.show({ id: TOAST_ID, tone: "success", title: "Table copied as CSV", duration: 4000 });
-    } catch {
-      toast.show({
-        id: TOAST_ID,
-        tone: "error",
-        title: "Could not copy the table",
-        lines: ["Your browser did not allow it. Select the table and copy it instead."],
-        duration: 6000,
-      });
-    }
+    await copy(toCsv(tableRows(table)));
   }
 
   return { tableRef, copyAsCsv };

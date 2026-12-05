@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Toaster } from "@/common/ui/toast/Toaster";
+import { toast } from "@/common/ui/toast/toastStore";
 import { useChatStore } from "@/stores/chat.store";
 import { ChatHistory } from "./index";
 
@@ -124,6 +126,180 @@ describe("ChatHistory open conversation", () => {
     fireEvent.click(container.querySelector("[data-new-chat]")!);
     expect(container.querySelector("[data-marker]")).toBeNull();
     expect(row(/^Other question/).className).not.toContain("opacity-80");
+  });
+});
+
+describe("ChatHistory rename", () => {
+  /** The list on GET; on PATCH, the row with the title that was sent, or the given failure. */
+  function serve(failure?: number) {
+    const fetchMock = vi.fn<typeof fetch>(async (_url, init) => {
+      if (init?.method !== "PATCH") return Response.json(ONE);
+      if (failure) return Response.json({ error: "x" }, { status: failure });
+      const { title } = JSON.parse(String(init.body));
+      return Response.json({ id: ID, title, updatedAt: "2026-12-01T00:00:00.000Z" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  const patches = (fetchMock: ReturnType<typeof serve>) =>
+    fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
+  const editButton = () =>
+    screen.findByRole("button", { name: "Rename conversation: Sample question" });
+
+  it("saves the new title with Enter and gives the focus back to the edit button", async () => {
+    const fetchMock = serve();
+    render(<ChatHistory />);
+    fireEvent.click(await editButton());
+    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    expect(field).toHaveValue("Sample question");
+    await waitFor(() => expect(field).toHaveFocus());
+    fireEvent.change(field, { target: { value: "  Budget notes " } });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    const button = await screen.findByRole("button", {
+      name: "Rename conversation: Budget notes",
+    });
+    expect(JSON.parse(String(patches(fetchMock)[0][1]?.body))).toEqual({ title: "Budget notes" });
+    expect(screen.getByRole("button", { name: /^Budget notes/ })).toBeInTheDocument();
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it("cancels with Escape, and sends nothing for an empty or unchanged title", async () => {
+    const fetchMock = serve();
+    render(<ChatHistory />);
+    fireEvent.click(await editButton());
+    let field = screen.getByRole("textbox", { name: "Conversation title" });
+    fireEvent.change(field, { target: { value: "Something else" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Conversation title" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Rename/ })).toHaveFocus());
+
+    for (const value of ["   ", "Sample question"]) {
+      fireEvent.click(await editButton());
+      field = screen.getByRole("textbox", { name: "Conversation title" });
+      fireEvent.change(field, { target: { value } });
+      fireEvent.keyDown(field, { key: "Enter" });
+      await waitFor(() =>
+        expect(screen.queryByRole("textbox", { name: "Conversation title" })).toBeNull(),
+      );
+    }
+    expect(patches(fetchMock)).toHaveLength(0);
+    expect(screen.getByRole("button", { name: /^Sample question/ })).toBeInTheDocument();
+  });
+
+  it("saves when the field is left", async () => {
+    const fetchMock = serve();
+    render(<ChatHistory />);
+    fireEvent.click(await editButton());
+    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    fireEvent.change(field, { target: { value: "Left behind" } });
+    fireEvent.blur(field);
+    await screen.findByRole("button", { name: /^Left behind/ });
+    expect(patches(fetchMock)).toHaveLength(1);
+  });
+
+  it("keeps the old title and says so when the rename fails", async () => {
+    serve(503);
+    toast.reset();
+    render(
+      <>
+        <ChatHistory />
+        <Toaster />
+      </>,
+    );
+    fireEvent.click(await editButton());
+    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    fireEvent.change(field, { target: { value: "Will fail" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await screen.findByText("We could not rename the conversation. Try again.");
+    expect(screen.getByRole("button", { name: /^Sample question/ })).toBeInTheDocument();
+  });
+});
+
+describe("ChatHistory rename", () => {
+  /** The list on GET; on PATCH, the row with the title that was sent, or the given failure. */
+  function serve(failure?: number) {
+    const fetchMock = vi.fn<typeof fetch>(async (_url, init) => {
+      if (init?.method !== "PATCH") return Response.json(ONE);
+      if (failure) return Response.json({ error: "x" }, { status: failure });
+      const { title } = JSON.parse(String(init.body));
+      return Response.json({ id: ID, title, updatedAt: "2026-12-01T00:00:00.000Z" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  const patches = (fetchMock: ReturnType<typeof serve>) =>
+    fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
+  const editButton = () =>
+    screen.findByRole("button", { name: "Rename conversation: Sample question" });
+
+  it("saves the new title with Enter and gives the focus back to the edit button", async () => {
+    const fetchMock = serve();
+    render(<ChatHistory />);
+    fireEvent.click(await editButton());
+    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    expect(field).toHaveValue("Sample question");
+    await waitFor(() => expect(field).toHaveFocus());
+    fireEvent.change(field, { target: { value: "  Budget notes " } });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    const button = await screen.findByRole("button", {
+      name: "Rename conversation: Budget notes",
+    });
+    expect(JSON.parse(String(patches(fetchMock)[0][1]?.body))).toEqual({ title: "Budget notes" });
+    expect(screen.getByRole("button", { name: /^Budget notes/ })).toBeInTheDocument();
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it("cancels with Escape, and sends nothing for an empty or unchanged title", async () => {
+    const fetchMock = serve();
+    render(<ChatHistory />);
+    fireEvent.click(await editButton());
+    let field = screen.getByRole("textbox", { name: "Conversation title" });
+    fireEvent.change(field, { target: { value: "Something else" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Conversation title" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Rename/ })).toHaveFocus());
+
+    for (const value of ["   ", "Sample question"]) {
+      fireEvent.click(await editButton());
+      field = screen.getByRole("textbox", { name: "Conversation title" });
+      fireEvent.change(field, { target: { value } });
+      fireEvent.keyDown(field, { key: "Enter" });
+      await waitFor(() =>
+        expect(screen.queryByRole("textbox", { name: "Conversation title" })).toBeNull(),
+      );
+    }
+    expect(patches(fetchMock)).toHaveLength(0);
+    expect(screen.getByRole("button", { name: /^Sample question/ })).toBeInTheDocument();
+  });
+
+  it("saves when the field is left", async () => {
+    const fetchMock = serve();
+    render(<ChatHistory />);
+    fireEvent.click(await editButton());
+    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    fireEvent.change(field, { target: { value: "Left behind" } });
+    fireEvent.blur(field);
+    await screen.findByRole("button", { name: /^Left behind/ });
+    expect(patches(fetchMock)).toHaveLength(1);
+  });
+
+  it("keeps the old title and says so when the rename fails", async () => {
+    serve(503);
+    toast.reset();
+    render(
+      <>
+        <ChatHistory />
+        <Toaster />
+      </>,
+    );
+    fireEvent.click(await editButton());
+    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    fireEvent.change(field, { target: { value: "Will fail" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await screen.findByText("We could not rename the conversation. Try again.");
+    expect(screen.getByRole("button", { name: /^Sample question/ })).toBeInTheDocument();
   });
 });
 

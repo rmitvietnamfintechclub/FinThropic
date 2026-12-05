@@ -56,7 +56,7 @@ SOFTWARE.
 
 ## T3 Code
 
-Source: <https://github.com/pingdotgg/t3code> (commit `8b882372`), MIT licence, unchanged below.
+Source: <https://github.com/pingdotgg/t3code> (commit `8b882372`; the files are identical at `3693a81` and `8b882372`; last changed upstream at `e94846ea`), MIT licence, unchanged below.
 
 Files, with the changes listed:
 

@@ -5,7 +5,7 @@ import { BRAND_FILLS, INK, NAVY } from "@/common/ui/brand/fills";
 import { Reveal } from "@/common/ui/brand/Reveal";
 import { Card } from "@/common/ui/card";
 import MaskedHeading, { type MaskedWord } from "@/common/ui/MaskedHeading";
-import { NOTICE_IS_PLACEHOLDER, NOTICE_SECTIONS } from "./noticeContent";
+import { DRAFT_LABEL, NOTICE_IS_DRAFT, NOTICE_SECTIONS } from "./noticeContent";
 import { ChoiceButtons } from "./sub-components/ChoiceButtons";
 import { useConsentNotice } from "./hooks/useConsentNotice.hook";
 
@@ -18,7 +18,8 @@ const TITLE: MaskedWord[][] = [
 ];
 
 // Package entry: view only. The privacy notice a person accepts or declines at first sign-in
-// (PBI-016.2, #109). Design: docs/design/DESIGN.md. The text is a placeholder (noticeContent.ts).
+// (PBI-016.2, #109). Design: docs/design/DESIGN.md. The text is a draft until approved
+// (noticeContent.ts).
 export function ConsentNotice() {
   const { pending, accept, decline } = useConsentNotice();
 
@@ -36,10 +37,10 @@ export function ConsentNotice() {
           <p>Please read this notice before you use FinThropic.</p>
         </div>
 
-        {NOTICE_IS_PLACEHOLDER && (
+        {NOTICE_IS_DRAFT && (
           <p className="flex gap-2.5 rounded-xl bg-brand-gold p-3 text-sm font-medium">
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-            Placeholder text. This is not the final privacy notice.
+            {DRAFT_LABEL}
           </p>
         )}
 
@@ -51,7 +52,8 @@ export function ConsentNotice() {
           className="max-h-[38svh] min-h-40 overflow-y-auto rounded-xl border p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:outline-solid sm:p-5"
         >
           {NOTICE_SECTIONS.map((section) => (
-            <section key={section.title} className="mb-5 last:mb-0">
+            // At most about 70 characters a line (THEME.md), even where the card is wider.
+            <section key={section.title} className="mb-5 max-w-[70ch] last:mb-0">
               <h2 className="font-semibold">{section.title}</h2>
               {section.paragraphs.map((paragraph) => (
                 <p key={paragraph} className="mt-2 text-sm leading-relaxed">

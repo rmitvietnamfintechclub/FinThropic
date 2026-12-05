@@ -21,7 +21,7 @@ export function createWithAuth(auth: Pick<AuthService, "getSession">) {
       const session = await auth.getSession(request);
       if (!session) {
         return Response.json(
-          { error: "unauthorized", requestId: context.requestId },
+          { error: "unauthenticated", requestId: context.requestId },
           { status: 401 },
         );
       }

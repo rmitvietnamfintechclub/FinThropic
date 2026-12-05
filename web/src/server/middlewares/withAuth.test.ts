@@ -33,7 +33,7 @@ describe("withAuth", () => {
     const { handler, seen } = recordingHandler();
     const response = await withAuth(handler)(request, { requestId: "r1" });
     expect(response.status).toBe(401);
-    await expect(response.json()).resolves.toEqual({ error: "unauthorized", requestId: "r1" });
+    await expect(response.json()).resolves.toEqual({ error: "unauthenticated", requestId: "r1" });
     expect(seen).toEqual([]);
   });
 
@@ -72,10 +72,10 @@ describe("withRole", () => {
 // Permission test for an Admin-only route, through the same wrappers POST /api/users will use.
 describe("withErrorHandler(withAuth(withRole(['admin'], handler)))", () => {
   it.each([
-    ["anonymous", null, 401],
-    ["member", sessionOf("member"), 403],
-    ["ebmb", sessionOf("ebmb"), 403],
-  ] as const)("refuses %s with %i and never runs the handler", async (_who, session, status) => {
+    ["anonymous", 401, null],
+    ["member", 403, sessionOf("member")],
+    ["ebmb", 403, sessionOf("ebmb")],
+  ] as const)("refuses %s with %i and never runs the handler", async (_who, status, session) => {
     const { route, seen } = adminRoute(session);
     const response = await route(request);
     expect(response.status).toBe(status);

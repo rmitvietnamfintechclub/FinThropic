@@ -201,18 +201,6 @@ const newUser = (name: string, email: string, role: UserDto["role"]): UserDto =>
 const emailTaken = (email: string) =>
   adminState().users.some((user) => user.email.toLowerCase() === email.toLowerCase());
 
-export const mockCreateUser = adminOnly(async (request, { requestId, account }) => {
-  const input = createUserRequestDtoSchema.parse(await body(request));
-  if (emailTaken(input.email)) return fail(409, "conflict", requestId);
-  const user = newUser(input.name, input.email, input.role);
-  adminState().users.unshift(user);
-  record(nameOf(account), "create account", user.email);
-  return Response.json(userDtoSchema.parse(user), {
-    status: 201,
-    headers: { Location: `/api/users/${user.id}` },
-  });
-});
-
 export const mockUpdateUser = adminOnly(async (request, { requestId, account }) => {
   const change = updateUserRequestDtoSchema.parse(await body(request));
   const { users } = adminState();

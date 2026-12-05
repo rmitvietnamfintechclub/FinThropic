@@ -84,23 +84,16 @@ describe("flow: upload a batch, watch it, retry the failed file", () => {
   });
 });
 
-describe("flow: create and deactivate an account", () => {
-  it("creates once, deactivates, and records both", async () => {
-    const input = { name: "New Person", email: "new.person@example.com", role: "member" };
-    const created = await asAdmin(admin.mockCreateUser, "/api/users", input);
-    expect(created.status).toBe(201);
-    expect((await asAdmin(admin.mockCreateUser, "/api/users", input)).status).toBe(409);
-
-    const { id } = await created.json();
-    const changed = await asAdmin(admin.mockUpdateUser, `/api/users/${id}`, {
+// Creating an account is the real POST /api/users now (#105), so the mock has no create handler.
+describe("flow: deactivate an account", () => {
+  it("deactivates a member and records it", async () => {
+    const list = await (await asAdmin(admin.mockListUsers, "/api/users?search=member@")).json();
+    const changed = await asAdmin(admin.mockUpdateUser, `/api/users/${list.items[0].id}`, {
       status: "deactivated",
     });
     await expect(changed.json()).resolves.toMatchObject({ status: "deactivated" });
     const log = await (await asAdmin(admin.mockListAudit, "/api/audit")).json();
-    expect(log.items.slice(0, 2).map((event: { action: string }) => event.action)).toEqual([
-      "deactivate",
-      "create account",
-    ]);
+    expect(log.items[0].action).toBe("deactivate");
   });
 
   it("never lets an Admin deactivate their own account", async () => {

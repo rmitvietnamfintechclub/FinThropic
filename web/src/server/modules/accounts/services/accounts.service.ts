@@ -12,8 +12,10 @@ import type {
 // Service: creating an account takes four steps across Supabase Auth and the database, so there is no
 // single transaction. If any step after the first fails, the new auth user is deleted again (its
 // profile goes with it), so there is never a half-made or unlogged account.
-// The invitation goes out only once the profile exists, so the link always leads to a real account.
-// The audit event is last: if it fails, the account is undone rather than left unlogged.
+// The invitation email is last because it is the only step that cannot be taken back: once it is
+// sent, the person has a link, so everything before it must already have worked. If the email itself
+// fails, the account is still deleted; its `account.create` audit row stays (the log is append-only),
+// and the Admin sees the error and tries again.
 export class DefaultAccountsService implements Pick<AccountsService, "createAccount"> {
   constructor(
     private readonly authUsers: AuthUserRepository,
@@ -26,13 +28,14 @@ export class DefaultAccountsService implements Pick<AccountsService, "createAcco
     const userId = await this.authUsers.create(input.email);
     try {
       const stored = await this.profiles.insert(userId, input);
-      await this.authUsers.sendInvitation(input.email);
+      // Minimal version for #105. Full module: #134 (Backend 3).
       await this.audit.record({
         actorId,
         action: "account.create",
         target: userId,
         metadata: { role: input.role },
       });
+      await this.authUsers.sendInvitation(input.email);
       // Invited just now, so the person has never signed in.
       return { ...stored, lastSignInAt: null };
     } catch (error) {

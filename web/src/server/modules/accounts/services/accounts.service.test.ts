@@ -13,7 +13,7 @@ const input: NewAccount = {
   name: "Nguyen Van An",
   email: "s3999001@rmit.edu.vn",
   role: "member",
-  semester: null,
+  semester: "2026C",
 };
 
 const stored: StoredAccount = {
@@ -22,7 +22,7 @@ const stored: StoredAccount = {
   email: input.email,
   role: "member",
   status: "active",
-  semester: null,
+  semester: "2026C",
   createdAt: "2026-12-02T03:04:05.000Z",
 };
 
@@ -64,14 +64,14 @@ function service(fail: Partial<Record<Step, Error>> = {}) {
 }
 
 describe("DefaultAccountsService.createAccount", () => {
-  it("creates the auth user, inserts the profile, invites, then writes the audit event", async () => {
+  it("creates the auth user, inserts the profile, writes the audit event, then invites", async () => {
     const { accounts, steps } = service();
     await accounts.createAccount("admin-1", input);
     expect(steps).toEqual([
       "create s3999001@rmit.edu.vn",
       "insert u2",
-      "invite s3999001@rmit.edu.vn",
       "audit account.create",
+      "invite s3999001@rmit.edu.vn",
     ]);
   });
 
@@ -101,8 +101,8 @@ describe("DefaultAccountsService.createAccount", () => {
 
   it.each([
     ["the profile insert", "insert", ["create", "insert", "remove"]],
-    ["the invitation", "invite", ["create", "insert", "invite", "remove"]],
-    ["the audit event", "audit", ["create", "insert", "invite", "audit", "remove"]],
+    ["the audit event", "audit", ["create", "insert", "audit", "remove"]],
+    ["the invitation", "invite", ["create", "insert", "audit", "invite", "remove"]],
   ] as const)(
     "deletes the new user again when %s fails, and rethrows",
     async (_what, failing, expected) => {

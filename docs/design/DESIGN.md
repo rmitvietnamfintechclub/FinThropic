@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.42, 5 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.43, 5 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -283,7 +283,7 @@ Sources: #19 (PBI-016), #108, #109, #211. Decline behaviour **approved by Fronte
 
 **Layout:** **no header** (Frontend 3); one white card centred on the page (672 px at most): Masked Heading "Privacy notice" ("Privacy" navy), one line of introduction, the notice in its own scrolling box, a line saying what declining does, then **Decline** and **Accept**. On phones the buttons stack with Accept on top.
 
-**Text:** **mock content only**, under a gold "Placeholder text. This is not the final privacy notice." label. It names no real data practice. Replace `ConsentNotice/noticeContent.ts` and set `NOTICE_IS_PLACEHOLDER` to false. **Do not launch with the mock text: nobody can consent to it.** #108 and #109 list what the real notice must say; it needs approval, and Vietnamese if asked.
+**Text:** a **draft** in plain English (#109), under a gold "Draft, waiting for approval. This text may still change." label. Six short sections: what we store (account: name, email, role, status, semester, time of consent; conversations: questions, answers with their citations, titles, ratings; monitoring numbers per answer: outcome, retrieved chunk IDs and scores, tokens, cost, time taken), why, where it is processed (Vercel, Supabase, Gemini), how long (6 months, from #108 and #109; deleting a conversation deletes its messages), who can see it (the person their own conversations; Admins the account details and monitoring numbers, not questions or answers, as in `docs/MODELS.md`; the audit log; the technical team), and the person's choice. Every statement comes from the repository docs; what they do not settle is listed for the approver at the top of `ConsentNotice/noticeContent.ts`. Reading lines are at most 70 characters. **Do not launch before the Head of Technology approves the draft**: the approver's change sets `NOTICE_IS_DRAFT` to false, which removes the label. Vietnamese only if asked.
 
 | Action or result | What happens |
 | --- | --- |
@@ -440,4 +440,5 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-01 | Version 1.39: second review: "Try again" for upload recovery, no sending unless the conversation is open, PR #247 marked closed |
 | 2026-12-02 | Version 1.40: toasts at the top on phones and dark in both modes; the session message survives the reload; retry waits for the first upload |
 | 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |
-| 2026-12-05 | Version 1.42: the audit log as cards in the Line Sidebar style, with coloured action and role tags, batch uploads as one card with "Show all", action and role filters as tag rows; the Audit log and Accounts titles lose the line under them (a page header's description is optional) |
+| 2026-12-04 | Version 1.42: the privacy notice has its draft text with a "Draft, waiting for approval" label; do not launch before the draft is approved |
+| 2026-12-05 | Version 1.43: the audit log as cards in the Line Sidebar style, with coloured action and role tags, batch uploads as one card with "Show all", action and role filters as tag rows; the Audit log and Accounts titles lose the line under them (a page header's description is optional) |

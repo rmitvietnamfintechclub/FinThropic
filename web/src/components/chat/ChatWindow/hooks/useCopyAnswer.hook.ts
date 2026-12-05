@@ -1,12 +1,10 @@
 "use client";
 
 import { useCopyText } from "@/common/hooks/useCopyText.hook";
-import type { ChatAnswerDto, ChatCitationDto } from "@/contracts/chat.dto";
+import type { ChatAnswerDto } from "@/contracts/chat.dto";
+import { citationPlace } from "../citationPlace";
 
 // Copying one answer to the clipboard. No JSX.
-
-const placeOf = (citation: ChatCitationDto) =>
-  citation.label ?? (citation.page ? `page ${citation.page}` : "");
 
 /**
  * The answer as it was written (Markdown), with its sources listed under it, so the [n] markers
@@ -15,7 +13,7 @@ const placeOf = (citation: ChatCitationDto) =>
 export function answerAsText(answer: ChatAnswerDto): string {
   if (answer.citations.length === 0) return answer.text;
   const sources = answer.citations.map((citation) => {
-    const place = placeOf(citation);
+    const place = citationPlace(citation);
     return `[${citation.number}] ${citation.documentName}${place ? `, ${place}` : ""}`;
   });
   return `${answer.text}\n\nSources:\n${sources.join("\n")}`;

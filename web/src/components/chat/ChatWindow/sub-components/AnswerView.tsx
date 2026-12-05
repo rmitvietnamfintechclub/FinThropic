@@ -1,12 +1,13 @@
 import { Check, Copy, FileText, SearchX, ThumbsDown, ThumbsUp } from "lucide-react";
 import type { ChatAnswerDto, ChatCitationDto } from "@/contracts/chat.dto";
 import type { RatingDto } from "@/contracts/conversations.dto";
+import { citationPlace } from "../citationPlace";
 import { useCopyAnswer } from "../hooks/useCopyAnswer.hook";
 import { Markdown } from "./Markdown";
 
 /** ", page 3", ", section 4 Budget", or nothing when the reply does not say where. */
 const placeOf = (citation: ChatCitationDto) => {
-  const place = citation.label ?? (citation.page ? `page ${citation.page}` : "");
+  const place = citationPlace(citation);
   return place ? `, ${place}` : "";
 };
 

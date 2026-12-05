@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
-import type { LanguageModel } from "@/server/ai/ports";
-import { defaultSteps, runPipeline } from "./pipeline";
+import { describe, expect, it, vi } from "vitest";
+import type { Embedder, LanguageModel } from "@/server/ai/ports";
+import type { SearchRepository } from "@/server/modules/documents";
+import { createRagSteps, defaultSteps, runPipeline } from "./pipeline";
 import { createGenerateStep } from "./steps/generate.step";
-import type { RagStep } from "./types";
+import type { RagContext, RagStep } from "./types";
 
 describe("answering pipeline", () => {
   it("has the steps of Appendix G in order", () => {
@@ -75,5 +76,51 @@ describe("answering pipeline", () => {
       runPipeline({ question: "q", history: [] }, [retrieve, createGenerateStep(timingOut), after]),
     ).rejects.toMatchObject({ name: "ProviderError", kind: "timeout" });
     expect(ran).toEqual([]);
+  });
+
+  it("passes the server-verified session and derived accessLevel into getSearchRepository", async () => {
+    const seenContexts: RagContext[] = [];
+    const embedder: Embedder = {
+      embed: vi.fn().mockResolvedValue([[0.5, 0.5]]),
+    };
+    const languageModel: LanguageModel = {
+      generate: vi.fn().mockResolvedValue({ text: "unused" }),
+    };
+    const emptyRepo: SearchRepository = {
+      searchVector: vi.fn().mockResolvedValue([]),
+      searchKeyword: vi.fn().mockResolvedValue([]),
+    };
+    const steps = createRagSteps({
+      embedder,
+      getSearchRepository: (ctx) => {
+        seenContexts.push(ctx);
+        return emptyRepo;
+      },
+      languageModel,
+    });
+
+    const ctx = await runPipeline(
+      {
+        question: "What is the fee?",
+        history: [],
+        session: { userId: "u-member", role: "member", accessToken: "member-jwt" },
+      },
+      steps,
+    );
+
+    expect(ctx.outcome).toBe("not_available");
+    expect(seenContexts).toHaveLength(1);
+    expect(seenContexts[0]?.session).toEqual({
+      userId: "u-member",
+      role: "member",
+      accessToken: "member-jwt",
+    });
+    expect(seenContexts[0]?.accessLevel).toBe("member");
+  });
+
+  it("fails closed before embedding or searching when defaultSteps runs without a session", async () => {
+    await expect(runPipeline({ question: "What is the fee?", history: [] })).rejects.toThrow(
+      "session",
+    );
   });
 });

@@ -3,6 +3,7 @@ import type { Session } from "@/server/modules/auth";
 
 export type AccessLevel = "member" | "ebmb";
 export type DocumentStatus = "uploading" | "processing" | "ready" | "failed";
+export type DocumentFileType = "pdf" | "docx" | "xlsx" | "csv";
 
 export interface DocumentsService {
   createBatch(
@@ -70,7 +71,7 @@ export type CitationSource =
  */
 export interface AccessibleChunk {
   documentName: string;
-  fileType: string;
+  fileType: DocumentFileType;
   text: string;
   page: number | null;
   section: string | null;

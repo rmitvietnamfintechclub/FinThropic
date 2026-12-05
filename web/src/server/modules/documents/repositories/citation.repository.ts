@@ -2,7 +2,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/server/config/database.types";
 import { createUserClient } from "@/server/config/supabase";
-import type { AccessibleChunk, CitationRepository } from "../interfaces/documents.interface";
+import type {
+  AccessibleChunk,
+  CitationRepository,
+  DocumentFileType,
+} from "../interfaces/documents.interface";
 
 /** Builds a client that acts as the signed-in person, so Row Level Security applies. */
 export type UserClientFactory = (accessToken: string) => SupabaseClient<Database>;
@@ -15,6 +19,10 @@ interface JoinedDocument {
 function pickDocument(docs: JoinedDocument | JoinedDocument[] | null): JoinedDocument | null {
   if (!docs) return null;
   return Array.isArray(docs) ? (docs[0] ?? null) : docs;
+}
+
+function isDocumentFileType(value: string): value is DocumentFileType {
+  return value === "pdf" || value === "docx" || value === "xlsx" || value === "csv";
 }
 
 // Repository: the only layer that talks to the database. No business rules here.
@@ -36,7 +44,7 @@ export class SupabaseCitationRepository implements CitationRepository {
     if (!data) return null;
 
     const doc = pickDocument(data.documents);
-    if (!doc) return null;
+    if (!doc || !isDocumentFileType(doc.file_type)) return null;
 
     return {
       documentName: doc.name,

@@ -5,6 +5,7 @@ import type {
   AccessLevel,
   AccessibleChunk,
   CitationRepository,
+  DocumentFileType,
   DocumentStatus,
 } from "../interfaces/documents.interface";
 import { DefaultCitationService } from "./citation.service";
@@ -58,7 +59,7 @@ describe("DefaultCitationService.open", () => {
     });
   });
 
-  it("returns the docx section when present, and falls back to Introduction when headingless", async () => {
+  it("returns the docx section when present, and falls back to Start of document when headingless", async () => {
     const withHeading = new DefaultCitationService(
       fakeRepository(
         makeChunk({
@@ -166,7 +167,7 @@ describe("DefaultCitationService.open", () => {
     ["xlsx with negative row", { fileType: "xlsx", page: null, sheet: "Events", row: -1 }],
     ["csv without row", { fileType: "csv", page: null, row: null }],
     ["csv with zero row", { fileType: "csv", page: null, row: 0 }],
-    ["unknown file type", { fileType: "pptx", page: 1 }],
+    ["unknown file type", { fileType: "pptx" as unknown as DocumentFileType, page: 1 }],
     ["blank document name", { documentName: "   " }],
     ["blank passage text", { text: " \n\t " }],
   ] as const)("fails closed to { available: false } on corrupt row (%s)", async (_case, patch) => {

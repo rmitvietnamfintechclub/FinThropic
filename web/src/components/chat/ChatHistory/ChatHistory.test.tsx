@@ -82,6 +82,51 @@ describe("ChatHistory with an ended session", () => {
   });
 });
 
+describe("ChatHistory open conversation", () => {
+  const OTHER = "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d";
+  const TWO = list([
+    { id: ID, title: "Sample question", updatedAt: "2026-12-01T00:00:00.000Z" },
+    { id: OTHER, title: "Other question", updatedAt: "2026-11-30T00:00:00.000Z" },
+  ]);
+  const row = (name: RegExp) => screen.getByRole("button", { name }).closest("li")!;
+
+  it("puts the gold marker behind the open one and dims the others", async () => {
+    reply(TWO);
+    useChatStore.getState().show(null);
+    const { container } = render(<ChatHistory />);
+    await screen.findByRole("button", { name: /^Other question/ });
+    expect(container.querySelector("[data-marker]")).toBeNull();
+    expect(row(/^Other question/).className).not.toContain("opacity-80");
+
+    fireEvent.click(screen.getByRole("button", { name: /^Sample question/ }));
+    const marker = container.querySelector("[data-marker]");
+    expect(marker).toHaveAttribute("aria-hidden");
+    // It appears in place; only a later switch slides it.
+    expect(marker!.className).not.toContain("transition");
+    expect(screen.getByRole("button", { name: /^Sample question/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(row(/^Sample question/).className).not.toContain("opacity-80");
+    expect(row(/^Other question/).className).toContain("opacity-80");
+
+    fireEvent.click(screen.getByRole("button", { name: /^Other question/ }));
+    expect(row(/^Sample question/).className).toContain("opacity-80");
+    expect(row(/^Other question/).className).not.toContain("opacity-80");
+  });
+
+  it("drops the marker and the dimming on New chat", async () => {
+    reply(TWO);
+    useChatStore.getState().show(ID);
+    const { container } = render(<ChatHistory />);
+    await screen.findByRole("button", { name: /^Other question/ });
+    expect(container.querySelector("[data-marker]")).not.toBeNull();
+    fireEvent.click(container.querySelector("[data-new-chat]")!);
+    expect(container.querySelector("[data-marker]")).toBeNull();
+    expect(row(/^Other question/).className).not.toContain("opacity-80");
+  });
+});
+
 describe("ChatHistory focus after the delete question", () => {
   const OTHER = { id: "6d1f8e2a-3c4b-4a6d-9e7f-1a2b3c4d5e6f", title: "Other question" };
   const TWO = list([...ONE.items, { ...OTHER, updatedAt: "2026-12-01T00:00:00.000Z" }]);

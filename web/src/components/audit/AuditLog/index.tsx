@@ -1,40 +1,29 @@
 "use client";
 
-import { DataTable } from "@/common/ui/data/DataTable";
-import { SelectField, TextField } from "@/common/ui/data/Field";
-import { formatDateTime } from "@/common/ui/data/format";
+import { TextField } from "@/common/ui/data/Field";
 import { ListStates, PageHeader, Pager } from "@/common/ui/data/parts";
 import { SECONDARY_BUTTON } from "@/common/ui/data/styles";
-import { AUDIT_ACTIONS } from "@/contracts/audit.dto";
 import { useAuditLog } from "./hooks/useAuditLog.hook";
-
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+import { AuditLineList } from "./sub-components/AuditLineList";
+import { ACTION_OPTIONS, ROLE_OPTIONS, TagFilter } from "./sub-components/AuditTags";
 
 // Package entry: view only. Owner: Frontend 1 in the README; #138 gives the screen to Frontend 3.
-// PBI-023.3, wireframe screen 10 (#211). Read only: nothing here changes the log.
+// PBI-023.3, wireframe screen 10 (#211). Read only: nothing here changes the log. The events are a
+// line list grouped by day (React Bits Line Sidebar style), not a table.
 export function AuditLog() {
   const screen = useAuditLog();
   const { data, status, reload } = screen.list;
 
   return (
     <section className="flex flex-col gap-5">
-      <PageHeader title="Audit log" description="Who did what, to what, and when. Newest first." />
+      <PageHeader title="Audit log" />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-3">
         <TextField
           label="Who"
           type="search"
           value={screen.filters.actor}
           onChange={(event) => screen.filter({ actor: event.target.value })}
-        />
-        <SelectField
-          label="Action"
-          value={screen.filters.action}
-          onChange={(event) => screen.filter({ action: event.target.value })}
-          options={[
-            { value: "", label: "Any action" },
-            ...AUDIT_ACTIONS.map((action) => ({ value: action, label: sentence(action) })),
-          ]}
         />
         <TextField
           label="From"
@@ -48,6 +37,20 @@ export function AuditLog() {
           invalid={screen.badRange}
           value={screen.filters.to}
           onChange={(event) => screen.filter({ to: event.target.value })}
+        />
+      </div>
+      <div className="flex flex-col">
+        <TagFilter
+          label="Action"
+          value={screen.filters.action}
+          onChange={(action) => screen.filter({ action })}
+          options={ACTION_OPTIONS}
+        />
+        <TagFilter
+          label="Role"
+          value={screen.filters.role}
+          onChange={(role) => screen.filter({ role })}
+          options={ROLE_OPTIONS}
         />
       </div>
       {screen.badRange ? (
@@ -74,28 +77,7 @@ export function AuditLog() {
       >
         {data && data.items.length > 0 ? (
           <>
-            <DataTable
-              label="Audit events"
-              rows={data.items}
-              rowKey={(event) => event.id}
-              columns={[
-                {
-                  header: "Action",
-                  primary: true,
-                  cell: (event) => <span className="font-medium">{sentence(event.action)}</span>,
-                },
-                { header: "Target", cell: (event) => event.target ?? "None" },
-                { header: "Who", cell: (event) => event.actor ?? "System" },
-                {
-                  header: "When",
-                  cell: (event) => (
-                    <time dateTime={event.time} className="whitespace-nowrap">
-                      {formatDateTime(event.time)}
-                    </time>
-                  ),
-                },
-              ]}
-            />
+            <AuditLineList events={data.items} />
             <Pager
               page={data.page}
               pageSize={data.pageSize}

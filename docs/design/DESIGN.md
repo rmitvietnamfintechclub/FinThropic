@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.46, 5 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.53, 5 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -352,12 +352,11 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | Stopped | "You stopped this answer.", Retry |
 | Switched off (404) | a note, a gold line above the box, and the box disabled |
 | Rated | thumbs up or down, then gold on the choice and "Feedback submitted" |
-| Fade in | an answer fades in block by block (paragraph, list, code block, table), each block taking 900 ms and changing only its opacity: the effect T3 Code uses (there it takes 600 ms), copied with its licence (THIRD_PARTY_NOTICES.md). A streamed answer fades each new block as it arrives. One that arrives in one piece is shown a block at a time, 120 to 250 ms apart and never more than 3 seconds in all; the sources and the rating buttons appear when it is done. A reopened conversation, a block already shown, and reduced motion show no fade. The conversation follows the new text while the reader is at the bottom |
 | Session ended (401) | to `/sign-in` with "Your session has ended. Sign in again." |
 
 **Source panel:** gold card with the document name, file type and place; the cited passage below. PDF page, DOCX section, XLSX sheet and row, CSV row. Refused or deleted: only "Access unavailable". Every opening asks the server again. Escape closes it, and focus returns to the chip.
 
-**History:** navy "New chat", search by title, newest first, the open one gold. Delete asks first ("Delete conversation?", Cancel, red Delete). Empty: "No conversations yet", "Start a new chat to see it here."
+**History:** navy "New chat", search by title, newest first, the open one gold. Opening another conversation slides the gold to it, and while one is open the others are dimmed (values in THEME.md, "Chat"); the conversation fades in. "New chat" removes the gold and the dimming. Delete asks first ("Delete conversation?", Cancel, red Delete). Empty: "No conversations yet", "Start a new chat to see it here."
 
 **Not final:** only `POST /api/chat` exists, and it neither streams nor keeps history. Streaming, citation places other than PDF pages, history, sources and ratings run on the local mock with **proposed** contracts (see `docs/ENDPOINTS.md`). The Markdown renderer is a small stand-in until PBI-011 (#90). The dialogs use Base UI directly, not shadcn's dialog.
 
@@ -442,4 +441,5 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-02 | Version 1.40: toasts at the top on phones and dark in both modes; the session message survives the reload; retry waits for the first upload |
 | 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |
 | 2026-12-04 | Version 1.42: the privacy notice has its draft text with a "Draft, waiting for approval" label; do not launch before the draft is approved |
-| 2026-12-05 | Version 1.46: answers fade in block by block, as in T3 Code (#333) |
+| 2026-12-04 | Version 1.48: history list: the gold marker slides to the open conversation, the other rows dim; the opened conversation fades in |
+| 2026-12-05 | Version 1.53: answers fade in block by block, as in T3 Code (#333) |

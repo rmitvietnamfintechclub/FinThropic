@@ -81,7 +81,10 @@ export function ChatWindow() {
             </div>
           ) : null}
           {chat.turns.length > 0 ? (
-            <ol ref={conversation} className="flex flex-col gap-8">
+            <ol
+              ref={conversation}
+              className="flex flex-col gap-8 duration-200 ease-out animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none"
+            >
               {chat.turns.map((turn) => (
                 <TurnView
                   key={turn.key}

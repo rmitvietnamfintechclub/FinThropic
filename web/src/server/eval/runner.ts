@@ -201,6 +201,7 @@ export async function runEvaluation(
       },
     }));
 
+  const evalSession = { userId: "eval", role: "ebmb", accessToken: "eval" } as const;
   const results: EvalQuestionResult[] = [];
   try {
     for (const question of questions) {
@@ -209,7 +210,7 @@ export async function runEvaluation(
       currentGenerateCalls = 0;
       const started = performance.now();
       const ctx = await runPipeline(
-        { question: question.question, history: question.history ?? [] },
+        { question: question.question, history: question.history ?? [], session: evalSession },
         steps,
       );
       const totalLatencyMs = Math.round(performance.now() - started);

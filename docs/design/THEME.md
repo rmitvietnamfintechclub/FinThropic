@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.33, 5 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Version 1.34, 5 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -337,6 +337,7 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 - **Red:** the border and icon of an error note, and the Delete button in its dialog. Words and an icon go with it.
 - **Prompt Bar** (React Bits, adapted): round white box, control border, ink outline when focused.
 - **Thought Line** (React Bits, adapted): ink, no gold on white; with reduced motion nothing moves.
+- **History list, open conversation:** the gold surface slides to the conversation just opened (200 ms, ease out); its title is semibold. While it is open, the other rows are ink muted at 80% opacity (about 4.6:1 on white, light mode) and come back to full ink on hover or focus. Opening a conversation fades it in from 4 px below (200 ms). With reduced motion nothing slides or fades.
 - **Answer fade-in:** each block of an answer goes from 0 to full opacity in 900 ms, ease out, with nothing else changing (taken from T3 Code, which uses 600 ms; `.chat-markdown[data-streaming]` in `globals.css`). None with reduced motion.
 
 ## Changes
@@ -376,4 +377,5 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 | 2026-12-01 | Version 1.30: one-page components moved into their packages; no motion at all in Thought Line with reduced motion |
 | 2026-12-02 | Version 1.31: toasts stay dark in dark mode |
 | 2026-12-02 | Version 1.32: ADR 0021 accepted: animated chat components need its measurements; dark mode and theme colours agreed |
-| 2026-12-05 | Version 1.33: the answer fade-in, from T3 Code (#333) |
+| 2026-12-04 | Version 1.33: history list: the gold marker slides to the open conversation, the other rows dim; the opened conversation fades in |
+| 2026-12-05 | Version 1.34: the answer fade-in, from T3 Code (#333) |

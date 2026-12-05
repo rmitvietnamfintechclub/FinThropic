@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Toaster } from "@/common/ui/toast/Toaster";
 import { toast } from "@/common/ui/toast/toastStore";
@@ -6,6 +6,7 @@ import { ContractError } from "@/utils/http";
 import { ConsentNotice } from ".";
 import { acceptNotice } from "./services/consentNotice.service";
 import { DECLINED_MESSAGE, SIGN_OUT_UNCONFIRMED } from "./hooks/useConsentNotice.hook";
+import { DRAFT_LABEL, NOTICE_IS_DRAFT } from "./noticeContent";
 
 // `replace` is the router (declining); `loadPage` is a fresh page load (accepting).
 const { replace, loadPage } = vi.hoisted(() => ({ replace: vi.fn(), loadPage: vi.fn() }));
@@ -44,14 +45,51 @@ afterEach(() => {
 });
 
 describe("ConsentNotice", () => {
-  it("says the text is a placeholder and offers exactly Decline and Accept", () => {
+  it("labels the text as a draft until it is approved and offers exactly Decline and Accept", () => {
     renderNotice();
     expect(screen.getByRole("heading", { level: 1 }).textContent?.trim()).toBe("Privacy notice");
-    expect(screen.getByText(/This is not the final privacy notice/)).toBeInTheDocument();
+    // The approver's change sets NOTICE_IS_DRAFT to false and updates this test: the label goes.
+    expect(NOTICE_IS_DRAFT).toBe(true);
+    expect(screen.getByText(DRAFT_LABEL)).toBeInTheDocument();
+    expect(screen.queryByText(/placeholder|sample text/i)).toBeNull();
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
       "Decline",
       "Accept",
     ]);
+  });
+
+  it("says what is stored, why, where, for how long and who can see it (#109 AC1)", () => {
+    renderNotice();
+    const region = screen.getByRole("region", { name: "Privacy notice text" });
+    const titles = within(region)
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(titles).toEqual([
+      "What we store",
+      "Why we store it",
+      "Where it is processed",
+      "How long we keep it",
+      "Who can see it",
+      "Your choice",
+    ]);
+    const text = region.textContent ?? "";
+    for (const stored of [
+      "name",
+      "email",
+      "role",
+      "questions",
+      "answers",
+      "ID",
+      "tokens",
+      "cost",
+    ]) {
+      expect(text).toContain(stored);
+    }
+    expect(text).toContain("6 months");
+    expect(text).toContain("Supabase");
+    expect(text).toContain("Gemini");
+    expect(text).toContain("You see your own conversations");
+    expect(text).toContain("They do not see your questions or the answers");
   });
 
   it.each([

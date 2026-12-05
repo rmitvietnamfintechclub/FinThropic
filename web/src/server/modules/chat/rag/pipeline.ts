@@ -1,9 +1,8 @@
 import "server-only";
 import { gatewayEmbedder, gatewayLanguageModel } from "@/server/ai/adapters/gateway";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
-import type { SearchRepository } from "@/server/modules/documents";
+import { createSearchRepository, type SearchRepository } from "@/server/modules/documents";
 import { checkCitationsStep } from "./steps/checkCitations.step";
-import { searchRepositoryForSprint1 } from "./searchRepository";
 import { createEmbedQuestionStep } from "./steps/embedQuestion.step";
 import { createGenerateStep } from "./steps/generate.step";
 import { mergeRrfStep } from "./steps/mergeRrf.step";
@@ -17,8 +16,12 @@ import type { RagContext, RagStep } from "./types";
 
 export interface RagPipelineDeps {
   embedder: Embedder;
-  getSearchRepository: () => SearchRepository;
+  getSearchRepository: (ctx: RagContext) => SearchRepository;
   languageModel: LanguageModel;
+}
+
+function searchRepositoryForContext(ctx: RagContext): SearchRepository {
+  return createSearchRepository(ctx.session?.accessToken ?? "");
 }
 
 /** Build the Appendix G answering steps with caller-supplied AI and repository ports. */
@@ -41,12 +44,12 @@ export function createRagSteps(deps: RagPipelineDeps): RagStep[] {
 // A step that sets outcome "not_available" ends the run: the steps after it never run, so no model call.
 export const defaultSteps: RagStep[] = createRagSteps({
   embedder: gatewayEmbedder,
-  getSearchRepository: searchRepositoryForSprint1,
+  getSearchRepository: searchRepositoryForContext,
   languageModel: gatewayLanguageModel,
 });
 
 export async function runPipeline(
-  input: Pick<RagContext, "question" | "history">,
+  input: Pick<RagContext, "question" | "history" | "session">,
   steps: RagStep[] = defaultSteps,
 ): Promise<RagContext> {
   let ctx: RagContext = { ...input, chunks: [], citations: [], timings: {} };

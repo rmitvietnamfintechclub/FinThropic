@@ -9,7 +9,14 @@ import type { EvalChunkRow } from "./inputs";
 import { cosine } from "./retrieval/metrics";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const KEYWORD_MIGRATION_PATH = resolve(REPO_ROOT, "supabase/migrations/0006_search_keyword.sql");
+/**
+ * The migrations that define keyword search, applied in order. 0013 (#87) adds `section`, `sheet`
+ * and `row` to the returned rows so evaluation matches production citations.
+ */
+const KEYWORD_MIGRATION_PATHS = [
+  "supabase/migrations/0006_search_keyword.sql",
+  "supabase/migrations/0013_search_keyword_citation_fields.sql",
+].map((path) => resolve(REPO_ROOT, path));
 const MAX_SQL_MATCH_COUNT = 50;
 
 export interface EvalSearchRepository extends SearchRepository {
@@ -53,6 +60,9 @@ const BOOTSTRAP_SQL = `
     id uuid primary key,
     document_id uuid not null references public.documents(id),
     page integer,
+    section text,
+    sheet text,
+    row integer,
     text text not null,
     fts_unaccent tsvector generated always as (to_tsvector('simple', public.immutable_unaccent(text))) stored
   );
@@ -80,7 +90,9 @@ export async function createSqlEvalSearchRepository(
 
   try {
     await db.exec(BOOTSTRAP_SQL);
-    await db.exec(readFileSync(KEYWORD_MIGRATION_PATH, "utf8"));
+    for (const path of KEYWORD_MIGRATION_PATHS) {
+      await db.exec(readFileSync(path, "utf8"));
+    }
 
     await db.transaction(async (tx) => {
       const docUuids = new Map<string, string>();
@@ -97,8 +109,16 @@ export async function createSqlEvalSearchRepository(
         const chunkUuid = deterministicUuid(`chunk:${chunk.chunkId}`);
         chunkByUuid.set(chunkUuid, chunk);
         await tx.query(
-          "insert into public.chunks (id, document_id, page, text) values ($1, $2, $3, $4)",
-          [chunkUuid, docUuids.get(chunk.documentName)!, chunk.page ?? null, chunk.text],
+          "insert into public.chunks (id, document_id, page, section, sheet, row, text) values ($1, $2, $3, $4, $5, $6, $7)",
+          [
+            chunkUuid,
+            docUuids.get(chunk.documentName)!,
+            chunk.page ?? null,
+            chunk.section ?? null,
+            chunk.sheet ?? null,
+            chunk.row ?? null,
+            chunk.text,
+          ],
         );
       }
     });
@@ -119,6 +139,12 @@ export async function createSqlEvalSearchRepository(
           documentName: chunk.documentName,
           text: chunk.text,
           page: chunk.page ?? null,
+          ...(chunk.section !== undefined && chunk.section !== null
+            ? { section: chunk.section }
+            : {}),
+          ...(chunk.sheet !== undefined && chunk.sheet !== null ? { sheet: chunk.sheet } : {}),
+          ...(chunk.row !== undefined && chunk.row !== null ? { row: chunk.row } : {}),
+          ...(chunk.rowEnd !== undefined && chunk.rowEnd !== null ? { rowEnd: chunk.rowEnd } : {}),
           score: cosine(embedding, vector),
         }))
         .sort((a, b) => b.score - a.score || a.chunkId.localeCompare(b.chunkId))
@@ -134,9 +160,12 @@ export async function createSqlEvalSearchRepository(
         document_name: string;
         chunk_text: string;
         page: number | null;
+        section: string | null;
+        sheet: string | null;
+        row: number | null;
         keyword_rank: number;
       }>(
-        "select chunk_id, document_id, document_name, chunk_text, page, keyword_rank from public.search_chunks_keyword($1, $2)",
+        "select chunk_id, document_id, document_name, chunk_text, page, section, sheet, row, keyword_rank from public.search_chunks_keyword($1, $2)",
         [query, cap],
       );
       return rows.map((row): KeywordChunkMatch => {
@@ -147,6 +176,12 @@ export async function createSqlEvalSearchRepository(
           documentName: row.document_name,
           text: row.chunk_text,
           page: row.page ?? null,
+          ...(row.section !== null ? { section: row.section } : {}),
+          ...(row.sheet !== null ? { sheet: row.sheet } : {}),
+          ...(row.row !== null ? { row: row.row } : {}),
+          ...(stored?.rowEnd !== undefined && stored.rowEnd !== null
+            ? { rowEnd: stored.rowEnd }
+            : {}),
           keywordRank: Number(row.keyword_rank),
         };
       });

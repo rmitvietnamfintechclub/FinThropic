@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(15);
+select plan(18);
 
 -- The function itself --------------------------------------------------------
 select has_function('public', 'search_chunks_vector', 'search_chunks_vector exists');
@@ -42,17 +42,17 @@ insert into public.documents (id, name, file_type, storage_path, access_level, o
 -- c002 (member) is at a right angle: similarity 0, the farthest.
 -- c003 (EBMB) and c004 (not ready) point the same way too, so they would come
 -- first if the access filter or the status check were missing.
-insert into public.chunks (id, document_id, chunk_index, page, text, embedding, embedding_model, pipeline_version) values
-  ('00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-0000000000d1', 0, 1,
+insert into public.chunks (id, document_id, chunk_index, page, section, sheet, row, text, embedding, embedding_model, pipeline_version) values
+  ('00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-0000000000d1', 0, 1, '3.2 Budget', null, null,
    'Budget requests go to the Treasurer two weeks before the event.',
    (array[1, 0]::real[] || array_fill(0::real, array[766]))::vector, 'test-model', 'test'),
-  ('00000000-0000-0000-0000-00000000c002', '00000000-0000-0000-0000-0000000000d1', 1, 2,
+  ('00000000-0000-0000-0000-00000000c002', '00000000-0000-0000-0000-0000000000d1', 1, null, null, 'Events', 4,
    'The club logo is blue and white.',
    (array[0, 1]::real[] || array_fill(0::real, array[766]))::vector, 'test-model', 'test'),
-  ('00000000-0000-0000-0000-00000000c003', '00000000-0000-0000-0000-0000000000d2', 0, 1,
+  ('00000000-0000-0000-0000-00000000c003', '00000000-0000-0000-0000-0000000000d2', 0, 1, null, null, null,
    'The board approved the 2027 budget.',
    (array[1, 0]::real[] || array_fill(0::real, array[766]))::vector, 'test-model', 'test'),
-  ('00000000-0000-0000-0000-00000000c004', '00000000-0000-0000-0000-0000000000d3', 0, 1,
+  ('00000000-0000-0000-0000-00000000c004', '00000000-0000-0000-0000-0000000000d3', 0, 1, null, null, null,
    'Draft budget rules, not published.',
    (array[1, 0]::real[] || array_fill(0::real, array[766]))::vector, 'test-model', 'test');
 
@@ -75,6 +75,21 @@ select is(
      (array[1, 0]::real[] || array_fill(0::real, array[766]))::vector, 5) offset 1 limit 1),
   '00000000-0000-0000-0000-00000000c002'::uuid,
   'farther chunks come after nearer ones');
+select is(
+  (select section from public.search_chunks_vector(
+     (array[1, 0]::real[] || array_fill(0::real, array[766]))::vector, 5)
+     where chunk_id = '00000000-0000-0000-0000-00000000c001'),
+  '3.2 Budget', 'vector search returns section for DOCX citations (#87)');
+select is(
+  (select sheet from public.search_chunks_vector(
+     (array[1, 0]::real[] || array_fill(0::real, array[766]))::vector, 5)
+     where chunk_id = '00000000-0000-0000-0000-00000000c002'),
+  'Events', 'vector search returns sheet for XLSX citations (#87)');
+select is(
+  (select row from public.search_chunks_vector(
+     (array[1, 0]::real[] || array_fill(0::real, array[766]))::vector, 5)
+     where chunk_id = '00000000-0000-0000-0000-00000000c002'),
+  4, 'vector search returns row for XLSX/CSV citations (#87)');
 select is(
   (select count(*)::int from public.search_chunks_vector(
      (array[1, 0]::real[] || array_fill(0::real, array[766]))::vector, 5)),

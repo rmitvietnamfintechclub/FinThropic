@@ -1,7 +1,7 @@
 # 0032 Content Security Policy with a per-request nonce
 
-Status: proposed
-Date: 2026-12-04   Decided by:
+Status: accepted
+Date: 2026-12-04   Decided by: Frontend 3 (Hoang Minh); accepted by the Project Leader on 2026-12-05
 
 ## Context
 ADR 0010 left the Content Security Policy for PBI-011 (#92). The policy must block injected

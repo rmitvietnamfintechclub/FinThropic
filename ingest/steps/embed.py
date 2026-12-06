@@ -23,7 +23,9 @@ class EmbedStep:
     def run(self, ctx: Context) -> Context:
         if not ctx.chunks:
             return ctx
-        embedder = self._embedder or build_embedder()
+        if self._embedder is None:
+            self._embedder = build_embedder()
+        embedder = self._embedder
         vectors = embedder.embed(
             ctx.embed_texts or [chunk.text for chunk in ctx.chunks], TASK_DOCUMENT
         )

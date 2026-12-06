@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Database } from "@/server/config/database.types";
-import { SupabaseSearchRepository } from "./search.repository";
+import * as supabaseConfig from "@/server/config/supabase";
+import { createSearchRepository, SupabaseSearchRepository } from "./search.repository";
 
 // A fake client that records the call and answers with what the test gives it.
 function fakeClient(answer: { data: unknown; error: { message: string } | null }) {
@@ -124,5 +125,32 @@ describe("SupabaseSearchRepository.searchKeyword", () => {
     await expect(new SupabaseSearchRepository(client).searchKeyword("KPI-7", 20)).rejects.toThrow(
       "search_chunks_keyword failed: permission denied",
     );
+  });
+});
+
+describe("createSearchRepository", () => {
+  it.each(["", "   "])("fails closed when the caller access token is blank (%j)", (token) => {
+    const userClientSpy = vi.spyOn(supabaseConfig, "createUserClient");
+    expect(() => createSearchRepository(token)).toThrow("access token");
+    expect(userClientSpy).not.toHaveBeenCalled();
+    userClientSpy.mockRestore();
+  });
+
+  it("builds a search repository backed by createUserClient(token), never createAdminClient", async () => {
+    const { client, calls } = fakeClient({ data: [], error: null });
+    const userClientSpy = vi.spyOn(supabaseConfig, "createUserClient").mockReturnValue(client);
+    const adminClientSpy = vi.spyOn(supabaseConfig, "createAdminClient");
+    try {
+      const repo = createSearchRepository("member-jwt");
+      await repo.searchKeyword("handbook", 5);
+      expect(userClientSpy).toHaveBeenCalledWith("member-jwt");
+      expect(adminClientSpy).not.toHaveBeenCalled();
+      expect(calls).toEqual([
+        { fn: "search_chunks_keyword", args: { query: "handbook", match_count: 5 } },
+      ]);
+    } finally {
+      userClientSpy.mockRestore();
+      adminClientSpy.mockRestore();
+    }
   });
 });

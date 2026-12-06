@@ -41,7 +41,11 @@ base-uri 'self'; form-action 'self'; frame-ancestors 'none'`. Development adds `
   must run before the first paint (`public/brand/intro-gate.js`, `appearance-gate.js`) carry the
   nonce.
 - API routes answer JSON only and get a fixed `default-src 'none'; frame-ancestors 'none'` from
-  `next.config.ts`; the proxy does not run on them, on build output or on public files.
+  `next.config.ts`. The proxy does run on them, because it also refreshes the session cookie (#107),
+  but it makes no nonce and sets no policy there; it skips build output and public files.
+- The proxy is `async` and has three jobs: refresh the session cookie, then (pages only) set the
+  nonce and policy, then the mock guard. The refreshed cookies are written onto the request before
+  its headers are copied, so a page renders with the new session, not the expired one.
 - The proxy also holds the temporary mock guard of ADR 0020. The guards PR (#126) deletes only that
   block, not the file.
 

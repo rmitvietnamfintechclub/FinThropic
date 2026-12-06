@@ -1,7 +1,9 @@
 # 0031 Markdown renderer for chat answers
 
-Status: proposed (decision to be confirmed in #93)
-Date: 2026-12-04 Decided by: Frontend 3 (Hoang Minh)
+Status: accepted
+Date: 2026-12-04   Decided by: Frontend 3 (Hoang Minh); accepted by the Project Leader on 2026-12-05
+
+Trial: #90, PR #317 (the Options section below). Implementation: #91, PR #321.
 
 ## Context
 
@@ -66,17 +68,45 @@ What broke or needs care:
 
 ## Decision
 
-To be confirmed in #93. Proposed: option 3. Use `react-markdown` + `remark-gfm` in #91, with
-`skipHtml`, the default URL transform, and overrides for `img` (never render `<img>`), `a`
-(`rel="noopener noreferrer"`) and `table` (the scrolling region we have now). Do not lift
-`ChatMarkdown.tsx` or `MarkdownTable.tsx`. When streaming lands, lift `markdownStreamBlocks.ts`
-with T3's MIT notice in `THIRD_PARTY_NOTICES.md`, so finished blocks are memoised; the trial shows
-about 20 times less work on a 4,000-character answer.
+Option 3. Render chat answers with `react-markdown` 10.1 + `remark-gfm` 4.0 now; lift T3's
+`markdownStreamBlocks.ts` only when streaming needs it. Option 1 passed every rendering and safety
+case in the trial with about 35 lines of our own code, and option 2 offers nothing more today:
+`ChatMarkdown.tsx` and `MarkdownTable.tsx` cannot be lifted, and the one useful T3 file is a
+streaming speed-up that sits on top of option 1 anyway.
+
+The renderer as built in #91 (PR #321), in `ChatWindow/sub-components/Markdown.tsx`:
+
+- `skipHtml` drops raw HTML. No `rehype-raw`, ever, and no `dangerouslySetInnerHTML`.
+- The default `urlTransform` stays, so `javascript:` and other unsafe addresses are emptied.
+- `img` never renders an `<img>`: it shows the alt text and the address as text, so nothing is
+  fetched.
+- `a` renders the link text and its address as plain text, not a live link, as the stand-in did.
+  The trial proposed live links with `rel="noopener noreferrer"`; that is left open (see below).
+- All heading levels render as `h3`, so a model's `#` heading never outranks the page's own
+  headings.
+- `table` is wrapped in the scrolling region we already had.
+- A small remark plugin of our own (no extra dependency) turns `[n]` markers in text, but not in
+  code, into the existing `cite(n)` callback, so `AnswerView` and `TurnView` are unchanged.
+
+Not lifted: `ChatMarkdown.tsx`, `MarkdownTable.tsx` and `markdown-incremental.ts`. No T3 code is
+copied by #91 or #93, so `THIRD_PARTY_NOTICES.md` does not change. When streaming lands and
+`markdownStreamBlocks.ts` is lifted, that PR adds T3's MIT notice and the source path to
+`THIRD_PARTY_NOTICES.md`; the trial shows about 20 times less work on a 4,000-character answer.
 
 ## Consequences
 
 - Full CommonMark and GFM (nested lists, code blocks, alignment) with no parser of our own to
   maintain, and safety from configuration rather than from hand-written rules.
-- About 50 KB gzip more in the chat page bundle; check it with `bun run build` in #91.
-- Re-check streaming cost on a real device when #91 or the streaming issue lands; without block
-  splitting, a long answer costs tens of milliseconds per word.
+- Two direct dependencies in `web/package.json` (`react-markdown`, `remark-gfm`); the trial counted
+  94 packages in all (about 7.8 MB installed), MIT except one ISC.
+- Bundle cost measured in #91: `/chat` client chunks grow from 122.2 KB to 168.1 KB gzip
+  (+45.9 KB), close to the 50.8 KB the trial measured.
+- CommonMark changes one behaviour: `1. one`, blank line, `2. two` is now one loose list, not
+  several lists; the #91 tests were updated to match.
+- To check later:
+  - Streaming: the whole answer is re-parsed on each streamed chunk. Measure on a real phone when
+    streaming lands; if a long answer stutters, lift `markdownStreamBlocks.ts` as decided above.
+  - Live links: whether answers should have clickable links (with `rel="noopener noreferrer"`)
+    instead of plain text. A product decision for the Project Leader; changing it is one override.
+  - Heading levels: whether `#` to `######` should keep distinct levels (for example `h3` to `h6`)
+    instead of all being `h3`, checked against the page's heading order for accessibility.

@@ -1,4 +1,6 @@
 import "server-only";
+import type { Session } from "@/server/modules/auth";
+import type { AccessLevel } from "@/server/modules/documents";
 
 /**
  * One retrieved chunk passed to generation and relevance thresholding.
@@ -20,6 +22,13 @@ export type KeywordMatch = Omit<RagChunk, "score"> & { keywordRank: number };
 export interface RagContext {
   question: string;
   history: { role: "user" | "assistant"; text: string }[];
+  /**
+   * Server-verified caller session from the auth door (#110).
+   * Carries `accessToken` for `createUserClient(token)`; never log or serialize it.
+   */
+  session?: Session;
+  /** Caller Access Level derived server-side from `session.role` by `sessionStep`. */
+  accessLevel?: AccessLevel;
   rewritten?: string;
   /** The question as a normalized vector (task "query"), set by the embedQuestion step for vector search. */
   questionEmbedding?: number[];

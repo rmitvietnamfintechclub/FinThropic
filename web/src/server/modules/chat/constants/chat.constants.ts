@@ -1,4 +1,8 @@
 import "server-only";
+import type { Role } from "@/server/modules/auth";
+
+/** Roles allowed to call POST /api/chat once authenticated via withAuth (#110). */
+export const CHAT_ALLOWED_ROLES: Role[] = ["member", "ebmb", "admin"];
 
 export const FALLBACK_REPLY = "I could not find this in the club documents.";
 

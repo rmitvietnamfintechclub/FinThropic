@@ -4,12 +4,16 @@ import { Dialog } from "@base-ui/react/dialog";
 import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { ResizeHandle } from "@/common/ui/sidebar/ResizeHandle";
+import { useSidebarWidth } from "@/common/ui/sidebar/useSidebarWidth";
 import { AdminNav } from "./sub-components/AdminNav";
 import { useAdminShell } from "./hooks/useAdminShell.hook";
 
 const ICON_BUTTON =
   "inline-grid size-11 flex-none cursor-pointer place-items-center rounded-full outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-ink";
 const HEAD = "flex flex-none items-center justify-between gap-2 py-2 pr-2 pl-4";
+/** The admin sidebar: 256 px, up to 384 px. */
+const SIDEBAR = { min: 256, max: 384 };
 const FOOT = "flex-none border-t border-neutral-200 p-3";
 
 function Brand() {
@@ -46,6 +50,8 @@ export function AdminShell({
 }) {
   // The refs are taken apart from the state: refs are only handed to elements.
   const { openRef, closeRef, ...shell } = useAdminShell();
+  // Dragging the edge far to the left closes the sidebar, as the close button does.
+  const sidebar = useSidebarWidth(() => shell.toggle(), SIDEBAR);
   return (
     <div className="flex h-svh flex-col overflow-hidden bg-surface text-ink lg:flex-row">
       <header className="flex flex-none items-center border-b border-neutral-200 px-2 py-1 lg:hidden">
@@ -79,7 +85,10 @@ export function AdminShell({
           <div className="mt-auto">{compactAccount}</div>
         </div>
       ) : (
-        <div className="hidden min-h-0 w-64 flex-none flex-col border-r border-neutral-200 lg:flex">
+        <div
+          style={{ width: sidebar.width }}
+          className={`relative hidden min-h-0 flex-none flex-col border-r border-neutral-200 transition-opacity duration-150 motion-reduce:transition-none lg:flex ${sidebar.closing ? "opacity-40" : ""}`}
+        >
           <div className={HEAD}>
             <Brand />
             <div ref={closeRef}>
@@ -95,10 +104,11 @@ export function AdminShell({
               </button>
             </div>
           </div>
-          <nav aria-label="Admin" className="min-h-0 flex-1 overflow-y-auto">
+          <nav aria-label="Admin" className="min-h-0 flex-1 overflow-y-auto p-3">
             <AdminNav pathname={shell.pathname} />
           </nav>
           <div className={FOOT}>{account}</div>
+          <ResizeHandle sidebar={sidebar} />
         </div>
       )}
 
@@ -113,7 +123,7 @@ export function AdminShell({
                 <X aria-hidden className="size-5" />
               </Dialog.Close>
             </div>
-            <nav aria-label="Admin" className="min-h-0 flex-1 overflow-y-auto">
+            <nav aria-label="Admin" className="min-h-0 flex-1 overflow-y-auto p-3">
               <AdminNav pathname={shell.pathname} onNavigate={() => shell.setDrawerOpen(false)} />
             </nav>
             <div className={FOOT}>{account}</div>

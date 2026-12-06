@@ -3,6 +3,8 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { PanelLeftClose, PanelLeftOpen, SquarePen, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { ResizeHandle } from "@/common/ui/sidebar/ResizeHandle";
+import { useSidebarWidth } from "@/common/ui/sidebar/useSidebarWidth";
 import { useMediaQuery, WIDE_SCREEN } from "@/hooks/useMediaQuery";
 import { useChatStore } from "@/stores/chat.store";
 import { Brand } from "./sub-components/Brand";
@@ -12,6 +14,8 @@ import { IconButton } from "./sub-components/IconButton";
 import { useChatHistory } from "./hooks/useChatHistory.hook";
 
 const HEAD = "flex flex-none items-center justify-between gap-2 py-2 pr-2 pl-4";
+/** The chat sidebar: 288 px, up to 448 px for long titles. */
+const SIDEBAR = { min: 288, max: 448 };
 const FOOT = "flex-none border-t border-neutral-200 p-3";
 
 // Package entry: view only. Owner: Frontend 3. PBI-029, wireframe screens 6 and 13 (#210).
@@ -62,6 +66,8 @@ export function ChatHistory({
     toggle();
   };
   const newChat = () => history.show(null);
+  // Dragging the edge far to the left closes the sidebar, as the close button does.
+  const sidebar = useSidebarWidth(press, SIDEBAR);
 
   return (
     <>
@@ -86,9 +92,11 @@ export function ChatHistory({
         </div>
       ) : null}
 
-      {/* It stays mounted while closed, so the list and the search are kept. */}
+      {/* It stays mounted while closed, so the list, the search and the width are kept. Its
+          right edge can be dragged to show more of long titles. */}
       <div
-        className={`hidden min-h-0 w-72 flex-none flex-col border-r border-neutral-200 ${hidden ? "" : "lg:flex"}`}
+        style={{ width: sidebar.width }}
+        className={`relative hidden min-h-0 flex-none flex-col border-r border-neutral-200 transition-opacity duration-150 motion-reduce:transition-none ${sidebar.closing ? "opacity-40" : ""} ${hidden ? "" : "lg:flex"}`}
       >
         <div className={HEAD}>
           <Brand />
@@ -100,6 +108,7 @@ export function ChatHistory({
           <HistoryList history={history} />
         </nav>
         {account ? <div className={FOOT}>{account}</div> : null}
+        <ResizeHandle sidebar={sidebar} />
       </div>
 
       <Dialog.Root open={drawerOpen} onOpenChange={setOpen}>

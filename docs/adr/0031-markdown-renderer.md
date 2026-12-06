@@ -1,7 +1,7 @@
 # 0031 Markdown renderer for chat answers
 
-Status: proposed (option 3 chosen in #93; waiting for the Project Leader to accept)
-Date: 2026-12-04 Decided by: Frontend 3 (Hoang Minh), to be accepted by the Project Leader
+Status: accepted
+Date: 2026-12-04   Decided by: Frontend 3 (Hoang Minh); accepted by the Project Leader on 2026-12-05
 
 Trial: #90, PR #317 (the Options section below). Implementation: #91, PR #321.
 

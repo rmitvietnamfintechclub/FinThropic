@@ -25,6 +25,11 @@ pip install -r requirements.txt -r requirements-dev.txt
 pytest -q
 ```
 
+On Windows:
+- Clone with `git clone -c core.autocrlf=false ...`. Git for Windows checks files out with CRLF line endings by default, and `bun run format:check` then fails on every file.
+- Install Bun with its own installer (https://bun.sh), not `npm install -g bun`. The npm package adds only a `bun.cmd` wrapper, and `src/server/eval/run.test.ts` starts `bun` itself, so that test fails.
+- In PowerShell, the venv line is `py -3.12 -m venv .venv; .\.venv\Scripts\Activate.ps1`.
+
 ## Commands
 
 From `web/`:

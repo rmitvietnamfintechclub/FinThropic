@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.48, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.52, 5 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -351,6 +351,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | Broken stream | the partial text, "The connection was interrupted. This answer is incomplete.", Retry. The wireframe says the partial answer is saved; it is not, so the screen does not say so |
 | Stopped | "You stopped this answer.", Retry |
 | Switched off (404) | a note, a gold line above the box, and the box disabled |
+| Copied | a copy button before the thumbs ("Copy answer") puts the answer's Markdown on the clipboard, with a "Sources:" list under it so the [n] markers still make sense when pasted; the icon becomes a tick for 2 seconds and a toast says "Answer copied." Without clipboard access, an error toast asks to select and copy the text instead |
 | Rated | thumbs up or down, then gold on the choice and "Feedback submitted" |
 | Session ended (401) | to `/sign-in` with "Your session has ended. Sign in again." |
 
@@ -442,3 +443,4 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |
 | 2026-12-04 | Version 1.42: the privacy notice has its draft text with a "Draft, waiting for approval" label; do not launch before the draft is approved |
 | 2026-12-04 | Version 1.48: history list: the gold marker slides to the open conversation, the other rows dim; the opened conversation fades in |
+| 2026-12-05 | Version 1.52: answers have a copy button before the thumbs (#331) |

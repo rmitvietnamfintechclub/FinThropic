@@ -17,9 +17,8 @@ export interface AuthService {
    * The token comes from an `Authorization: Bearer` header if there is one, otherwise from the session cookie.
    */
   getSession(request: Request): Promise<Session | null>;
-  /** The session when its role is allowed; throws AuthError (401 or 403) otherwise. */
-  requireRole(request: Request, allowed: Role[]): Promise<Session>;
 }
+// The role check lives in one place, the withRole middleware, which every route uses.
 
 export interface SessionRepository {
   /** The user id the access token belongs to, or null when Supabase Auth refuses the token. */

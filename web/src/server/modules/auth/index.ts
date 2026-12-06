@@ -9,7 +9,6 @@ import { DefaultSessionRefresher } from "./services/sessionRefresh.service";
 
 // The only door into the auth module. Other modules import from here, never from inner folders.
 export type * from "./interfaces/auth.interface";
-export { AuthError } from "./errors";
 export { SIGN_IN_LIMITS } from "./constants/auth.constants";
 
 export const authService = new DefaultAuthService(new SupabaseSessionRepository(), profileReader);

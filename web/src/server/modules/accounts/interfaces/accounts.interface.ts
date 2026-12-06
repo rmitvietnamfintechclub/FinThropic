@@ -1,4 +1,5 @@
 import "server-only";
+import type { CreateUserRequestDto } from "@/contracts/accounts.dto";
 
 /** A profile as stored: role and status are still plain text until the service checks them. */
 export interface StoredProfile {
@@ -12,11 +13,42 @@ export interface ProfileRepository {
   findOwn(accessToken: string, userId: string): Promise<StoredProfile | null>;
 }
 
+/** What an Admin gives to create an account, already checked by the validator. */
+export type NewAccount = CreateUserRequestDto;
+
+/** A profile row as stored. */
+export interface StoredAccount {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  status: string;
+  semester: string | null;
+  createdAt: string;
+}
+
+/** An account as an Admin sees it: the profile plus when the person last signed in. */
+export interface Account extends StoredAccount {
+  lastSignInAt: string | null;
+}
+
+export interface ProfileWriter {
+  /** Inserts the profile of a new auth user. Throws EmailTakenError when a profile has this email. */
+  insert(userId: string, account: NewAccount): Promise<StoredAccount>;
+}
+
+export interface AuthUserRepository {
+  /** Creates an auth user with no password and returns its id. Throws EmailTakenError if the email exists. */
+  create(email: string): Promise<string>;
+  /** Emails the invitation link with which the person sets a password and signs in. */
+  sendInvitation(email: string): Promise<void>;
+  /** Deletes the auth user; its profile goes with it (on delete cascade). */
+  remove(userId: string): Promise<void>;
+}
+
 export interface AccountsService {
-  createAccount(input: {
-    email: string;
-    role: "member" | "ebmb" | "admin";
-  }): Promise<{ id: string }>;
+  /** Creates the account as the given Admin, invites the person and writes the audit event. */
+  createAccount(actorId: string, input: NewAccount): Promise<Account>;
   deactivateAccount(id: string): Promise<void>;
   recordConsent(userId: string): Promise<void>;
 }

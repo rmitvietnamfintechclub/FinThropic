@@ -92,9 +92,12 @@ export function RosterImport() {
             />
           </label>
           <div className="text-sm">
-            <p>The first line names the columns. Role is member, ebmb or admin.</p>
+            <p>
+              The first line names the columns. Role is member, ebmb or admin. Semester looks like
+              2026C.
+            </p>
             <pre className="mt-2 overflow-x-auto rounded-xl bg-neutral-100 p-3 font-mono text-xs leading-6">
-              {"name,email,role\nSample Person,sample.person@example.com,member"}
+              {"name,email,role,semester\nSample Person,s1234567@rmit.edu.vn,member,2026C"}
             </pre>
           </div>
         </div>

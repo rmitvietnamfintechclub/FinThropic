@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.33, 4 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Version 1.34, 5 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -83,7 +83,7 @@ Text, input borders and states cannot be built from the three main colours alone
 | Divider | `#E5E5E5` | Decorative lines and white card edges | White |
 | Divider on gold | `#171717` at 20% opacity | Decorative lines inside gold cards | Gold |
 | Error | `#B91C1C` | Error text and icons, destructive buttons | White only (3.4:1 on gold fails) |
-| Success | `#166534` | Success text and icons | White |
+| Success | `#166534` | Success text and icons; the green fill of a finished upload (token `success`, white text on it; in dark mode `#86EFAC` with `#14532D` text) | White |
 
 There is no warning colour: an amber would be too close to the gold. A warning uses an icon, ink text and a clear label. Colour never carries meaning alone.
 
@@ -338,6 +338,7 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 - **Prompt Bar** (React Bits, adapted): round white box, control border, ink outline when focused.
 - **Thought Line** (React Bits, adapted): ink, no gold on white; with reduced motion nothing moves.
 - **History list, open conversation:** the gold surface slides to the conversation just opened (200 ms, ease out); its title is semibold. While it is open, the other rows are ink muted at 80% opacity (about 4.6:1 on white, light mode) and come back to full ink on hover or focus. Opening a conversation fades it in from 4 px below (200 ms). With reduced motion nothing slides or fades.
+- **Upload pills:** the drop pill is a stadium with a 2 px dashed control border (solid ink while a file is over it); the send pill is navy, with a green fill, a surface-coloured file chip riding half above it, a 400 to 600 ms ease for the width and the green, and 6 small green bubbles that rise 2.8 rem and fade over 1.1 s. All of it stops with reduced motion (plain CSS, `up-` prefix in `upload-pill.css`).
 
 ## Changes
 
@@ -377,3 +378,4 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 | 2026-12-02 | Version 1.31: toasts stay dark in dark mode |
 | 2026-12-02 | Version 1.32: ADR 0021 accepted: animated chat components need its measurements; dark mode and theme colours agreed |
 | 2026-12-04 | Version 1.33: history list: the gold marker slides to the open conversation, the other rows dim; the opened conversation fades in |
+| 2026-12-05 | Version 1.34: the success colour token and the upload pills |

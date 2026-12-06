@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.48, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Version 1.51, 5 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -373,7 +373,7 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | Screen | Route | What it has |
 | --- | --- | --- |
 | Documents | `/admin/documents` | search by name; filters for status, access level, and current or archived versions; name with version and what it replaces; access (EBMB is gold with a lock); status with the failure reason; owner and date. Change access, delete, Retry on failed files. Refreshes while a file is processing |
-| Upload files | `/admin/upload` | drop or choose; access level (**EBMB by default**); academic year or effective date (one is required); per file, an older version it replaces |
+| Upload files | `/admin/upload` | **two pills.** The first, in place of the dashed drop zone, takes real files by drop or click: dragged over, it reaches up (it lifts and grows); dropped or chosen, a file icon drops into it and it gulps. The second is the upload button: once sending starts it shows "Uploading 42%" with a file icon riding on the edge of a green fill, and when the files have arrived it fills green and shrinks to "Uploaded" with a tick and a few bubbles. Progress is the share of files finished, with a slow creep toward 90% while waiting and a speed limit (about 2 seconds from empty to full), so a single file or the local mock, which sends nothing, still travels. If a file did not transfer it ends as "Sent with errors" in a red outline, not green. With reduced motion nothing flies or floats and the states change at once. Then: drop or choose; access level (**EBMB by default**); academic year or effective date (one is required); per file, an older version it replaces |
 | Accounts | `/admin/accounts` | search by name or email; role and status filters; create (name, email, role); change role; deactivate; reactivate; resend invitation (only before the first sign-in). Nobody can change their own role or status |
 | Import roster | `/admin/accounts/import` | choose a .csv; preview with New, Existing and Invalid counts and rows; create; saved result with the rows not created |
 | Audit log | `/admin/audit` | filters for who, action, from and to; read only; empty with and without filters |
@@ -442,3 +442,4 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |
 | 2026-12-04 | Version 1.42: the privacy notice has its draft text with a "Draft, waiting for approval" label; do not launch before the draft is approved |
 | 2026-12-04 | Version 1.48: history list: the gold marker slides to the open conversation, the other rows dim; the opened conversation fades in |
+| 2026-12-05 | Version 1.51: the upload page gets the two pills: one that reaches up for a file and swallows it, one that carries it along, fills green and shrinks to "Uploaded" |

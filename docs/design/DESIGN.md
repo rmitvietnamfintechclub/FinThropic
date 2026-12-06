@@ -442,4 +442,4 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |
 | 2026-12-04 | Version 1.42: the privacy notice has its draft text with a "Draft, waiting for approval" label; do not launch before the draft is approved |
 | 2026-12-04 | Version 1.48: history list: the gold marker slides to the open conversation, the other rows dim; the opened conversation fades in |
-| 2026-12-05 | Version 1.53: answers fade in block by block, as in T3 Code (#333) |
+| 2026-12-05 | Version 1.53: while an answer is streaming, each new block fades in, as in T3 Code; an answer that arrives whole appears whole, with its sources and rating (#333) |

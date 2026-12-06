@@ -14,7 +14,6 @@ export function ChatWindow() {
   const citation = useChatStore((state) => state.citation);
   const openCitation = useChatStore((state) => state.openCitation);
   const scroller = useRef<HTMLDivElement>(null);
-  const conversation = useRef<HTMLOListElement>(null);
   // Follow new text only while the reader is at the bottom.
   const follow = useRef(true);
 
@@ -22,19 +21,6 @@ export function ChatWindow() {
     const element = scroller.current;
     if (element && follow.current) element.scrollTop = element.scrollHeight;
   }, [chat.turns]);
-
-  // Revealed text makes the conversation grow without the turns changing: keep following it.
-  const hasTurns = chat.turns.length > 0;
-  useEffect(() => {
-    const list = conversation.current;
-    const element = scroller.current;
-    if (!list || !element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (follow.current) element.scrollTop = element.scrollHeight;
-    });
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [hasTurns]);
 
   const empty = chat.load === "ready" && chat.turns.length === 0;
 
@@ -81,10 +67,7 @@ export function ChatWindow() {
             </div>
           ) : null}
           {chat.turns.length > 0 ? (
-            <ol
-              ref={conversation}
-              className="flex flex-col gap-8 duration-200 ease-out animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none"
-            >
+            <ol className="flex flex-col gap-8 duration-200 ease-out animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none">
               {chat.turns.map((turn) => (
                 <TurnView
                   key={turn.key}

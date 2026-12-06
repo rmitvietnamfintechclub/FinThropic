@@ -4,7 +4,6 @@ import ThoughtLine from "./ThoughtLine";
 import type { ChatCitationDto } from "@/contracts/chat.dto";
 import type { RatingDto } from "@/contracts/conversations.dto";
 import type { Turn, TurnError } from "../hooks/useChatWindow.hook";
-import { useBlockReveal } from "../hooks/useBlockReveal.hook";
 import { AnswerView } from "./AnswerView";
 import { Markdown } from "./Markdown";
 
@@ -75,8 +74,6 @@ export function TurnView({
   onRate: (rating: RatingDto) => void;
 }) {
   const working = turn.status === "waiting" || turn.status === "streaming";
-  // An answer that just arrived is shown a block at a time, from where a stream had got to.
-  const typed = useBlockReveal(turn.answer?.text ?? "", turn.partial.length, turn.live === true);
   return (
     <li className="flex flex-col gap-4">
       <div className="max-w-[85%] self-end rounded-3xl rounded-br-lg bg-brand-gold px-4 py-2.5 text-[0.9375rem] leading-7 [overflow-wrap:anywhere] whitespace-pre-wrap text-on-gold">
@@ -118,11 +115,6 @@ export function TurnView({
         {turn.status === "done" && turn.answer ? (
           <AnswerView
             answer={turn.answer}
-            shownText={typed.shown}
-            typing={typed.typing}
-            // Fades in only when it arrived whole. One that was streamed is already on screen, so
-            // the same text would not fade in a second time.
-            fade={turn.live === true && turn.partial.length === 0}
             rating={turn.rating}
             ratingPending={turn.ratingPending}
             openNumber={openNumber}

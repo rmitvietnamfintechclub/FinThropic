@@ -42,6 +42,14 @@ Rules:
 - Migrations are forward only: never edit a merged migration; fix it with a new one.
 - `supabase/seed.sql` holds synthetic data only: no real emails, names or club documents.
 
+## Test project and intern accounts
+
+The test project is a Supabase project separate from production, with synthetic data only: the files in `fixtures/public/` and test accounts (PBI-014.2). Interns (Design System and usability tests) use it at Member level, so they read ready member documents and nothing at EBMB level.
+
+- Local: `supabase db reset` adds two intern accounts from `supabase/seed.sql`, `intern1@example.test` and `intern2@example.test`, Member, consent pending. Their password is in `seed.sql` and works on local databases only.
+- Hosted: the test project does not exist yet (dashboard settings in #248). When it does, apply the migrations with `supabase db push` and without `--include-seed`, because the seed password is public in this repository. An Admin then creates each intern's account at Member level and uploads the files in `fixtures/public/`; the passwords go in the club's account document (Access, below).
+- Check (TC2): signed in as an intern, only the ready member files from `fixtures/public/` are listed and cited.
+
 ## Vercel project settings
 
 Project `finthropic` in the club's Vercel account (team "rmitvietnamfintechclub's projects", Hobby plan), connected to this repository. The club domain `rmitvietnamfintechclub.com` is managed in the same account (Vercel DNS), so the custom domain needs no DNS change outside Vercel. Until Supabase and Gemini keys exist (PBI-002, PBI-004), all four variables hold placeholders.

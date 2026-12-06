@@ -70,7 +70,7 @@ Project `finthropic` in the club's Vercel account (team "rmitvietnamfintechclub'
 | Deployment protection | Vercel Authentication on preview and deployment URLs; the production URL is public | a preview link opens only for someone signed in to the club's Vercel account; share one with a Shareable Link |
 | Custom domain | none yet (PBI-025) | |
 
-HTTPS is forced by Vercel (308 redirect). `*.vercel.app` sends `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`; a custom domain gets `max-age=63072000` for its own host. The app adds the other security headers itself (`web/next.config.ts`, ADR 0010).
+HTTPS is forced by Vercel (308 redirect). `*.vercel.app` sends `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`; a custom domain gets `max-age=63072000` for its own host. The app adds the other security headers itself (`web/next.config.ts`, ADR 0010). The Content Security Policy of pages has a fresh nonce per request and is set in `web/src/proxy.ts`; API routes get a fixed one from `web/next.config.ts` (ADR 0032). Check with `curl -sI <url>/ | grep -i content-security-policy`.
 
 ## Deploy production
 

@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.50, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -393,54 +393,3 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 - The roster upload format is open; the mock reads CSV only, though PBI-031 also asks for .xlsx.
 - **Unanswered questions needs a decision:** no issue or route defines it, and `docs/MODELS.md` lets Admins see monitoring numbers, not question text. There is no contract, route or data until the Project Leader decides, including what the privacy notice must say.
 - Pages are guarded only by the local mock. The real check belongs in the `(admin)` layout (#126, #138).
-
-
-## Changes
-
-| Date | Change |
-| --- | --- |
-| 2026-12-01 | Version 1.0: access, page list, states, layout, components, writing, accessibility, welcome page |
-| 2026-12-01 | Version 1.1: welcome page rebuilt as a landing page with the club logo in the hero |
-| 2026-12-01 | Version 1.2: floating 3D FinThropic logo in the hero |
-| 2026-12-01 | Version 1.3: header tabs, extra sections and watermarks removed; About is the only section after the hero |
-| 2026-12-01 | Version 1.4: file types, status badge and footer removed; About sits on the gold block; "Scroll to explore" removed and "English and Vietnamese" moved to its place |
-| 2026-12-01 | Version 1.5: header Sign in button is navy |
-| 2026-12-01 | Version 1.6: Specular Button and Spotlight Card; header Sign in removed, date and time in its place; large three-colour club name |
-| 2026-12-01 | Version 1.7: club name replaces "FinThropic" in the header; hero introduction removed |
-| 2026-12-01 | Version 1.8: large club name removed from the hero; new headline |
-| 2026-12-01 | Version 1.9: gold header bar |
-| 2026-12-01 | Version 1.10: Masked Heading style for the headline |
-| 2026-12-01 | Version 1.11: header is transparent |
-| 2026-12-01 | Version 1.12: gold glass header |
-| 2026-12-01 | Version 1.13: yellow hero card removed; larger floating logo |
-| 2026-12-01 | Version 1.14: gold removed from the glass header |
-| 2026-12-01 | Version 1.15: the address is `/` only; in-page links and anchors removed |
-| 2026-12-01 | Version 1.16: sign-in page; brand pieces shared by the guest pages |
-| 2026-12-01 | Version 1.17: Sling Button on the sign-in page |
-| 2026-12-01 | Version 1.18: hint under the sign-in button removed; format messages last 3 seconds; edits clear messages |
-| 2026-12-01 | Version 1.19: the sign-in logo fills with colour as the fields are finished |
-| 2026-12-01 | Version 1.20: the colour rises from the bottom with a water-wave surface and flowing bands |
-| 2026-12-01 | Version 1.21: Swipe Toast for every message on the site |
-| 2026-12-01 | Version 1.22: privacy notice page; Decline returns to sign-in without letting the person in |
-| 2026-12-01 | Version 1.23: sign-in heading is "Use your group account" |
-| 2026-12-01 | Version 1.24: temporary local mock for clicking through sign-in and consent |
-| 2026-12-01 | Version 1.25: no header on the privacy notice; Accept always opens `/chat`; fresh page loads after sign-in and accept |
-| 2026-12-01 | Version 1.26: for now the mock shows the notice at every sign-in |
-| 2026-12-01 | Version 1.27: chat page with Prompt Bar, Thought Line, source panel, history and member header |
-| 2026-12-01 | Version 1.28: citation chips are navy with a document icon |
-| 2026-12-01 | Version 1.29: Prompt Bar in its original style; keyboard hint removed |
-| 2026-12-01 | Version 1.30: back to the white and navy Prompt Bar; the keyboard hint stays removed |
-| 2026-12-01 | Version 1.31: header button to show and hide the source panel |
-| 2026-12-01 | Version 1.32: header button to show and hide the chat history sidebar |
-| 2026-12-01 | Version 1.33: the show and hide sources button is removed; a source opens by its chip and closes with its close button |
-| 2026-12-01 | Version 1.34: left sidebar like Claude's web app, with the logo and sign-out inside it; no page header |
-| 2026-12-01 | Version 1.35: profile button and Settings dialog (Account and Appearance) |
-| 2026-12-01 | Version 1.36: admin area (six screens and shell); an Admin lands there after accepting the notice |
-| 2026-12-01 | Version 1.37: profile photo upload in the Account tab |
-| 2026-12-01 | Version 1.38: review fixes (upload recovery, list paging, unanswered screen shows no data) |
-| 2026-12-01 | Version 1.39: second review: "Try again" for upload recovery, no sending unless the conversation is open, PR #247 marked closed |
-| 2026-12-02 | Version 1.40: toasts at the top on phones and dark in both modes; the session message survives the reload; retry waits for the first upload |
-| 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |
-| 2026-12-04 | Version 1.42: the privacy notice has its draft text with a "Draft, waiting for approval" label; do not launch before the draft is approved |
-| 2026-12-04 | Version 1.48: history list: the gold marker slides to the open conversation, the other rows dim; the opened conversation fades in |
-| 2026-12-04 | Version 1.50: the chat sidebar can be dragged wider (288 to 448 px) and dragged far left to close it; the admin sidebar gets the marker, faded links and the handle (256 to 384 px) |

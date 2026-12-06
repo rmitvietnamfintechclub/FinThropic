@@ -1,4 +1,4 @@
-import { type UserDto, userDtoSchema } from "@/contracts/users.dto";
+import { type UserDto, userDtoSchema } from "@/contracts/accounts.dto";
 import type { Account } from "../interfaces/accounts.interface";
 
 // DTO: what leaves the module. Fields are copied by name, so nothing else on the row can leak out, and

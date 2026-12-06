@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createUserRequestDtoSchema, USER_NAME_MAX_LENGTH, userDtoSchema } from "./users.dto";
+import { ACCOUNT_NAME_MAX_LENGTH, createUserRequestDtoSchema, userDtoSchema } from "./accounts.dto";
 
 const valid = {
   name: "Nguyen Van An",
@@ -25,7 +25,7 @@ describe("createUserRequestDtoSchema", () => {
 
   it("rejects a name that is only spaces or too long", () => {
     expect(createUserRequestDtoSchema.safeParse({ ...valid, name: "   " }).success).toBe(false);
-    const name = "a".repeat(USER_NAME_MAX_LENGTH + 1);
+    const name = "a".repeat(ACCOUNT_NAME_MAX_LENGTH + 1);
     expect(createUserRequestDtoSchema.safeParse({ ...valid, name }).success).toBe(false);
   });
 

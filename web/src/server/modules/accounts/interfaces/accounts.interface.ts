@@ -1,5 +1,5 @@
 import "server-only";
-import type { CreateUserRequestDto } from "@/contracts/users.dto";
+import type { CreateUserRequestDto } from "@/contracts/accounts.dto";
 
 /** A profile as stored: role and status are still plain text until the service checks them. */
 export interface StoredProfile {

@@ -1,4 +1,4 @@
-import { type CreateUserRequestDto, createUserRequestDtoSchema } from "@/contracts/users.dto";
+import { type CreateUserRequestDto, createUserRequestDtoSchema } from "@/contracts/accounts.dto";
 
 // Validator: every input is checked here before a service sees it. The rules are the shared contract,
 // so the Admin screen and the backend agree on what a valid account is.

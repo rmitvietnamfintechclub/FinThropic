@@ -32,7 +32,7 @@ export const ROLE_NAMES: Record<UserRoleDto, string> = {
 };
 
 const NO_FILTERS: UserFilters = { search: "", role: "", status: "", page: 1 };
-const EMPTY_FORM: CreateUserRequestDto = { name: "", email: "", role: "member" };
+const EMPTY_FORM: CreateUserRequestDto = { name: "", email: "", role: "member", semester: "" };
 
 const say = (tone: "success" | "error", title: string) =>
   toast.show({ id: "accounts", tone, title, duration: tone === "success" ? 4000 : 6000 });

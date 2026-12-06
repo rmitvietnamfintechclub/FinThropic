@@ -16,6 +16,9 @@ import type {
 // sent, the person has a link, so everything before it must already have worked. If the email itself
 // fails, the account is still deleted; its `account.create` audit row stays (the log is append-only),
 // and the Admin sees the error and tries again.
+// Known gap: if Supabase sends the email but its answer never reaches us (a timeout), the account is
+// still deleted, so the person holds a link to an account that is gone. The link then fails and the
+// Admin creates the account again; nothing is left half-made.
 export class DefaultAccountsService implements Pick<AccountsService, "createAccount"> {
   constructor(
     private readonly authUsers: AuthUserRepository,

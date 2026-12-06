@@ -18,7 +18,9 @@ const USER = {
   email: "sample@example.com",
   role: "member",
   status: "active",
+  semester: "2026C",
   lastSignInAt: null,
+  createdAt: "2026-09-01T00:00:00.000Z",
 };
 const CASES = [
   [
@@ -29,7 +31,7 @@ const CASES = [
   ],
   [
     "createUser",
-    () => createUser({ name: "A", email: "a@example.com", role: "member" }),
+    () => createUser({ name: "A", email: "a@rmit.edu.vn", role: "member", semester: "2026C" }),
     USER,
     { role: "owner" },
   ],

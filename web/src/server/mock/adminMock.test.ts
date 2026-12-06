@@ -106,18 +106,17 @@ describe("flow: deactivate an account", () => {
 describe("roster preview and save", () => {
   it("counts new, existing and invalid rows, and creates only the new ones", async () => {
     const csv =
-      "name,email,role\nA Person,a@example.com,member\nB,member@example.com,member\nC,nope,member\n";
-    const preview = await (
-      await asAdmin(admin.mockRosterPreview, "/api/users/import/preview", { csv })
-    ).json();
-    expect(preview.rows.map((row: { state: string }) => row.state)).toEqual([
-      "new",
-      "existing",
-      "invalid",
-    ]);
+      "name,email,role,semester\nA Person,a@rmit.edu.vn,member,2026C\nB,b@example.com,member,2026C\nC,c@rmit.edu.vn,member,2026\n";
+    const states = async () =>
+      (
+        await (await asAdmin(admin.mockRosterPreview, "/api/users/import/preview", { csv })).json()
+      ).rows.map((row: { state: string }) => row.state);
+    // B's email is not an RMIT address and C's semester has no letter.
+    expect(await states()).toEqual(["new", "invalid", "invalid"]);
     const saved = await (await asAdmin(admin.mockRosterSave, "/api/users/import", { csv })).json();
-    expect(saved).toMatchObject({ created: 1, existing: 1 });
-    expect(saved.invalid).toHaveLength(1);
+    expect(saved).toMatchObject({ created: 1, existing: 0 });
+    expect(saved.invalid).toHaveLength(2);
+    expect(await states()).toEqual(["existing", "invalid", "invalid"]);
   });
 });
 

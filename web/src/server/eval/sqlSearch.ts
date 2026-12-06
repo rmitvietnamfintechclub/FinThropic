@@ -9,7 +9,14 @@ import type { EvalChunkRow } from "./inputs";
 import { cosine } from "./retrieval/metrics";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
-const KEYWORD_MIGRATION_PATH = resolve(REPO_ROOT, "supabase/migrations/0006_search_keyword.sql");
+/**
+ * The migrations that define keyword search, applied in order. 0012 (#301) replaces the stop-word
+ * list of 0006, so the eval ranks with the same list as production.
+ */
+const KEYWORD_MIGRATION_PATHS = [
+  "supabase/migrations/0006_search_keyword.sql",
+  "supabase/migrations/0012_search_stop_word_collisions.sql",
+].map((path) => resolve(REPO_ROOT, path));
 const MAX_SQL_MATCH_COUNT = 50;
 
 export interface EvalSearchRepository extends SearchRepository {
@@ -61,7 +68,8 @@ const BOOTSTRAP_SQL = `
 
 /**
  * In-process Postgres (`PGlite`) + exact cosine `SearchRepository` executing the real
- * `supabase/migrations/0006_search_keyword.sql` (`search_chunks_keyword` / `ts_rank_cd`) so
+ * `supabase/migrations/0006_search_keyword.sql` (`search_chunks_keyword` / `ts_rank_cd`), with the
+ * stop-word list of `0012_search_stop_word_collisions.sql`, so
  * evaluation measures production keyword ranking without requiring Docker or a remote Supabase DB.
  */
 export async function createSqlEvalSearchRepository(
@@ -80,7 +88,9 @@ export async function createSqlEvalSearchRepository(
 
   try {
     await db.exec(BOOTSTRAP_SQL);
-    await db.exec(readFileSync(KEYWORD_MIGRATION_PATH, "utf8"));
+    for (const path of KEYWORD_MIGRATION_PATHS) {
+      await db.exec(readFileSync(path, "utf8"));
+    }
 
     await db.transaction(async (tx) => {
       const docUuids = new Map<string, string>();

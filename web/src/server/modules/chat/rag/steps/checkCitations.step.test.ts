@@ -203,6 +203,28 @@ describe("checkCitationsStep (PBI-010.2 #88)", () => {
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["after a heading", "## Formula\n    total = cells[9]\n\nCheck it [1].", [1]],
+    ["after a fenced code block", "```\nx = 1\n```\n    total = cells[9]\n\nCheck it [1].", [1]],
+    ["after a thematic break", "---\n    total = cells[9]\n\nCheck it [1].", [1]],
+    ["inside a list item", "- Step one [1]\n\n      total = cells[9]\n\nCheck it [2].", [1, 2]],
+    [
+      "with Vietnamese prose and inline code",
+      "Phí thành viên dùng `values[9]` trong bảng [1].",
+      [1],
+    ],
+  ])(
+    "preserves code blocks %s using CommonMark parsing",
+    async (_label, answer, expectedCitations) => {
+      const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+      const out = await checkCitationsStep.run(makeCtx({ chunks: makeChunks(2), answer }));
+
+      expect(out.answer).toBe(answer);
+      expect(out.citations.map((c) => c.number)).toEqual(expectedCitations);
+      expect(warnSpy).not.toHaveBeenCalled();
+    },
+  );
+
   it("handles multi-line indented code blocks and still checks list continuations and paragraph continuations", async () => {
     const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
 

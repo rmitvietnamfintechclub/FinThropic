@@ -1,23 +1,32 @@
 import "server-only";
 import { ProviderError } from "@/server/ai/errors";
+import type { AuthedHandler } from "@/server/middlewares/withAuth";
 import type { Handler } from "@/server/middlewares/withErrorHandler";
 import { toChatAnswerDto } from "../dtos/chat.dto";
 import type { ChatService } from "../interfaces/chat.interface";
 import { readChatRequest } from "../validators/chat.validator";
 
-// Controller: HTTP in, HTTP out. Validates, calls one service, shapes the response.
-// `isEnabled` is the CHAT_API_ENABLED flag: the route has no sign-in yet, so it answers only where
-// the flag is on (a developer's machine), and looks like it does not exist everywhere else.
-export function createChatController(service: ChatService, isEnabled: () => boolean): Handler {
-  return async function handleChat(request, { requestId }) {
+/**
+ * Feature gate checked before auth while POST /api/chat waits for consent (#108) and rate
+ * limiting (#107). Off in production by default, so the route answers 404 everywhere else.
+ */
+export function withChatEnabled(isEnabled: () => boolean, handler: Handler): Handler {
+  return async function handleEnabledGate(request, context) {
     if (!isEnabled()) {
-      return Response.json({ error: "not_found", requestId }, { status: 404 });
+      return Response.json({ error: "not_found", requestId: context.requestId }, { status: 404 });
     }
+    return handler(request, context);
+  };
+}
 
+// Controller: HTTP in, HTTP out. Validates, calls one service, shapes the response.
+// Typed as AuthedHandler so the route must wrap it in withAuth (and withRole).
+export function createChatController(service: ChatService): AuthedHandler {
+  return async function handleChat(request, { requestId, session }) {
     const input = await readChatRequest(request);
 
     try {
-      const answer = await service.ask(input);
+      const answer = await service.ask({ ...input, session });
       return Response.json(toChatAnswerDto(answer, requestId));
     } catch (error) {
       // The AI provider failed or timed out: a dependency is down (503), never the fallback reply,

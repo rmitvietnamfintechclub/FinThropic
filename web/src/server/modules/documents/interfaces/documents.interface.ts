@@ -1,7 +1,9 @@
 import "server-only";
+import type { Session } from "@/server/modules/auth";
 
 export type AccessLevel = "member" | "ebmb";
 export type DocumentStatus = "uploading" | "processing" | "ready" | "failed";
+export type DocumentFileType = "pdf" | "docx" | "xlsx" | "csv";
 
 export interface DocumentsService {
   createBatch(
@@ -46,4 +48,46 @@ export interface SearchRepository {
   searchVector(embedding: number[], limit: number): Promise<ChunkMatch[]>;
   /** Best lexical matches first; at most `limit` (1 to 50). */
   searchKeyword(query: string, limit: number): Promise<KeywordChunkMatch[]>;
+}
+
+export type CitationPlace =
+  | { type: "pdf"; page: number }
+  | { type: "docx"; section: string }
+  | { type: "xlsx"; sheet: string; row: number }
+  | { type: "csv"; row: number };
+
+export type CitationSource =
+  | { available: false }
+  | {
+      available: true;
+      documentName: string;
+      place: CitationPlace;
+      passage: string;
+    };
+
+/**
+ * One chunk row readable under the caller's live Postgres Row Level Security policies, joined
+ * with its parent document's display name and file type.
+ */
+export interface AccessibleChunk {
+  documentName: string;
+  fileType: DocumentFileType;
+  text: string;
+  page: number | null;
+  section: string | null;
+  sheet: string | null;
+  row: number | null;
+}
+
+/**
+ * Citation reads. Always queries with the caller's own access token (createUserClient),
+ * never the admin client, so Row Level Security re-checks live access on every request.
+ */
+export interface CitationRepository {
+  findAccessibleChunk(accessToken: string, chunkId: string): Promise<AccessibleChunk | null>;
+}
+
+/** Re-checks the caller's live access when a citation is opened (#112). */
+export interface CitationService {
+  open(chunkId: string, session: Session): Promise<CitationSource>;
 }

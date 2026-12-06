@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.33, 4 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Version 1.34, 5 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -335,6 +335,7 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 - **Gold, with ink text:** the question bubble, the open conversation, the source card, the "switched off" line and the chosen rating.
 - **Navy, buttons only:** send and stop, "New chat", and the citation chips. Chips have white text and a gold document icon, so they look pressable and differ from the gold question; a gold ring marks the open one.
 - **Red:** the border and icon of an error note, and the Delete button in its dialog. Words and an icon go with it.
+- **Code blocks:** neutral fill, 12 px radius. A quiet copy icon sits in the top-right corner, outside the scrolling part: muted ink, 44 px target, neutral hover, ink focus outline; a tick for 2 seconds after copying.
 - **Prompt Bar** (React Bits, adapted): round white box, control border, ink outline when focused.
 - **Thought Line** (React Bits, adapted): ink, no gold on white; with reduced motion nothing moves.
 - **History list, open conversation:** the gold surface slides to the conversation just opened (200 ms, ease out); its title is semibold. While it is open, the other rows are ink muted at 80% opacity (about 4.6:1 on white, light mode) and come back to full ink on hover or focus. Opening a conversation fades it in from 4 px below (200 ms). With reduced motion nothing slides or fades.
@@ -377,3 +378,4 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 | 2026-12-02 | Version 1.31: toasts stay dark in dark mode |
 | 2026-12-02 | Version 1.32: ADR 0021 accepted: animated chat components need its measurements; dark mode and theme colours agreed |
 | 2026-12-04 | Version 1.33: history list: the gold marker slides to the open conversation, the other rows dim; the opened conversation fades in |
+| 2026-12-05 | Version 1.34: code blocks have a quiet copy icon in the top-right corner |

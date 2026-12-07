@@ -50,14 +50,18 @@ function Rating({
   pending: boolean;
   onRate: (rating: RatingDto) => void;
 }) {
+  // Not `disabled`: a disabled button drops the focus to the page once it is pressed.
+  const done = pending || rating !== null;
   const choice = (value: RatingDto, label: string, Icon: typeof ThumbsUp) => (
     <button
       type="button"
       aria-label={label}
       aria-pressed={rating === value}
-      disabled={pending || rating !== null}
-      onClick={() => onRate(value)}
-      className={`inline-grid size-11 cursor-pointer place-items-center rounded-full text-ink-muted hover:bg-neutral-100 hover:text-ink disabled:cursor-default disabled:hover:bg-transparent aria-pressed:bg-brand-gold aria-pressed:text-on-gold aria-pressed:hover:bg-brand-gold ${FOCUS}`}
+      aria-disabled={done}
+      onClick={() => {
+        if (!done) onRate(value);
+      }}
+      className={`inline-grid size-11 cursor-pointer place-items-center rounded-full text-ink-muted hover:bg-neutral-100 hover:text-ink aria-disabled:cursor-default aria-disabled:hover:bg-transparent aria-pressed:bg-brand-gold aria-pressed:text-on-gold aria-pressed:hover:bg-brand-gold ${FOCUS}`}
     >
       <Icon aria-hidden className="size-4" />
     </button>

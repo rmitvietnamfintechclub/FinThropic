@@ -86,13 +86,13 @@ Also design loading, empty and error states wherever a page fetches data.
 | Width | Role | Behaviour |
 | --- | --- | --- |
 | 360 px | required | One column. No horizontal page scroll. Panels become full screen. |
-| 768 px | required for chat (#118) | The answer and cited passage stay readable. |
+| 768 px | required for chat (#118) | The answer and cited passage stay readable. Chat checked on 4 December 2026. |
 | 1280 px | required | Side-by-side layouts. Content stays within a maximum width. |
 
 - **Welcome:** a short scrolling page: hero, then About (see its specification).
 - **Other guest pages:** one focused column or split, no navigation menu.
 - **Member shell:** header with the name FinThropic, history and sign-out. Chat is the main area.
-- **Citation panel:** beside the chat on desktop, full screen on phone. **Default:** side panel from 1024 px, overlay below (#210 recommends it; not yet verified at 768 px).
+- **Citation panel:** beside the chat on desktop, full screen on phone. **Default:** side panel from 1024 px, overlay below (#210 recommends it; checked at 768 px in #118).
 - **Admin shell:** side navigation from 1024 px, a menu below. **Default:** separate routes, with `/admin` opening Documents (the Project Leader decides).
 - **Admin tables on phones:** rows become stacked cards. A wide table that must stay a table scrolls inside its own box, never the page.
 
@@ -321,7 +321,7 @@ Source: #210 items 1 to 3 and the member part of item 4; #70, #71, #118. Wirefra
 | below 640 px | full-screen drawer from "History" | full screen |
 | 640 to 1023 px | 320 px drawer | 448 px sheet over the chat |
 
-This answers the #210 open point with its recommendation (overlay below 1024 px). It has **not** been checked at 768 px yet.
+This answers the #210 open point with its recommendation (overlay below 1024 px). **Checked (#118)** at 360 by 740, 768 by 1024 and 1280 by 800: no page scrolls sideways in any state (wide table, long words, source open, history drawer, delete question, profile menu, settings), and every action works. Focus never falls to the page: closing the drawer by choosing or deleting a conversation returns it to "Open sidebar"; Retry moves it to the conversation, not the question box, so a phone keyboard does not open; a rated answer keeps it on the thumb pressed, and "Delete" keeps it while the delete runs. The inline `[n]` markers are smaller than 44 px, as text links in a sentence may be; the chip below the answer is the full-size way to open the same source.
 
 - **Left sidebar, like Claude's web app (Frontend 3):** there is no header across the page.
   - **Open (from 1024 px, 288 px wide):** logo and "FinThropic" with a close button at the top; "New chat", search and history in the middle; the profile button at the bottom.

@@ -12,6 +12,6 @@ export const API_ROUTES = {
   audit: "/api/audit", // planned, not built yet (#134)
   chat: "/api/chat",
   conversations: "/api/conversations", // planned, not built yet (PBI-029)
-  citations: "/api/citations", // planned, not built yet (#112)
+  citations: "/api/citations",
   ratings: "/api/ratings", // proposed, not built yet (PBI-029)
 } as const;

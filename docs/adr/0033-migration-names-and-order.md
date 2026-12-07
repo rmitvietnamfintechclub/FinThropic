@@ -1,4 +1,4 @@
-# 0028 Migration names and order
+# 0033 Migration names and order
 
 Status: accepted
 Date: 2026-12-07   Decided by: Quoc Khanh (Project Leader)
@@ -32,8 +32,8 @@ Option 3.
   local stack: without the flag the push stops; with it the late file is applied.
 - A pull request merges when it is ready, not in name order.
 - The reviewer of a migration checks that no other open pull request changes the same table,
-  function or policy. If one does, the two authors agree which merges first and the second rebases
-  and re-runs `supabase db reset` and `supabase test db`.
+  function or policy. If one does, the two authors agree which merges first and the second merges
+  `main` into its branch and re-runs `supabase db reset` and `supabase test db`.
 
 ## Consequences
 - No more renumbering, and no pull request waits for an unrelated one.

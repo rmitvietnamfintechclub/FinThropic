@@ -115,7 +115,7 @@ Use shadcn/ui (`base-nova`) from `web/src/common/ui/` (ADR 0006). To change one 
 | Status badge | Icon and word together: Uploading, Processing, Ready, Failed; Active, Deactivated |
 | Access level badge | Word: Member or EBMB |
 | Message after an action | **Swipe Toast** (every page): see "Toasts" below |
-| Field in error | Red border, with a description for screen readers; the words are in a toast |
+| Field in error | Red border, with a description for screen readers, and the focus moves to it; the words are in a toast |
 | Lasting page state | In the page, where it belongs: empty lists, "not available" answers, refused sources, loading |
 | Dialog and sheet | White, with shadow; focus stays inside and returns on close |
 
@@ -370,7 +370,7 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 
 **Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one on a gold marker with `aria-current`) and the profile button. It behaves like the chat sidebar too: the gold slides to the page just opened and the other links fade back (full ink on hover or focus); its right edge drags from 256 px up to 384 px, and dragged far to the left it fades and closes when let go. The closed icon strip keeps a plain gold current icon. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. No Chat link (open point). After signing in, and after accepting the notice, an Admin lands here.
 
-**Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
+**Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button; the item reached with the arrow keys has a ring as well as a fill. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
 
 | Screen | Route | What it has |
 | --- | --- | --- |

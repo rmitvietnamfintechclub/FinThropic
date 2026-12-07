@@ -12,6 +12,7 @@ import {
   mockListConversations,
   mockOr,
   mockRating,
+  mockRenameConversation,
 } from "./chatHandlers";
 import { adminState, resetMockAdmin } from "./adminStore";
 import { mockRedirect } from "./guard";
@@ -36,7 +37,7 @@ const consented = () => `${signedIn()}; ${pair(setCookie(CONSENT_COOKIE, ["membe
 const call = (handler: Handler, path: string, cookie: string, body?: object, method = "GET") =>
   withErrorHandler(handler)(
     new Request(`http://localhost${path}`, {
-      method: body ? "POST" : method,
+      method: body && method === "GET" ? "POST" : method,
       headers: { cookie },
       body: body && JSON.stringify(body),
     }),
@@ -57,6 +58,7 @@ const ALL: Handler[] = [
   mockListConversations,
   mockGetConversation,
   mockDeleteConversation,
+  mockRenameConversation,
   mockCitation,
   mockRating,
 ];
@@ -112,6 +114,27 @@ describe("mock chat answers", () => {
     expect((await call(mockGetConversation, path, consented())).status).toBe(404);
   });
 
+  it("renames only the person's own conversation, and keeps its place", async () => {
+    const list = async () =>
+      conversationListDtoSchema.parse(
+        await (await call(mockListConversations, "/api/conversations", consented())).json(),
+      ).items;
+    const [first, second] = await list();
+    const rename = (id: string, body: object) =>
+      call(mockRenameConversation, `/api/conversations/${id}`, consented(), body, "PATCH");
+
+    const renamed = await rename(second.id, { title: "  Budget notes  " });
+    await expect(renamed.json()).resolves.toEqual({ ...second, title: "Budget notes" });
+    expect((await list()).map((item) => item.id)).toEqual(
+      expect.arrayContaining([first.id, second.id]),
+    );
+    expect((await list())[1].title).toBe("Budget notes");
+
+    expect((await rename(second.id, { title: "   " })).status).toBe(400);
+    expect((await rename(second.id, { title: "x".repeat(101) })).status).toBe(400);
+    expect((await rename("not-mine", { title: "Taken" })).status).toBe(404);
+  });
+
   it("says nothing about a source it does not allow", async () => {
     const response = await call(mockCitation, "/api/citations/unknown", consented());
     await expect(response.json()).resolves.toEqual({ available: false });
@@ -132,7 +155,7 @@ describe("with the real chat switched in (MOCK_CHAT_ENABLED=false)", () => {
   it("shows no made-up history, and says that sources and ratings are not built", async () => {
     const list = await call(mockListConversations, "/api/conversations", consented());
     await expect(list.json()).resolves.toMatchObject({ items: [], total: 0 });
-    for (const handler of [mockCitation, mockRating, mockGetConversation]) {
+    for (const handler of [mockCitation, mockRating, mockGetConversation, mockRenameConversation]) {
       expect((await call(handler, "/api/x/y", consented(), { x: 1 })).status).toBe(501);
     }
   });

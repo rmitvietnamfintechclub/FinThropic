@@ -7,7 +7,7 @@ import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from ai.embedder import EmbeddingError, configured_embedding_model
+from ai.embedder import Embedder, EmbeddingError, configured_embedding_model
 from config import PIPELINE_VERSION
 from models.chunk import Context
 from repositories.documents import DocumentWriter, RepositoryError, SupabaseDocumentWriter
@@ -21,8 +21,17 @@ from steps.store import NO_CHUNK_ERROR, STORE_FAILED_ERROR, StoreStep, is_unchan
 log = logging.getLogger("ingest")
 
 
-def default_steps(writer: DocumentWriter | None = None) -> list[Step]:
-    return [ParseStep(), ChunkStep(), EnrichStep(), EmbedStep(), StoreStep(writer)]
+def default_steps(
+    writer: DocumentWriter | None = None,
+    embed_step: Step | None = None,
+) -> list[Step]:
+    return [
+        ParseStep(),
+        ChunkStep(),
+        EnrichStep(),
+        embed_step if embed_step is not None else EmbedStep(),
+        StoreStep(writer),
+    ]
 
 
 def run(
@@ -103,13 +112,21 @@ def run_batch(
     jobs: Iterable[tuple[str, str]],
     writer: DocumentWriter | None = None,
     batch_id: str | None = None,
+    embedder: Embedder | None = None,
 ) -> BatchResult:
     """Run every job; one bad file becomes failed and the next one still runs."""
     active_writer = writer or SupabaseDocumentWriter()
+    # Share one EmbedStep across the indexing batch so pacing and daily quota span every file.
+    shared_embed: Step = EmbedStep(embedder) if embedder is not None else EmbedStep()
     items: list[BatchItem] = []
     for document_id, path in jobs:
         try:
-            finished = run(Context(document_id=document_id, path=path), writer=active_writer)
+            finished = run(
+                Context(document_id=document_id, path=path),
+                steps=default_steps(active_writer, embed_step=shared_embed),
+                writer=active_writer,
+                embedding_model=embedder.model if embedder is not None else None,
+            )
         except ParserError as exc:
             log.warning(
                 "file failed document=%s type=%s",

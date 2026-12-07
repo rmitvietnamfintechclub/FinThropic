@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.42, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -283,7 +283,7 @@ Sources: #19 (PBI-016), #108, #109, #211. Decline behaviour **approved by Fronte
 
 **Layout:** **no header** (Frontend 3); one white card centred on the page (672 px at most): Masked Heading "Privacy notice" ("Privacy" navy), one line of introduction, the notice in its own scrolling box, a line saying what declining does, then **Decline** and **Accept**. On phones the buttons stack with Accept on top.
 
-**Text:** **mock content only**, under a gold "Placeholder text. This is not the final privacy notice." label. It names no real data practice. Replace `ConsentNotice/noticeContent.ts` and set `NOTICE_IS_PLACEHOLDER` to false. **Do not launch with the mock text: nobody can consent to it.** #108 and #109 list what the real notice must say; it needs approval, and Vietnamese if asked.
+**Text:** a **draft** in plain English (#109), under a gold "Draft, waiting for approval. This text may still change." label. Six short sections: what we store (account: name, email, role, status, semester, time of consent; conversations: questions, answers with their citations, titles, ratings; monitoring numbers per answer: outcome, retrieved chunk IDs and scores, tokens, cost, time taken), why, where it is processed (Vercel, Supabase, Gemini), how long (6 months, from #108 and #109; deleting a conversation deletes its messages), who can see it (the person their own conversations; Admins the account details and monitoring numbers, not questions or answers, as in `docs/MODELS.md`; the audit log; the technical team), and the person's choice. Every statement comes from the repository docs; what they do not settle is listed for the approver at the top of `ConsentNotice/noticeContent.ts`. Reading lines are at most 70 characters. **Do not launch before the Head of Technology approves the draft**: the approver's change sets `NOTICE_IS_DRAFT` to false, which removes the label. Vietnamese only if asked.
 
 | Action or result | What happens |
 | --- | --- |
@@ -317,7 +317,7 @@ Source: #210 items 1 to 3 and the member part of item 4; #70, #71, #118. Wirefra
 
 | Width | History | Source panel |
 | --- | --- | --- |
-| from 1024 px | sidebar, 288 px | beside the chat, 352 px (416 px from 1280 px) |
+| from 1024 px | sidebar, 288 px; its right edge drags it wider, up to 448 px | beside the chat, 352 px (416 px from 1280 px) |
 | below 640 px | full-screen drawer from "History" | full screen |
 | 640 to 1023 px | 320 px drawer | 448 px sheet over the chat |
 
@@ -326,6 +326,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 - **Left sidebar, like Claude's web app (Frontend 3):** there is no header across the page.
   - **Open (from 1024 px, 288 px wide):** logo and "FinThropic" with a close button at the top; "New chat", search and history in the middle; the profile button at the bottom.
   - **Closed:** a 64 px strip with "Open sidebar", "New chat" and the avatar. **No logo.** It starts open, and the choice lasts until the page is reloaded.
+  - **Resizing (from 1024 px):** the right edge of the open sidebar is a handle ("Resize sidebar", a vertical separator) to show more of long titles: drag it, or focus it and use the arrow keys (16 px a step; Home and End for the narrowest and widest). 288 px to 448 px, so it never takes over the page. Dragged well past the narrowest (the edge left of 160 px), the sidebar fades to 40% as a warning, and letting go there closes it, as the close button does (the focus moves to "Open sidebar"; it reopens at 288 px). Dragging back before letting go cancels. The arrow keys never close it. A double click goes back to 288 px. The width lasts until the page is reloaded. Phones and tablets keep the drawer.
   - **Below 1024 px:** a slim top bar with "Open sidebar" and "New chat", without the logo. The sidebar opens as a drawer with the same content.
   - A failed sign-out keeps the person on the page and says so.
 - **Deleting from the drawer:** the question opens nested in it. Focus returns to the button that asked, or to "New chat" when its row is gone.
@@ -356,7 +357,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 
 **Source panel:** gold card with the document name, file type and place; the cited passage below. PDF page, DOCX section, XLSX sheet and row, CSV row. Refused or deleted: only "Access unavailable". Every opening asks the server again. Escape closes it, and focus returns to the chip.
 
-**History:** navy "New chat", search by title, newest first, the open one gold. Delete asks first ("Delete conversation?", Cancel, red Delete). Empty: "No conversations yet", "Start a new chat to see it here."
+**History:** navy "New chat", search by title, newest first, the open one gold. Opening another conversation slides the gold to it, and while one is open the others are dimmed (values in THEME.md, "Chat"); the conversation fades in. "New chat" removes the gold and the dimming. Each row has an edit button (pencil, "Rename conversation: <title>") beside Delete: the row itself becomes the field, with no box of its own: the title stays in place at the same size and weight with the date under it, the row keeps its height and colour, and only a 2 px ink outline around the row shows it is being edited. The text starts selected; Enter or leaving the field saves, Escape cancels (in the phone drawer only the field closes, not the drawer), and an empty or unchanged title changes nothing. Enter and Escape give the focus back to the edit button. The result is a toast: "Conversation renamed." or "We could not rename the conversation. Try again." (the old title stays). The route is a proposal (`docs/ENDPOINTS.md`). Delete asks first ("Delete conversation?", Cancel, red Delete). Empty: "No conversations yet", "Start a new chat to see it here."
 
 **Not final:** only `POST /api/chat` exists, and it neither streams nor keeps history. Streaming, citation places other than PDF pages, history, sources and ratings run on the local mock with **proposed** contracts (see `docs/ENDPOINTS.md`). The Markdown renderer is a small stand-in until PBI-011 (#90). The dialogs use Base UI directly, not shadcn's dialog.
 
@@ -366,7 +367,7 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 
 **Open point of #211, tabs or routes. Proposal: separate routes with a side navigation.** Each screen has its own link to share, the back button returns to the last screen, and each route can be guarded and loaded on its own. `/admin` opens Documents. The Project Leader decides. (The two checks in "judge by" have not been tried in a browser yet.)
 
-**Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one gold with `aria-current`) and the profile button. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. No Chat link (open point). After signing in, and after accepting the notice, an Admin lands here.
+**Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one on a gold marker with `aria-current`) and the profile button. It behaves like the chat sidebar too: the gold slides to the page just opened and the other links fade back (full ink on hover or focus); its right edge drags from 256 px up to 384 px, and dragged far to the left it fades and closes when let go. The closed icon strip keeps a plain gold current icon. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. No Chat link (open point). After signing in, and after accepting the notice, an Admin lands here.
 
 **Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button; the item reached with the arrow keys has a ring as well as a fill. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
 
@@ -392,52 +393,3 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 - The roster upload format is open; the mock reads CSV only, though PBI-031 also asks for .xlsx.
 - **Unanswered questions needs a decision:** no issue or route defines it, and `docs/MODELS.md` lets Admins see monitoring numbers, not question text. There is no contract, route or data until the Project Leader decides, including what the privacy notice must say.
 - Pages are guarded only by the local mock. The real check belongs in the `(admin)` layout (#126, #138).
-
-
-## Changes
-
-| Date | Change |
-| --- | --- |
-| 2026-12-01 | Version 1.0: access, page list, states, layout, components, writing, accessibility, welcome page |
-| 2026-12-01 | Version 1.1: welcome page rebuilt as a landing page with the club logo in the hero |
-| 2026-12-01 | Version 1.2: floating 3D FinThropic logo in the hero |
-| 2026-12-01 | Version 1.3: header tabs, extra sections and watermarks removed; About is the only section after the hero |
-| 2026-12-01 | Version 1.4: file types, status badge and footer removed; About sits on the gold block; "Scroll to explore" removed and "English and Vietnamese" moved to its place |
-| 2026-12-01 | Version 1.5: header Sign in button is navy |
-| 2026-12-01 | Version 1.6: Specular Button and Spotlight Card; header Sign in removed, date and time in its place; large three-colour club name |
-| 2026-12-01 | Version 1.7: club name replaces "FinThropic" in the header; hero introduction removed |
-| 2026-12-01 | Version 1.8: large club name removed from the hero; new headline |
-| 2026-12-01 | Version 1.9: gold header bar |
-| 2026-12-01 | Version 1.10: Masked Heading style for the headline |
-| 2026-12-01 | Version 1.11: header is transparent |
-| 2026-12-01 | Version 1.12: gold glass header |
-| 2026-12-01 | Version 1.13: yellow hero card removed; larger floating logo |
-| 2026-12-01 | Version 1.14: gold removed from the glass header |
-| 2026-12-01 | Version 1.15: the address is `/` only; in-page links and anchors removed |
-| 2026-12-01 | Version 1.16: sign-in page; brand pieces shared by the guest pages |
-| 2026-12-01 | Version 1.17: Sling Button on the sign-in page |
-| 2026-12-01 | Version 1.18: hint under the sign-in button removed; format messages last 3 seconds; edits clear messages |
-| 2026-12-01 | Version 1.19: the sign-in logo fills with colour as the fields are finished |
-| 2026-12-01 | Version 1.20: the colour rises from the bottom with a water-wave surface and flowing bands |
-| 2026-12-01 | Version 1.21: Swipe Toast for every message on the site |
-| 2026-12-01 | Version 1.22: privacy notice page; Decline returns to sign-in without letting the person in |
-| 2026-12-01 | Version 1.23: sign-in heading is "Use your group account" |
-| 2026-12-01 | Version 1.24: temporary local mock for clicking through sign-in and consent |
-| 2026-12-01 | Version 1.25: no header on the privacy notice; Accept always opens `/chat`; fresh page loads after sign-in and accept |
-| 2026-12-01 | Version 1.26: for now the mock shows the notice at every sign-in |
-| 2026-12-01 | Version 1.27: chat page with Prompt Bar, Thought Line, source panel, history and member header |
-| 2026-12-01 | Version 1.28: citation chips are navy with a document icon |
-| 2026-12-01 | Version 1.29: Prompt Bar in its original style; keyboard hint removed |
-| 2026-12-01 | Version 1.30: back to the white and navy Prompt Bar; the keyboard hint stays removed |
-| 2026-12-01 | Version 1.31: header button to show and hide the source panel |
-| 2026-12-01 | Version 1.32: header button to show and hide the chat history sidebar |
-| 2026-12-01 | Version 1.33: the show and hide sources button is removed; a source opens by its chip and closes with its close button |
-| 2026-12-01 | Version 1.34: left sidebar like Claude's web app, with the logo and sign-out inside it; no page header |
-| 2026-12-01 | Version 1.35: profile button and Settings dialog (Account and Appearance) |
-| 2026-12-01 | Version 1.36: admin area (six screens and shell); an Admin lands there after accepting the notice |
-| 2026-12-01 | Version 1.37: profile photo upload in the Account tab |
-| 2026-12-01 | Version 1.38: review fixes (upload recovery, list paging, unanswered screen shows no data) |
-| 2026-12-01 | Version 1.39: second review: "Try again" for upload recovery, no sending unless the conversation is open, PR #247 marked closed |
-| 2026-12-02 | Version 1.40: toasts at the top on phones and dark in both modes; the session message survives the reload; retry waits for the first upload |
-| 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |
-| 2026-12-04 | Version 1.42: admin review (#139): a field in error takes the focus and is described by its error; a menu item reached by keyboard has a ring |

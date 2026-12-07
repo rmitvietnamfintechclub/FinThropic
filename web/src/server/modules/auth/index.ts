@@ -11,6 +11,8 @@ import { DefaultSessionRefresher } from "./services/sessionRefresh.service";
 export type * from "./interfaces/auth.interface";
 export { AuthError } from "./errors";
 export { SIGN_IN_LIMITS } from "./constants/auth.constants";
+/** The route-group layouts (#126): where a page request goes instead, or null to show the page. */
+export { homeFor, pageRedirect } from "./services/pageAccess.service";
 
 export const authService = new DefaultAuthService(new SupabaseSessionRepository(), profileReader);
 

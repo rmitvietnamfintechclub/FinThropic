@@ -3,6 +3,16 @@ import "server-only";
 export const ROLES = ["member", "ebmb", "admin"] as const;
 
 /**
+ * The pages the route guards send people to (#126). Each is the entry page of one route group:
+ * `(guest)`, `(member)` and `(admin)`.
+ */
+export const PAGE_PATHS = {
+  signIn: "/sign-in",
+  chat: "/chat",
+  admin: "/admin",
+} as const;
+
+/**
  * The name of the session cookie (#107). Passed to @supabase/ssr as `cookieOptions.name` wherever the
  * session is written (sign-in, the refresh in the proxy), and read back by `readSessionCookie`. A long
  * session is split into chunks named `finthropic-session.0`, `finthropic-session.1` and so on.

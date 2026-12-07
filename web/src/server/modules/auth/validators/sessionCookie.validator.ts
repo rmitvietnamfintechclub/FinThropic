@@ -27,7 +27,7 @@ function decode(value: string): unknown {
  * The access token from the session cookie, or null when there is no cookie or it cannot be read.
  * A broken cookie is treated as no cookie: the person is simply not signed in.
  */
-export async function readSessionCookie(request: Request): Promise<string | null> {
+export async function readSessionCookie(request: Pick<Request, "headers">): Promise<string | null> {
   const header = request.headers.get("cookie");
   if (!header) return null;
 

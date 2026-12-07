@@ -16,15 +16,21 @@ export interface Session {
   accessToken: string;
 }
 
+/**
+ * Where a session is read from: only the headers are used. An API route passes its `Request`; a page
+ * or layout, which has no `Request`, passes `{ headers: await headers() }` (#126).
+ */
+export type SessionSource = Pick<Request, "headers">;
+
 /** The only door into the auth module. */
 export interface AuthService {
   /**
    * The caller's session, or null when the token is missing or invalid, or the account has no active profile.
    * The token comes from an `Authorization: Bearer` header if there is one, otherwise from the session cookie.
    */
-  getSession(request: Request): Promise<Session | null>;
+  getSession(request: SessionSource): Promise<Session | null>;
   /** The session when its role is allowed; throws AuthError (401 or 403) otherwise. */
-  requireRole(request: Request, allowed: Role[]): Promise<Session>;
+  requireRole(request: SessionSource, allowed: Role[]): Promise<Session>;
 }
 
 export interface SessionRepository {

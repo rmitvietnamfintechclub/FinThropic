@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/server/config/database.types";
+import { createUserClient } from "@/server/config/supabase";
 import type {
   ChunkMatch,
   KeywordChunkMatch,
@@ -48,4 +49,16 @@ export class SupabaseSearchRepository implements SearchRepository {
     if (error) throw new Error(`search_chunks_keyword failed: ${error.message}`);
     return (data ?? []).map((row) => ({ ...baseMatchFields(row), keywordRank: row.keyword_rank }));
   }
+}
+
+/**
+ * Build a search repository authenticated as the signed-in caller so Postgres RLS applies.
+ * Fails closed when the access token is blank; never uses createAdminClient().
+ */
+export function createSearchRepository(accessToken: string): SearchRepository {
+  const token = accessToken.trim();
+  if (!token) {
+    throw new Error("search requires a non-empty caller access token");
+  }
+  return new SupabaseSearchRepository(createUserClient(token));
 }

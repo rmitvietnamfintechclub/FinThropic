@@ -11,6 +11,8 @@ import {
   conversationDtoSchema,
   conversationListDtoSchema,
   ratingRequestDtoSchema,
+  renameConversationRequestDtoSchema,
+  renameConversationResponseDtoSchema,
 } from "@/contracts/conversations.dto";
 import type { Handler } from "@/server/middlewares/withErrorHandler";
 import { isDeactivated } from "./adminStore";
@@ -22,7 +24,7 @@ import {
   streamedAnswer,
   tableAnswer,
 } from "./chatData";
-import { breaksNow, conversationsOf, removeConversation } from "./chatStore";
+import { breaksNow, conversationsOf, removeConversation, renameConversation } from "./chatStore";
 import { mockChatEnabled, mockEnabled, type MockAccount } from "./config";
 import { SESSION_COOKIE, clearCookie, consentedEmails, sessionAccount } from "./session";
 
@@ -197,6 +199,20 @@ export const mockDeleteConversation: Handler = memberOnly(
       ? new Response(null, { status: 204 })
       : fail(404, "not_found", requestId),
   ),
+);
+
+export const mockRenameConversation: Handler = memberOnly(
+  mockChatOnly(async (request, { requestId, account }) => {
+    // A bad body throws a ZodError, which withErrorHandler turns into 400 invalid_request.
+    const { title } = renameConversationRequestDtoSchema.parse(
+      await request.json().catch(() => undefined),
+    );
+    const renamed = renameConversation(account.email, lastSegment(request), title);
+    // Someone else's conversation looks exactly like one that does not exist.
+    return renamed
+      ? Response.json(renameConversationResponseDtoSchema.parse(renamed))
+      : fail(404, "not_found", requestId);
+  }),
 );
 
 export const mockCitation: Handler = memberOnly(

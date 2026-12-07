@@ -34,6 +34,16 @@ export const conversationDtoSchema = z.object({
   ),
 });
 
+export const CONVERSATION_TITLE_MAX_LENGTH = 100;
+
+/** PROPOSED, PATCH /api/conversations/:id: a new title chosen by the owner. */
+export const renameConversationRequestDtoSchema = z.object({
+  title: z.string().trim().min(1).max(CONVERSATION_TITLE_MAX_LENGTH),
+});
+
+/** The renamed row, as the list shows it. Renaming does not move it in the list. */
+export const renameConversationResponseDtoSchema = conversationSummaryDtoSchema;
+
 /** DELETE /api/conversations/:id answers 204 with no body. */
 export const deleteConversationResponseDtoSchema = z.null();
 
@@ -50,4 +60,5 @@ export type ConversationSummaryDto = z.infer<typeof conversationSummaryDtoSchema
 export type ConversationListDto = z.infer<typeof conversationListDtoSchema>;
 export type ConversationDto = z.infer<typeof conversationDtoSchema>;
 export type RatingDto = z.infer<typeof ratingDtoSchema>;
+export type RenameConversationRequestDto = z.infer<typeof renameConversationRequestDtoSchema>;
 export type RatingRequestDto = z.infer<typeof ratingRequestDtoSchema>;

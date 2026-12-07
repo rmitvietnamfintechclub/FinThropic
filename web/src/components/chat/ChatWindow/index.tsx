@@ -74,7 +74,7 @@ export function ChatWindow() {
               ref={conversation}
               aria-label="Conversation"
               tabIndex={-1}
-              className="flex flex-col gap-8 outline-none"
+              className="flex flex-col gap-8 outline-none duration-200 ease-out animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none"
             >
               {chat.turns.map((turn) => (
                 <TurnView

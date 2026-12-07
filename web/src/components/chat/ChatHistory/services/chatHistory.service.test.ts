@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ContractError, HttpError } from "@/utils/http";
-import { deleteConversation, listConversations } from "./chatHistory.service";
+import { deleteConversation, listConversations, renameConversation } from "./chatHistory.service";
 
 // Contract test of the service: what arrives is parsed, so an unknown field is dropped and a
 // wrong type is rejected.
@@ -32,6 +32,16 @@ const CASES = [
     },
     { total: "1" },
   ],
+  [
+    "renameConversation",
+    () => renameConversation("5d1f8e2a-3c4b-4a6d-9e7f-1a2b3c4d5e6f", "New title"),
+    {
+      id: "5d1f8e2a-3c4b-4a6d-9e7f-1a2b3c4d5e6f",
+      title: "New title",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    },
+    { title: "" },
+  ],
 ] as const;
 
 describe("history service", () => {
@@ -44,6 +54,23 @@ describe("history service", () => {
       await expect(call()).rejects.toBeInstanceOf(ContractError);
     },
   );
+
+  it("renameConversation sends the trimmed title with PATCH and refuses an empty one", async () => {
+    const fetchMock = reply({
+      id: "5d1f8e2a-3c4b-4a6d-9e7f-1a2b3c4d5e6f",
+      title: "Budget",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    });
+    await renameConversation("a b", "  Budget ");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/conversations/a%20b");
+    expect(init?.method).toBe("PATCH");
+    expect(JSON.parse(String(init?.body))).toEqual({ title: "Budget" });
+    await expect(renameConversation("a", "   ")).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    reply({ error: "not_found" }, 404);
+    await expect(renameConversation("a", "Budget")).rejects.toBeInstanceOf(HttpError);
+  });
 
   it.each([
     ["deleteConversation", () => deleteConversation("abc"), "DELETE", "/api/conversations/abc"],

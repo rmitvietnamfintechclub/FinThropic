@@ -1,6 +1,6 @@
 # FinThropic theme
 
-Version 1.32, 2 December 2026. Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
+Visual values only. Layouts, components, pages and behaviour are in [DESIGN.md](DESIGN.md).
 
 **Status:** the three main colours are set by Frontend 3. Anything marked **(default)** was chosen to make the theme usable and can be changed. The Project Leader has not yet approved this theme; see [Approval](#approval).
 
@@ -337,41 +337,6 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 - **Red:** the border and icon of an error note, and the Delete button in its dialog. Words and an icon go with it.
 - **Prompt Bar** (React Bits, adapted): round white box, control border, ink outline when focused.
 - **Thought Line** (React Bits, adapted): ink, no gold on white; with reduced motion nothing moves.
-
-## Changes
-
-| Date | Change |
-| --- | --- |
-| 2026-12-01 | Version 1.0: main colours, supporting colours, type, spacing, motion, code tokens |
-| 2026-12-01 | Version 1.1: FinTech Club logo, watermark exception, welcome-page shapes and motion |
-| 2026-12-01 | Version 1.2: the floating 3D FinThropic logo replaces the club logo in the hero |
-| 2026-12-01 | Version 1.3: background watermark removed; unused card and word-band styles removed |
-| 2026-12-01 | Version 1.4: About on the gold block; muted ink allowed there for large text only |
-| 2026-12-01 | Version 1.5: Specular Button and Spotlight Card; large three-colour club name |
-| 2026-12-01 | Version 1.6: the three-colour club name also replaces "FinThropic" in the header |
-| 2026-12-01 | Version 1.7: club name in the header only; new headline with navy, gold and ink first words |
-| 2026-12-01 | Version 1.8: gold header bar with white pills |
-| 2026-12-01 | Version 1.9: Masked Heading style for the headline |
-| 2026-12-01 | Version 1.10: header is transparent |
-| 2026-12-01 | Version 1.11: gold glass header |
-| 2026-12-01 | Version 1.12: hero card and Spotlight Card removed; larger floating logo |
-| 2026-12-01 | Version 1.13: gold removed from the glass header |
-| 2026-12-01 | Version 1.14: shared brand pieces and form fields |
-| 2026-12-01 | Version 1.15: Sling Button for sign-in |
-| 2026-12-01 | Version 1.16: sign-in progress logo |
-| 2026-12-01 | Version 1.17: water fill from the bottom |
-| 2026-12-01 | Version 1.18: Swipe Toast |
-| 2026-12-01 | Version 1.19: secondary Specular Button for Decline |
-| 2026-12-01 | Version 1.20: on the privacy notice, the light shows on hover only |
-| 2026-12-01 | Version 1.21: chat colours, Prompt Bar and Thought Line |
-| 2026-12-01 | Version 1.22: citation chips are navy with a document icon |
-| 2026-12-01 | Version 1.23: Prompt Bar keeps its original colours |
-| 2026-12-01 | Version 1.24: Prompt Bar back to white and navy; no exception |
-| 2026-12-01 | Version 1.25: appearance choices and dark mode for the chat |
-| 2026-12-01 | Version 1.26: softer dark mode: grey page, gold and buttons at 85% |
-| 2026-12-01 | Version 1.27: dark mode a little darker |
-| 2026-12-01 | Version 1.28: appearance also covers the admin pages |
-| 2026-12-01 | Version 1.29: logo on a white tile in dark mode |
-| 2026-12-01 | Version 1.30: one-page components moved into their packages; no motion at all in Thought Line with reduced motion |
-| 2026-12-02 | Version 1.31: toasts stay dark in dark mode |
-| 2026-12-02 | Version 1.32: ADR 0021 accepted: animated chat components need its measurements; dark mode and theme colours agreed |
+- **Admin menu:** the same marker, fading and resize handle as the chat history (shared code in `common/ui/sidebar`); the admin sidebar is 256 px to 384 px.
+- **Sidebar resize handle:** a 12 px hit area on the sidebar's right edge with a resize pointer; a 2 px line shows on it, neutral 300 on hover and ink on focus or while dragging (150 ms, none with reduced motion). Dragged into the close zone, the sidebar fades to 40% opacity.
+- **History list, open conversation:** the gold surface slides to the conversation just opened (200 ms, ease out); its title is semibold. While it is open, the other rows are ink muted at 80% opacity (about 4.6:1 on white, light mode) and come back to full ink on hover or focus. Opening a conversation fades it in from 4 px below (200 ms). With reduced motion nothing slides or fades.

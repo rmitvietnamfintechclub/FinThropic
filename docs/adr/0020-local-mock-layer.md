@@ -33,8 +33,11 @@ Option 3. Accepted by the Project Leader on 2 December 2026, in the approving re
   the owners of the endpoints agree them.
 
 **Removal.** The pull request that builds a real route replaces that route file and deletes its
-mock handler. The pull request that adds the real guards (#126) deletes `proxy.ts`. The last of
-these deletes `server/mock/`, the `MOCK_*` settings and this section of `ARCHITECTURE.md`. No
+mock handler. The real page guards (#126) are the route-group layouts; while the mock is on they
+step aside and the mock guard in `proxy.ts` decides, because the mock's cookie is not a Supabase
+session. `proxy.ts` itself stays (it refreshes the session and sets the Content Security Policy);
+only its mock block goes. The last of these deletes `server/mock/`, the mock block of `proxy.ts`,
+the `MOCK_*` settings and this section of `ARCHITECTURE.md`. No
 mock may remain when the pilot starts (PBI-035).
 
 ## Consequences

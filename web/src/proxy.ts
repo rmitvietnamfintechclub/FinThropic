@@ -8,12 +8,14 @@ import { buildPagePolicy, createNonce, CSP_HEADER, NONCE_HEADER } from "@/server
 // Runs before every page and API route (see the matcher below). Three jobs:
 // 1. Keep the session cookie fresh (#107). Access tokens last an hour, and a page cannot write
 //    cookies, so the refresh has to happen here. It only refreshes: who may see what is still
-//    decided by withAuth and withRole in each route (and the page guards of #126).
+//    decided by withAuth and withRole in each route, and by the route-group layouts of #126 for
+//    pages.
 // 2. Content Security Policy with a fresh nonce (PBI-011.3), on pages only. Permanent. API routes
 //    keep the policy from next.config.ts.
-// 3. TEMPORARY: the mock redirects (ADR 0020, see server/mock/config.ts). With the mock off, the
-//    default and always the case in production, they change nothing. #126 replaces them with real
-//    page guards.
+// 3. TEMPORARY: the mock redirects (ADR 0020, see server/mock/config.ts). The mock signs people in
+//    with its own cookie, not a Supabase session, so while it is on, the layouts of #126 step aside
+//    and this decides. With the mock off, the default and always the case in production, it changes
+//    nothing and the layouts guard the pages.
 
 /** TEMPORARY: the pages the mock guards (ADR 0020). */
 const MOCK_GUARDED = /^\/(chat(\/|$)|admin(\/|$)|consent$)/;
@@ -59,7 +61,7 @@ export async function proxy(request: NextRequest) {
     requestHeaders.set(CSP_HEADER, policy);
   }
 
-  // --- TEMPORARY mock guard (ADR 0020); delete with #126 ---
+  // --- TEMPORARY mock guard (ADR 0020); delete with server/mock/ ---
   const target = MOCK_GUARDED.test(pathname)
     ? mockRedirect(pathname, request.headers.get("cookie"))
     : null;

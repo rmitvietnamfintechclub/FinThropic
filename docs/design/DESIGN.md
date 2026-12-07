@@ -352,6 +352,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | Broken stream | the partial text, "The connection was interrupted. This answer is incomplete.", Retry. The wireframe says the partial answer is saved; it is not, so the screen does not say so |
 | Stopped | "You stopped this answer.", Retry |
 | Switched off (404) | a note, a gold line above the box, and the box disabled |
+| Copied | a copy button before the thumbs ("Copy answer") puts the answer's Markdown on the clipboard, with a "Sources:" list under it so the [n] markers still make sense when pasted; the icon becomes a tick for 2 seconds and a toast says "Answer copied." Without clipboard access, an error toast asks to select and copy the text instead |
 | Rated | thumbs up or down, then gold on the choice and "Feedback submitted" |
 | Session ended (401) | to `/sign-in` with "Your session has ended. Sign in again." |
 

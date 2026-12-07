@@ -1,5 +1,5 @@
 # Runtime dependencies are added here per PBI (PDF reader, Supabase client, embedding SDK).
 pymupdf>=2.2,<3
-httpx>=0.28.1,<1
+httpx>=0.29.0,<1
 python-docx>=1.2,<2
-openpyxl>=3.1,<4
+openpyxl>=3.1.5,<4

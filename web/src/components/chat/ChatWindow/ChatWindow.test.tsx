@@ -80,6 +80,17 @@ describe("ChatWindow", () => {
     expect(useChatStore.getState().citation).toMatchObject({ number: 1 });
   });
 
+  it("shows an answer that arrives whole at once, with its sources and no fade", async () => {
+    reply(() => json({ ...ANSWER, text: "First paragraph.\n\nLast paragraph [1]." }));
+    const { container } = render(<ChatWindow />);
+    ask("What does the team do?");
+    // The sources appear with the answer; no timer is advanced, so nothing is revealed later.
+    await screen.findByRole("list", { name: "Sources" });
+    expect(container.querySelectorAll(".chat-markdown p")[1]).toHaveTextContent("Last paragraph");
+    expect(screen.getByRole("button", { name: "Helpful answer" })).toBeInTheDocument();
+    expect(container.querySelector("[data-streaming]")).toBeNull();
+  });
+
   it("never reads the answer as HTML", async () => {
     reply(() => json({ ...ANSWER, text: '<img src=x onerror="alert(1)">' }));
     const { container } = render(<ChatWindow />);

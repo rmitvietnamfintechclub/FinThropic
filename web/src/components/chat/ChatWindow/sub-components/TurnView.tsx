@@ -109,7 +109,7 @@ export function TurnView({
         ) : null}
 
         {(working || turn.status === "broken" || turn.status === "stopped") && turn.partial ? (
-          <Markdown source={turn.partial} />
+          <Markdown source={turn.partial} streaming={working} />
         ) : null}
 
         {turn.status === "done" && turn.answer ? (

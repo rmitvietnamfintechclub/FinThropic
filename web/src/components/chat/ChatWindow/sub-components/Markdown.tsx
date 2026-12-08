@@ -1,6 +1,7 @@
-import type { ComponentProps, ReactNode } from "react";
+import { memo, useMemo, type ComponentProps, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { splitMarkdownBlocks } from "../markdownStreamBlocks";
 import { MarkdownCode } from "./MarkdownCode";
 import { MarkdownTable } from "./MarkdownTable";
 
@@ -127,16 +128,52 @@ function components(cite: Cite): Components {
   };
 }
 
-export function Markdown({ source, cite = () => null }: { source: string; cite?: Cite }) {
+const NO_CITE: Cite = () => null;
+
+/**
+ * One block of the answer. A finished block does not change, so it is not rendered again while
+ * the next one arrives and its elements stay in the page.
+ */
+const MarkdownBlock = memo(function MarkdownBlock({
+  source,
+  cite,
+}: {
+  source: string;
+  cite: Cite;
+}) {
+  const map = useMemo(() => components(cite), [cite]);
   return (
-    <div className="flex min-w-0 flex-col gap-3 text-[0.9375rem] leading-7 [overflow-wrap:anywhere]">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkCitations]}
-        skipHtml
-        components={components(cite)}
-      >
-        {source}
-      </ReactMarkdown>
+    <ReactMarkdown remarkPlugins={[remarkGfm, remarkCitations]} skipHtml components={map}>
+      {source}
+    </ReactMarkdown>
+  );
+});
+
+/**
+ * `streaming` is for an answer that is still arriving: each new block fades in (the
+ * `.chat-markdown[data-streaming]` rule in globals.css, taken from T3 Code), and one that is
+ * finished stays as it is. The effect follows ADR 0031.
+ */
+export function Markdown({
+  source,
+  cite = NO_CITE,
+  streaming = false,
+}: {
+  source: string;
+  cite?: Cite;
+  streaming?: boolean;
+}) {
+  // Cut only while streaming; whole, the text is parsed once, as before.
+  const blocks = streaming ? (splitMarkdownBlocks(source) ?? [source]) : [source];
+  return (
+    <div
+      className="chat-markdown flex min-w-0 flex-col gap-3 text-[0.9375rem] leading-7 [overflow-wrap:anywhere]"
+      data-streaming={streaming ? "" : undefined}
+    >
+      {blocks.map((block, index) => (
+        // The blocks only change at the end, so the index is a stable key.
+        <MarkdownBlock key={index} source={block} cite={cite} />
+      ))}
     </div>
   );
 }

@@ -349,7 +349,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | Not available | grey note with the reply and "Try rephrasing your question or contact a club administrator."; no chips |
 | Service error | red-bordered note, "The assistant cannot answer right now. Try again.", request id, Retry; never the not-found wording |
 | Too many questions | the wait time if known, Retry |
-| Streaming | the text so far under the Thought Line |
+| Streaming | the text so far under the Thought Line; each new block fades in, as in T3 Code. An answer that arrives whole appears whole, with its sources and rating |
 | Broken stream | the partial text, "The connection was interrupted. This answer is incomplete.", Retry. The wireframe says the partial answer is saved; it is not, so the screen does not say so |
 | Stopped | "You stopped this answer.", Retry |
 | Switched off (404) | a note, a gold line above the box, and the box disabled |

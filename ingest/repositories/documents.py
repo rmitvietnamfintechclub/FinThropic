@@ -3,13 +3,25 @@
 from __future__ import annotations
 
 import os
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
+from config import PROCESSING_LOCK_TIMEOUT_SECONDS
 from models.chunk import Chunk
 
 Transport = Callable[[str, str, dict[str, Any], dict[str, str]], tuple[int, Any]]
+
+
+@dataclass(frozen=True)
+class LockAttempt:
+    """Outcome of trying to acquire a document's processing lock (#300)."""
+
+    acquired: bool
+    reclaimed: bool = False
+    previous_lock_age_seconds: int | None = None
 
 
 @dataclass(frozen=True)
@@ -20,6 +32,7 @@ class DocumentState:
     content_hash: str | None = None
     embedding_model: str | None = None
     pipeline_version: str | None = None
+    processing_started_at: datetime | None = None
 
 
 class RepositoryError(Exception):
@@ -29,7 +42,11 @@ class RepositoryError(Exception):
 class DocumentWriter(Protocol):
     def get_document_state(self, document_id: str) -> DocumentState | None: ...
 
-    def mark_processing(self, document_id: str) -> bool: ...
+    def mark_processing(
+        self,
+        document_id: str,
+        stale_after_seconds: int = PROCESSING_LOCK_TIMEOUT_SECONDS,
+    ) -> LockAttempt: ...
 
     def mark_failed(self, document_id: str, error: str) -> None: ...
 
@@ -75,17 +92,43 @@ class SupabaseDocumentWriter:
             pipeline_version=first_chunk.get("pipeline_version"),
         )
 
-    def mark_processing(self, document_id: str) -> bool:
+    def mark_processing(
+        self,
+        document_id: str,
+        stale_after_seconds: int = PROCESSING_LOCK_TIMEOUT_SECONDS,
+    ) -> LockAttempt:
+        if stale_after_seconds <= 0:
+            raise ValueError(f"stale_after_seconds must be positive, got {stale_after_seconds}")
         response = self._request(
-            "PATCH",
-            f"/rest/v1/documents?id=eq.{document_id}&status=neq.processing",
-            {"status": "processing"},
-            prefer="return=representation",
+            "POST",
+            "/rest/v1/rpc/acquire_processing_lock",
+            {
+                "p_document_id": document_id,
+                "p_stale_after_seconds": stale_after_seconds,
+            },
         )
-        return isinstance(response, list) and len(response) > 0
+        row: dict[str, Any] | None = None
+        if isinstance(response, list) and response and isinstance(response[0], dict):
+            row = response[0]
+        elif isinstance(response, dict):
+            row = response
+        if row is None:
+            return LockAttempt(acquired=False)
+        raw_age = row.get("previous_lock_age_seconds")
+        previous_age = (
+            raw_age if isinstance(raw_age, int) and not isinstance(raw_age, bool) else None
+        )
+        return LockAttempt(
+            acquired=bool(row.get("acquired", False)),
+            reclaimed=bool(row.get("reclaimed", False)),
+            previous_lock_age_seconds=previous_age,
+        )
 
     def mark_failed(self, document_id: str, error: str) -> None:
-        self._patch_document(document_id, {"status": "failed", "error": error})
+        self._patch_document(
+            document_id,
+            {"status": "failed", "error": error, "processing_started_at": None},
+        )
 
     def save_result(
         self,
@@ -199,8 +242,12 @@ class NullDocumentWriter:
     def get_document_state(self, document_id: str) -> DocumentState | None:
         return None
 
-    def mark_processing(self, document_id: str) -> bool:
-        return True
+    def mark_processing(
+        self,
+        document_id: str,
+        stale_after_seconds: int = PROCESSING_LOCK_TIMEOUT_SECONDS,
+    ) -> LockAttempt:
+        return LockAttempt(acquired=True)
 
     def mark_failed(self, document_id: str, error: str) -> None:
         pass
@@ -223,7 +270,9 @@ class NullDocumentWriter:
 class FakeDocumentWriter:
     """Records calls and document state for unit tests; no network, no database."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: Callable[[], datetime] | None = None) -> None:
+        self._clock: Callable[[], datetime] = clock or (lambda: datetime.now(UTC))
+        self._lock = threading.Lock()
         self.calls: list[str] = []
         self.saved: list[tuple[str, list[Chunk], list[str], str, str | None]] = []
         self.failures: list[tuple[str, str]] = []
@@ -232,31 +281,54 @@ class FakeDocumentWriter:
         self.content_hashes: dict[str, str | None] = {}
 
     def get_document_state(self, document_id: str) -> DocumentState | None:
-        return self.states.get(document_id)
+        with self._lock:
+            return self.states.get(document_id)
 
-    def mark_processing(self, document_id: str) -> bool:
-        self.calls.append("mark_processing")
-        previous = self.states.get(document_id)
-        if previous is not None and previous.status == "processing":
-            return False
-        self.states[document_id] = DocumentState(
-            status="processing",
-            content_hash=previous.content_hash if previous else None,
-            embedding_model=previous.embedding_model if previous else None,
-            pipeline_version=previous.pipeline_version if previous else None,
-        )
-        return True
+    def mark_processing(
+        self,
+        document_id: str,
+        stale_after_seconds: int = PROCESSING_LOCK_TIMEOUT_SECONDS,
+    ) -> LockAttempt:
+        if stale_after_seconds <= 0:
+            raise ValueError(f"stale_after_seconds must be positive, got {stale_after_seconds}")
+        with self._lock:
+            now = self._clock()
+            self.calls.append("mark_processing")
+            previous = self.states.get(document_id)
+            reclaimed = False
+            previous_age: int | None = None
+            if previous is not None and previous.status == "processing":
+                if previous.processing_started_at is not None:
+                    age_seconds = (now - previous.processing_started_at).total_seconds()
+                    if age_seconds < stale_after_seconds:
+                        return LockAttempt(acquired=False)
+                    previous_age = max(0, int(age_seconds))
+                reclaimed = True
+            self.states[document_id] = DocumentState(
+                status="processing",
+                content_hash=previous.content_hash if previous else None,
+                embedding_model=previous.embedding_model if previous else None,
+                pipeline_version=previous.pipeline_version if previous else None,
+                processing_started_at=now,
+            )
+            return LockAttempt(
+                acquired=True,
+                reclaimed=reclaimed,
+                previous_lock_age_seconds=previous_age,
+            )
 
     def mark_failed(self, document_id: str, error: str) -> None:
-        self.calls.append("mark_failed")
-        self.failures.append((document_id, error))
-        previous = self.states.get(document_id)
-        self.states[document_id] = DocumentState(
-            status="failed",
-            content_hash=previous.content_hash if previous else None,
-            embedding_model=previous.embedding_model if previous else None,
-            pipeline_version=previous.pipeline_version if previous else None,
-        )
+        with self._lock:
+            self.calls.append("mark_failed")
+            self.failures.append((document_id, error))
+            previous = self.states.get(document_id)
+            self.states[document_id] = DocumentState(
+                status="failed",
+                content_hash=previous.content_hash if previous else None,
+                embedding_model=previous.embedding_model if previous else None,
+                pipeline_version=previous.pipeline_version if previous else None,
+                processing_started_at=None,
+            )
 
     def save_result(
         self,
@@ -267,23 +339,26 @@ class FakeDocumentWriter:
         error: str | None = None,
         content_hash: str | None = None,
     ) -> None:
-        self.calls.append("save_result")
-        self.saved.append((document_id, chunks, warnings, status, error))
-        previous = self.states.get(document_id)
-        stored_hash = (
-            content_hash
-            if content_hash is not None
-            else (previous.content_hash if previous else None)
-        )
-        self.content_hashes[document_id] = stored_hash
-        first = chunks[0] if chunks else None
-        self.states[document_id] = DocumentState(
-            status=status,
-            content_hash=stored_hash,
-            embedding_model=first.embedding_model if first else None,
-            pipeline_version=first.pipeline_version if first else None,
-        )
+        with self._lock:
+            self.calls.append("save_result")
+            self.saved.append((document_id, chunks, warnings, status, error))
+            previous = self.states.get(document_id)
+            stored_hash = (
+                content_hash
+                if content_hash is not None
+                else (previous.content_hash if previous else None)
+            )
+            self.content_hashes[document_id] = stored_hash
+            first = chunks[0] if chunks else None
+            self.states[document_id] = DocumentState(
+                status=status,
+                content_hash=stored_hash,
+                embedding_model=first.embedding_model if first else None,
+                pipeline_version=first.pipeline_version if first else None,
+                processing_started_at=None,
+            )
 
     def record_batch_progress(self, batch_id: str, done: int, failed: int) -> None:
-        self.calls.append("record_batch_progress")
-        self.batch_progress.append((batch_id, done, failed))
+        with self._lock:
+            self.calls.append("record_batch_progress")
+            self.batch_progress.append((batch_id, done, failed))

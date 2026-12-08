@@ -8,7 +8,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from ai.embedder import Embedder, EmbeddingError, configured_embedding_model
-from config import PIPELINE_VERSION
+from config import PIPELINE_VERSION, processing_lock_timeout_seconds
 from models.chunk import Context
 from repositories.documents import DocumentWriter, RepositoryError, SupabaseDocumentWriter
 from steps.base import Step
@@ -40,6 +40,7 @@ def run(
     writer: DocumentWriter | None = None,
     embedding_model: str | None = None,
 ) -> Context:
+    lock_timeout = processing_lock_timeout_seconds()
     active_writer = writer or SupabaseDocumentWriter()
     active_steps = default_steps(active_writer) if steps is None else steps
     target_model = embedding_model if embedding_model is not None else configured_embedding_model()
@@ -56,10 +57,22 @@ def run(
             log.info("skipped unchanged document=%s", ctx.document_id)
             ctx.skipped = "unchanged"
             return ctx
-    if not active_writer.mark_processing(ctx.document_id):
+    lock_attempt = active_writer.mark_processing(ctx.document_id, stale_after_seconds=lock_timeout)
+    if not lock_attempt.acquired:
         log.info("skipped already processing document=%s", ctx.document_id)
         ctx.skipped = "processing"
         return ctx
+    if lock_attempt.reclaimed:
+        age_label = (
+            str(lock_attempt.previous_lock_age_seconds)
+            if lock_attempt.previous_lock_age_seconds is not None
+            else "unknown"
+        )
+        log.warning(
+            "reclaimed stale processing lock document=%s age_seconds=%s",
+            ctx.document_id,
+            age_label,
+        )
     released = False
     failure_error: str | None = None
     try:
@@ -115,6 +128,8 @@ def run_batch(
     embedder: Embedder | None = None,
 ) -> BatchResult:
     """Run every job; one bad file becomes failed and the next one still runs."""
+    # Validate lock timeout upfront so a misconfigured worker fails loudly before touching any job.
+    processing_lock_timeout_seconds()
     active_writer = writer or SupabaseDocumentWriter()
     # Share one EmbedStep across the indexing batch so pacing and daily quota span every file.
     shared_embed: Step = EmbedStep(embedder) if embedder is not None else EmbedStep()

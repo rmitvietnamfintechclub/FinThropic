@@ -11,7 +11,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(15);
+select plan(25);
 
 -- Four people and three events, inserted as the database owner -----------------
 insert into auth.users (id, email) values
@@ -36,6 +36,10 @@ insert into public.audit_logs (id, actor, action, target) values
 
 -- Visitor: no session ----------------------------------------------------------
 set local role anon;
+select lives_ok($$update public.audit_logs set action = 'rewritten'$$,
+  'a visitor''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.audit_logs$$,
+  'a visitor''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.audit_logs$$, 'a visitor sees no audit event');
 select throws_ok(
@@ -53,6 +57,10 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}', true);
+select lives_ok($$update public.audit_logs set action = 'rewritten'$$,
+  'the member account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.audit_logs$$,
+  'the member account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.audit_logs$$,
   'a member cannot read the audit log, not even events about themselves');
@@ -63,6 +71,10 @@ select throws_ok(
 
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}', true);
+select lives_ok($$update public.audit_logs set action = 'rewritten'$$,
+  'the ebmb account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.audit_logs$$,
+  'the ebmb account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.audit_logs$$, 'an EBMB member cannot read the audit log');
 select is_empty($$delete from public.audit_logs returning id$$,
@@ -72,6 +84,10 @@ select is_empty($$delete from public.audit_logs returning id$$,
 -- Admin: reads the log on the server, never through their token ---------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a3", "role": "authenticated"}', true);
+select lives_ok($$update public.audit_logs set action = 'rewritten'$$,
+  'the admin account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.audit_logs$$,
+  'the admin account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.audit_logs$$,
   'an admin token cannot read the log directly: GET /api/audit reads it on the server');
@@ -91,6 +107,10 @@ select is_empty(
 -- Deactivated admin ----------------------------------------------------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a4", "role": "authenticated"}', true);
+select lives_ok($$update public.audit_logs set action = 'rewritten'$$,
+  'the gone account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.audit_logs$$,
+  'the gone account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.audit_logs$$, 'a deactivated admin cannot read the audit log');
 

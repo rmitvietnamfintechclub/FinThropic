@@ -12,7 +12,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(32);
 
 -- Four people, three documents and their chunks, inserted as the database owner --
 insert into auth.users (id, email) values
@@ -48,6 +48,10 @@ insert into public.chunks (id, document_id, chunk_index, page, text, embedding, 
 
 -- Visitor: no session ----------------------------------------------------------
 set local role anon;
+select lives_ok($$update public.chunks set text = 'rewritten'$$,
+  'a visitor''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.chunks$$,
+  'a visitor''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.chunks$$, 'a visitor sees no chunk');
 select throws_ok(
@@ -65,6 +69,10 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}', true);
+select lives_ok($$update public.chunks set text = 'rewritten'$$,
+  'the member account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.chunks$$,
+  'the member account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select set_eq(
   $$select id from public.chunks where id::text like '00000000-0000-0000-0000-0000000000c_'$$,
@@ -92,6 +100,10 @@ select is_empty(
 -- EBMB member ----------------------------------------------------------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}', true);
+select lives_ok($$update public.chunks set text = 'rewritten'$$,
+  'the ebmb account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.chunks$$,
+  'the ebmb account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select set_eq(
   $$select id from public.chunks where id::text like '00000000-0000-0000-0000-0000000000c_'$$,
@@ -109,6 +121,10 @@ select throws_ok(
 -- Admin ----------------------------------------------------------------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a3", "role": "authenticated"}', true);
+select lives_ok($$update public.chunks set text = 'rewritten'$$,
+  'the admin account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.chunks$$,
+  'the admin account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select set_eq(
   $$select id from public.chunks where id::text like '00000000-0000-0000-0000-0000000000c_'$$,
@@ -130,10 +146,18 @@ select throws_ok(
 -- Deactivated account and unknown token --------------------------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a4", "role": "authenticated"}', true);
+select lives_ok($$update public.chunks set text = 'rewritten'$$,
+  'the gone account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.chunks$$,
+  'the gone account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 select is_empty($$select * from public.chunks$$, 'a deactivated account sees no chunk');
 
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000ff", "role": "authenticated"}', true);
+select lives_ok($$update public.chunks set text = 'rewritten'$$,
+  'the this account account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.chunks$$,
+  'the this account account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 select is_empty($$select * from public.chunks$$, 'a token with no profile sees no chunk');
 
 reset role;

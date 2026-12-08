@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(24);
 
 -- Four people and one batch, inserted as the database owner -------------------
 insert into auth.users (id, email) values
@@ -31,6 +31,10 @@ values ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000
 
 -- Visitor: no session ----------------------------------------------------------
 set local role anon;
+select lives_ok($$update public.upload_batches set done_count = done_count + 100$$,
+  'a visitor''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.upload_batches$$,
+  'a visitor''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.upload_batches$$, 'a visitor sees no batch');
 select throws_ok(
@@ -48,6 +52,10 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}', true);
+select lives_ok($$update public.upload_batches set done_count = done_count + 100$$,
+  'the member account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.upload_batches$$,
+  'the member account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.upload_batches$$, 'a member sees no batch');
 select throws_ok(
@@ -56,6 +64,10 @@ select throws_ok(
 
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}', true);
+select lives_ok($$update public.upload_batches set done_count = done_count + 100$$,
+  'the ebmb account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.upload_batches$$,
+  'the ebmb account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.upload_batches$$, 'an EBMB member sees no batch');
 select throws_ok(
@@ -66,6 +78,10 @@ select throws_ok(
 -- Admin: even the batch they uploaded stays on the server side -------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a3", "role": "authenticated"}', true);
+select lives_ok($$update public.upload_batches set done_count = done_count + 100$$,
+  'the admin account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.upload_batches$$,
+  'the admin account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.upload_batches$$,
   'an admin token sees no batch, not even their own');
@@ -84,6 +100,10 @@ select is_empty(
 -- Deactivated admin ----------------------------------------------------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a4", "role": "authenticated"}', true);
+select lives_ok($$update public.upload_batches set done_count = done_count + 100$$,
+  'the gone account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.upload_batches$$,
+  'the gone account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.upload_batches$$, 'a deactivated admin sees no batch');
 

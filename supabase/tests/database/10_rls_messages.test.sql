@@ -13,7 +13,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(24);
 
 -- Four people, two conversations and three messages, as the database owner -----
 insert into auth.users (id, email) values
@@ -40,6 +40,10 @@ insert into public.messages (id, conversation_id, role, content) values
 
 -- Visitor: no session ----------------------------------------------------------
 set local role anon;
+select lives_ok($$update public.messages set content = 'rewritten'$$,
+  'a visitor''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.messages$$,
+  'a visitor''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.messages$$, 'a visitor sees no message');
 select throws_ok(
@@ -58,6 +62,10 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}', true);
+select lives_ok($$update public.messages set content = 'rewritten'$$,
+  'the member account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.messages$$,
+  'the member account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty(
   $$select * from public.messages where conversation_id = '00000000-0000-0000-0000-0000000000e2'$$,
@@ -84,6 +92,10 @@ select is_empty(
 -- EBMB member and admin --------------------------------------------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}', true);
+select lives_ok($$update public.messages set content = 'rewritten'$$,
+  'the ebmb account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.messages$$,
+  'the ebmb account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty(
   $$select * from public.messages where conversation_id = '00000000-0000-0000-0000-0000000000e1'$$,
@@ -91,6 +103,10 @@ select is_empty(
 
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a3", "role": "authenticated"}', true);
+select lives_ok($$update public.messages set content = 'rewritten'$$,
+  'the admin account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.messages$$,
+  'the admin account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.messages$$,
   'an admin token reads no member''s messages');
@@ -99,6 +115,10 @@ select is_empty($$select * from public.messages$$,
 -- Deactivated account ------------------------------------------------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a4", "role": "authenticated"}', true);
+select lives_ok($$update public.messages set content = 'rewritten'$$,
+  'the gone account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.messages$$,
+  'the gone account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.messages$$, 'a deactivated account sees no message');
 

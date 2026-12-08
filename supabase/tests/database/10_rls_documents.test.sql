@@ -13,7 +13,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(36);
 
 -- Four people and five documents, inserted as the database owner ---------------
 insert into auth.users (id, email) values
@@ -43,6 +43,10 @@ insert into public.documents (id, name, file_type, storage_path, access_level, o
 
 -- Visitor: no session ----------------------------------------------------------
 set local role anon;
+select lives_ok($$update public.documents set name = 'rewritten'$$,
+  'a visitor''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.documents$$,
+  'a visitor''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.documents$$, 'a visitor sees no document');
 select throws_ok(
@@ -61,6 +65,10 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}', true);
+select lives_ok($$update public.documents set name = 'rewritten'$$,
+  'the member account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.documents$$,
+  'the member account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select results_eq(
   $$select name from public.documents where id::text like '00000000-0000-0000-0000-0000000000d_'$$,
@@ -86,6 +94,10 @@ select is_empty(
 -- EBMB member ----------------------------------------------------------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}', true);
+select lives_ok($$update public.documents set name = 'rewritten'$$,
+  'the ebmb account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.documents$$,
+  'the ebmb account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select set_eq(
   $$select name from public.documents where id::text like '00000000-0000-0000-0000-0000000000d_'$$,
@@ -105,6 +117,10 @@ select is_empty(
 -- Admin: reads at EBMB level; the admin screens use the secret key ---------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a3", "role": "authenticated"}', true);
+select lives_ok($$update public.documents set name = 'rewritten'$$,
+  'the admin account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.documents$$,
+  'the admin account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select set_eq(
   $$select name from public.documents where id::text like '00000000-0000-0000-0000-0000000000d_'$$,
@@ -128,11 +144,19 @@ select is_empty(
 -- Deactivated account, unknown token, token without a person ------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a4", "role": "authenticated"}', true);
+select lives_ok($$update public.documents set name = 'rewritten'$$,
+  'the gone account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.documents$$,
+  'the gone account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 select is_empty($$select * from public.documents$$,
   'a deactivated EBMB account sees no document');
 
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000ff", "role": "authenticated"}', true);
+select lives_ok($$update public.documents set name = 'rewritten'$$,
+  'the this account account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.documents$$,
+  'the this account account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 select is_empty($$select * from public.documents$$, 'a token with no profile sees no document');
 
 select set_config('request.jwt.claims', '{"role": "authenticated"}', true);

@@ -13,7 +13,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(21);
+select plan(33);
 
 -- Four people, inserted as the database owner ---------------------------------
 insert into auth.users (id, email) values
@@ -31,6 +31,10 @@ insert into public.profiles (user_id, name, email, role, status) values
 
 -- Visitor: no session ----------------------------------------------------------
 set local role anon;
+select lives_ok($$update public.profiles set name = 'rewritten'$$,
+  'a visitor''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.profiles$$,
+  'a visitor''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select is_empty($$select * from public.profiles$$, 'a visitor sees no profile');
 select throws_ok(
@@ -49,6 +53,10 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}', true);
+select lives_ok($$update public.profiles set name = 'rewritten'$$,
+  'the member account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.profiles$$,
+  'the member account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select results_eq($$select user_id from public.profiles$$,
   $$values ('00000000-0000-0000-0000-0000000000a1'::uuid)$$,
@@ -76,6 +84,10 @@ select is_empty(
 -- EBMB member ----------------------------------------------------------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}', true);
+select lives_ok($$update public.profiles set name = 'rewritten'$$,
+  'the ebmb account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.profiles$$,
+  'the ebmb account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select results_eq($$select user_id from public.profiles$$,
   $$values ('00000000-0000-0000-0000-0000000000a2'::uuid)$$,
@@ -89,6 +101,10 @@ select is_empty(
 -- Admin: the accounts screens read and change other rows on the server ----------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a3", "role": "authenticated"}', true);
+select lives_ok($$update public.profiles set name = 'rewritten'$$,
+  'the admin account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.profiles$$,
+  'the admin account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select results_eq($$select user_id from public.profiles$$,
   $$values ('00000000-0000-0000-0000-0000000000a3'::uuid)$$,
@@ -109,6 +125,10 @@ select throws_ok(
 -- Deactivated account, unknown token, token without a person ------------------
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000a4", "role": "authenticated"}', true);
+select lives_ok($$update public.profiles set name = 'rewritten'$$,
+  'the gone account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.profiles$$,
+  'the gone account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 
 select results_eq($$select user_id, status from public.profiles$$,
   $$values ('00000000-0000-0000-0000-0000000000a4'::uuid, 'deactivated'::text)$$,
@@ -120,6 +140,10 @@ select is_empty(
 
 select set_config('request.jwt.claims',
   '{"sub": "00000000-0000-0000-0000-0000000000ff", "role": "authenticated"}', true);
+select lives_ok($$update public.profiles set name = 'rewritten'$$,
+  'the new account''s blind update (no where, no returning) runs; the owner''s check at the end shows it changed nothing');
+select lives_ok($$delete from public.profiles$$,
+  'the new account''s blind delete (no where, no returning) runs; the owner''s check at the end shows it removed nothing');
 select is_empty($$select * from public.profiles$$, 'a token with no profile reads no profile');
 
 select set_config('request.jwt.claims', '{"role": "authenticated"}', true);

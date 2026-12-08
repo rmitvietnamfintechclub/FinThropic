@@ -30,7 +30,9 @@ const rows = {
     email: `row${n}@example.com`,
     role: "member",
     status: "active",
+    semester: "2026C",
     lastSignInAt: null,
+    createdAt: "2026-09-01T00:00:00Z",
   }),
   audit: (n: number) => ({
     id: id(n),

@@ -15,8 +15,20 @@ Rules:
 - `NEXT_PUBLIC_*` values reach the browser; only the Supabase URL and anon key may be public. `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY` and `OPENAI_COMPATIBLE_API_KEY` stay on the server; `bun run check:bundle` fails the build if one reaches the browser output.
 - `OPENAI_COMPATIBLE_*` variables (`OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`) are local-only (fake test files or documents approved for external AI) and must NOT be set in Vercel Preview or Production until the Head of Technology approves the provider.
 - Evaluation and benchmark runs leave `AI_CHAT_FALLBACK_MODEL` unset so results stay single-model.
-- The ingest worker reads `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `GEMINI_API_KEY` at run time. They belong in the worker's environment (GitHub Actions secrets), never in `web/.env.local`, and the worker never uses the `NEXT_PUBLIC_` prefix, which only means something to a Next.js build. `SUPABASE_SECRET_KEY` is the `service_role` key and bypasses Row Level Security.
+- The ingest worker reads `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `GEMINI_API_KEY` at run time, plus optional rate-limit overrides `EMBEDDING_TOKENS_PER_MINUTE` (default `30000`), `EMBEDDING_TEXTS_PER_MINUTE` (default `100`) and `EMBEDDING_TEXTS_PER_DAY` (default `1000`, per run) — raise these for the paid key — and `PROCESSING_LOCK_TIMEOUT_SECONDS` (default `1800`, 30 min; locks older than this are treated as dead after a crash and reclaimed atomically on the next run, #300). They belong in the worker's environment (GitHub Actions secrets/variables), never in `web/.env.local`, and the worker never uses the `NEXT_PUBLIC_` prefix, which only means something to a Next.js build. `SUPABASE_SECRET_KEY` is the `service_role` key and bypasses Row Level Security.
 - The app stops at start if a variable is missing or malformed (`server/config/env.ts`), so a misconfigured deploy fails loudly instead of running half-configured.
+
+## Supabase project settings
+
+Set by hand in the dashboard of each hosted project (test and production). `supabase/config.toml` sets the same things for local Supabase only.
+
+| Setting | Dashboard | Value | Why |
+| --- | --- | --- | --- |
+| Allow new users to sign up | Authentication, Sign In / Providers | **Off** | Accounts are created by an Admin only (PBI-015). With it on, anyone with the public anon key could create an auth user; such a user has no profile and gets 401, but should not exist. Admin invitations still work. |
+| SMTP | Authentication, Emails, SMTP Settings | the club's email provider | Each account an Admin creates sends an invitation email (`POST /api/users`). The built-in email service sends only a few emails an hour, so account creation fails (500, and the account is undone) after the first few. |
+| Site URL and redirect URLs | Authentication, URL Configuration | the deployment's URL | The invitation link leads there. The page where an invited person sets a password is #107 and #238. |
+
+Locally, no email leaves the machine: Supabase catches it in its mail viewer (`supabase status` prints the URL, usually http://127.0.0.1:54324), which shows the invitation link.
 
 ## Local database
 
@@ -30,6 +42,7 @@ Run from the repository root:
 | --- | --- | --- |
 | Start | `supabase start` | the first start downloads the images and takes a few minutes; prints the API URL, keys and Studio URL |
 | Show the URL and keys again | `supabase status` | |
+| New migration | `supabase migration new <name>` | creates `supabase/migrations/<UTC timestamp>_<name>.sql` (ADR 0033) |
 | Reset | `supabase db reset` | drops the local database, applies every migration in order, then `supabase/seed.sql` |
 | Run database tests | `supabase test db` | pgTAP tests in `supabase/tests/` |
 | Stop | `supabase stop` | keeps the data; `supabase stop --no-backup` deletes it |
@@ -39,7 +52,9 @@ Studio (the local dashboard) runs at http://127.0.0.1:54323 while Supabase is st
 To point the app at the local database, copy `web/.env.example` to `web/.env.local` and fill it from `supabase status`: `NEXT_PUBLIC_SUPABASE_URL` = API URL, `NEXT_PUBLIC_SUPABASE_ANON_KEY` = anon (publishable) key, `SUPABASE_SECRET_KEY` = service_role (secret) key. These local keys are not secrets of any real project, but `.env.local` is still never committed.
 
 Rules:
-- Migrations are forward only: never edit a merged migration; fix it with a new one.
+- Migrations are forward only: never edit or rename a merged migration; fix it with a new one.
+- New migrations are named by time with `supabase migration new` (ADR 0033). The numbered files `0001` to `0015` keep their names.
+- Apply migrations to the hosted Supabase project with `supabase db push --include-all`, so a file that merged late still runs (ADR 0033).
 - `supabase/seed.sql` holds synthetic data only: no real emails, names or club documents.
 
 ## Test project and intern accounts
@@ -66,7 +81,7 @@ Project `finthropic` in the club's Vercel account (team "rmitvietnamfintechclub'
 | Deployment protection | Vercel Authentication on preview and deployment URLs; the production URL is public | a preview link opens only for someone signed in to the club's Vercel account; share one with a Shareable Link |
 | Custom domain | none yet (PBI-025) | |
 
-HTTPS is forced by Vercel (308 redirect). `*.vercel.app` sends `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`; a custom domain gets `max-age=63072000` for its own host. The app adds the other security headers itself (`web/next.config.ts`, ADR 0010).
+HTTPS is forced by Vercel (308 redirect). `*.vercel.app` sends `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`; a custom domain gets `max-age=63072000` for its own host. The app adds the other security headers itself (`web/next.config.ts`, ADR 0010). The Content Security Policy of pages has a fresh nonce per request and is set in `web/src/proxy.ts`; API routes get a fixed one from `web/next.config.ts` (ADR 0032). Check with `curl -sI <url>/ | grep -i content-security-policy`.
 
 ## Deploy production
 

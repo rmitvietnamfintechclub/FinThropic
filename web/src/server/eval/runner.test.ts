@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { fakeWordEmbedder } from "@/server/ai/adapters/fake";
-import type { Embedder } from "@/server/ai/ports";
-import { FALLBACK_REPLY, RELEVANCE_THRESHOLD } from "@/server/modules/chat";
+import type { Embedder, LanguageModel } from "@/server/ai/ports";
+import { FALLBACK_REPLY, RELEVANCE_THRESHOLD, createRagSteps } from "@/server/modules/chat";
 import type { EvalChunkRow, EvalQuestionRow } from "./inputs";
-import { extractiveFakeLanguageModel, runEvaluation } from "./runner";
+import {
+  GENERATE_STEP_NAME,
+  REWRITE_STEP_NAME,
+  assertExpectedRagSteps,
+  extractiveFakeLanguageModel,
+  runEvaluation,
+} from "./runner";
 
 const chunks: EvalChunkRow[] = [
   {
@@ -137,6 +143,75 @@ describe("evaluation runner", () => {
     expect(summary.questions[0]?.top1VectorSimilarity).toBeLessThan(RELEVANCE_THRESHOLD);
     expect(summary.questions[0]?.outcome).toBe("not_available");
     expect(summary.questions[0]?.answer).toBe(FALLBACK_REPLY);
+    expect(summary.questions[0]?.modelCalls).toBe(0);
     expect(generated).toBe(0);
   }, 20_000);
+
+  it("forwards follow-up history, counts rewrite vs generate model calls, and honors rewrite: false", async () => {
+    const rewriteAwareModel: LanguageModel = {
+      async generate({ system, prompt }) {
+        if (system.includes("Rewrite the last question")) {
+          return { text: "What is the club membership fee per semester?", tokens: 12 };
+        }
+        return extractiveFakeLanguageModel.generate({ system, prompt });
+      },
+    };
+    const followUpQuestions: EvalQuestionRow[] = [
+      {
+        id: "f-1",
+        question: "How much is it per semester?",
+        history: [
+          { role: "user", text: "Tell me about the club membership fee." },
+          { role: "assistant", text: "Members pay each semester." },
+        ],
+        gold: { documentName: "handbook.pdf", page: 2 },
+        expectedFacts: ["50,000 VND"],
+      },
+    ];
+
+    const withRewrite = await runEvaluation(chunks, followUpQuestions, {
+      embedder: fakeWordEmbedder,
+      languageModel: rewriteAwareModel,
+    });
+    expect(withRewrite.rewriteEnabled).toBe(true);
+    expect(withRewrite.rewriteStats.rewrittenCount).toBe(1);
+    expect(withRewrite.rewriteStats.rewriteModelCalls).toBe(1);
+    expect(withRewrite.rewriteStats.generateModelCalls).toBe(1);
+    expect(withRewrite.rewriteStats.totalModelCalls).toBe(2);
+    expect(withRewrite.questions[0]?.rewritten).toBe(true);
+    expect(withRewrite.questions[0]?.rewrittenQuestion).toBe(
+      "What is the club membership fee per semester?",
+    );
+    expect(withRewrite.questions[0]?.firstHitRank).toBe(1);
+    expect(withRewrite.questions[0]?.scores.answerCorrect).toBe(true);
+
+    const withoutRewrite = await runEvaluation(chunks, followUpQuestions, {
+      embedder: fakeWordEmbedder,
+      languageModel: rewriteAwareModel,
+      rewrite: false,
+    });
+    expect(withoutRewrite.rewriteEnabled).toBe(false);
+    expect(withoutRewrite.rewriteStats.rewrittenCount).toBe(0);
+    expect(withoutRewrite.rewriteStats.rewriteModelCalls).toBe(0);
+    expect(withoutRewrite.questions[0]?.rewritten).toBe(false);
+    expect(withoutRewrite.questions[0]?.rewrittenQuestion).toBeNull();
+    expect(withoutRewrite.questions[0]?.modelCalls).toBeLessThanOrEqual(1);
+  }, 20_000);
+
+  it("guards expected createRagSteps names so --no-rewrite and call tracking cannot silently miss a renamed step", () => {
+    const steps = createRagSteps({
+      embedder: fakeWordEmbedder,
+      getSearchRepository: () => {
+        throw new Error("unused");
+      },
+      languageModel: extractiveFakeLanguageModel,
+    });
+    const names = steps.map((step) => step.name);
+    expect(names).toContain(REWRITE_STEP_NAME);
+    expect(names).toContain(GENERATE_STEP_NAME);
+    expect(() => assertExpectedRagSteps(steps)).not.toThrow();
+    expect(() =>
+      assertExpectedRagSteps(steps.filter((step) => step.name !== REWRITE_STEP_NAME)),
+    ).toThrow(`Expected RAG step "${REWRITE_STEP_NAME}"`);
+  });
 });

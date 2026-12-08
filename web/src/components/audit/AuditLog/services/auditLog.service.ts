@@ -7,6 +7,7 @@ import { getJson, queryString } from "@/utils/http";
 export interface AuditFilters {
   actor: string;
   action: string;
+  role: string;
   from: string;
   to: string;
   page: number;

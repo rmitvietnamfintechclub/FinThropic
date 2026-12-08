@@ -1,5 +1,8 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { ActiveMarker, SIDEBAR_MOTION, sidebarRowTone } from "@/common/ui/sidebar/ActiveMarker";
+import { useActiveMarker } from "@/common/ui/sidebar/useActiveMarker";
 import type { useChatHistory } from "../hooks/useChatHistory.hook";
+import { RenameField } from "./RenameField";
 
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-ink";
 
@@ -11,6 +14,13 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 export function HistoryList({ history }: { history: ReturnType<typeof useChatHistory> }) {
+  // The ref is taken apart from the measurement: a ref is only handed to an element.
+  const { list, ...marker } = useActiveMarker(
+    history.activeId,
+    history.status === "ready" ? history.items : null,
+  );
+  // The other rows fade back only while the open conversation is in the list.
+  const dim = marker.box !== null;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
       <button
@@ -62,33 +72,63 @@ export function HistoryList({ history }: { history: ReturnType<typeof useChatHis
           <p className="p-2 text-sm text-ink-muted">No conversation matches your search.</p>
         ) : null}
         {history.status === "ready" ? (
-          <ul className="flex flex-col gap-1">
+          <ul ref={list} className="relative flex flex-col gap-1">
+            {marker.box ? <ActiveMarker box={marker.box} /> : null}
             {history.items.map((item) => {
               const active = item.id === history.activeId;
               return (
                 <li
                   key={item.id}
-                  className={`flex items-center gap-1 rounded-xl ${active ? "bg-brand-gold text-on-gold" : "text-ink hover:bg-neutral-100"}`}
+                  data-active={active || undefined}
+                  // Focusable from code only: RenameField parks the focus here for a moment.
+                  tabIndex={-1}
+                  className={`relative flex items-center gap-1 rounded-xl outline-none transition-[color,background-color,opacity] ${SIDEBAR_MOTION} ${sidebarRowTone(active, dim)}`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => history.show(item.id)}
-                    aria-current={active ? "page" : undefined}
-                    className={`min-h-11 min-w-0 flex-1 cursor-pointer rounded-xl px-3 py-2 text-left ${FOCUS}`}
-                  >
-                    <span className="block truncate text-sm font-medium">{item.title}</span>
-                    <span className="block text-xs opacity-75">
-                      {dateFormat.format(new Date(item.updatedAt))}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => history.askDelete(item)}
-                    aria-label={`Delete conversation: ${item.title}`}
-                    className={`mr-1 inline-grid size-11 flex-none cursor-pointer place-items-center rounded-full hover:bg-black/5 ${FOCUS}`}
-                  >
-                    <Trash2 aria-hidden className="size-4" />
-                  </button>
+                  {history.editingId === item.id ? (
+                    <RenameField
+                      id={item.id}
+                      title={item.title}
+                      detail={dateFormat.format(new Date(item.updatedAt))}
+                      saving={history.renaming}
+                      onSave={(title) => void history.rename(item, title)}
+                      onCancel={history.cancelRename}
+                    />
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => history.show(item.id)}
+                        aria-current={active ? "page" : undefined}
+                        className={`min-h-11 min-w-0 flex-1 cursor-pointer rounded-xl px-3 py-2 text-left ${FOCUS}`}
+                      >
+                        <span
+                          className={`block truncate text-sm ${active ? "font-semibold" : "font-medium"}`}
+                        >
+                          {item.title}
+                        </span>
+                        <span className={`block text-xs ${dim && !active ? "" : "opacity-75"}`}>
+                          {dateFormat.format(new Date(item.updatedAt))}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        data-rename={item.id}
+                        onClick={() => history.startRename(item)}
+                        aria-label={`Rename conversation: ${item.title}`}
+                        className={`inline-grid size-11 flex-none cursor-pointer place-items-center rounded-full hover:bg-black/5 ${FOCUS}`}
+                      >
+                        <Pencil aria-hidden className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => history.askDelete(item)}
+                        aria-label={`Delete conversation: ${item.title}`}
+                        className={`mr-1 inline-grid size-11 flex-none cursor-pointer place-items-center rounded-full hover:bg-black/5 ${FOCUS}`}
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                      </button>
+                    </>
+                  )}
                 </li>
               );
             })}

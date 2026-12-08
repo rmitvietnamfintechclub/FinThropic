@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ai.embedder import TASK_DOCUMENT, Embedder, build_embedder
+from ai.embedder import TASK_DOCUMENT, Embedder, build_embedder, configured_embedding_model
 from config import PIPELINE_VERSION
 from models.chunk import Context
 
@@ -13,10 +13,19 @@ class EmbedStep:
     def __init__(self, embedder: Embedder | None = None) -> None:
         self._embedder = embedder
 
+    @property
+    def target_model(self) -> str:
+        """The 'provider:model' string this step will write, without requiring an API key."""
+        if self._embedder is not None:
+            return self._embedder.model
+        return configured_embedding_model()
+
     def run(self, ctx: Context) -> Context:
         if not ctx.chunks:
             return ctx
-        embedder = self._embedder or build_embedder()
+        if self._embedder is None:
+            self._embedder = build_embedder()
+        embedder = self._embedder
         vectors = embedder.embed(
             ctx.embed_texts or [chunk.text for chunk in ctx.chunks], TASK_DOCUMENT
         )

@@ -26,15 +26,13 @@ const ROLE_OPTIONS = Object.entries(ROLE_NAMES).map(([value, label]) => ({ value
 
 // Package entry: view only. Owner: Frontend 3. PBI-023.2 (#137), wireframe screen 9 (#211).
 export function AccountManager() {
-  const screen = useAccountManager();
+  // The ref is taken apart from the state: refs are only handed to elements.
+  const { formRef, ...screen } = useAccountManager();
   const { data, status, reload } = screen.list;
 
   return (
     <section className="flex flex-col gap-5">
-      <PageHeader
-        title="Accounts"
-        description="Who may sign in, and what they may read. There is no self-registration."
-      >
+      <PageHeader title="Accounts">
         <Link href="/admin/accounts/import" className={SECONDARY_BUTTON}>
           <FileUp aria-hidden className="size-4" />
           Import roster
@@ -184,12 +182,12 @@ export function AccountManager() {
         description="The person gets an invitation email to set their password."
         onClose={screen.closeForm}
       >
-        <form noValidate onSubmit={screen.create} className="flex flex-col gap-4">
+        <form ref={formRef} noValidate onSubmit={screen.create} className="flex flex-col gap-4">
           <TextField
             label="Name"
             autoComplete="off"
             maxLength={ACCOUNT_NAME_MAX_LENGTH}
-            invalid={screen.invalid === "name"}
+            error={screen.errorOf("name")}
             value={screen.form.name}
             onChange={(event) => screen.setForm({ name: event.target.value })}
           />
@@ -197,7 +195,7 @@ export function AccountManager() {
             label="Email"
             type="email"
             autoComplete="off"
-            invalid={screen.invalid === "email"}
+            error={screen.errorOf("email")}
             value={screen.form.email}
             onChange={(event) => screen.setForm({ email: event.target.value })}
           />

@@ -14,6 +14,7 @@ export function ChatWindow() {
   const citation = useChatStore((state) => state.citation);
   const openCitation = useChatStore((state) => state.openCitation);
   const scroller = useRef<HTMLDivElement>(null);
+  const conversation = useRef<HTMLOListElement>(null);
   // Follow new text only while the reader is at the bottom.
   const follow = useRef(true);
 
@@ -67,7 +68,14 @@ export function ChatWindow() {
             </div>
           ) : null}
           {chat.turns.length > 0 ? (
-            <ol className="flex flex-col gap-8">
+            // Retry takes its button away, so the focus moves here rather than to the page. Not
+            // the question box: on a phone that would open the keyboard over the answer.
+            <ol
+              ref={conversation}
+              aria-label="Conversation"
+              tabIndex={-1}
+              className="flex flex-col gap-8 outline-none duration-200 ease-out animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none"
+            >
               {chat.turns.map((turn) => (
                 <TurnView
                   key={turn.key}
@@ -77,7 +85,10 @@ export function ChatWindow() {
                     turn.answer?.citations.find((item) => item.chunkId === citation?.chunkId)
                       ?.number
                   }
-                  onRetry={() => chat.retry(turn.key)}
+                  onRetry={() => {
+                    conversation.current?.focus({ preventScroll: true });
+                    chat.retry(turn.key);
+                  }}
                   onCite={({ chunkId, number }) => openCitation({ chunkId, number })}
                   onRate={(rating) => void chat.rate(turn.key, rating)}
                 />

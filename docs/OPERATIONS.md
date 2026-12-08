@@ -119,6 +119,26 @@ Act in this order; do not wait to find out whether someone used it.
 
 GitHub push protection blocks a push that contains a known secret format, and gitleaks in CI scans every pull request after the push (ADR 0013). If either fires: rotate first, then clean up.
 
+## Free plan limits
+
+The Supabase Free plan allows 1 GB of file storage and a 500 MB database (PBI-014.1). `python scripts/measure-limits.py <folder>` (from the repository root, with `ingest/requirements.txt` installed) parses and chunks each file with the worker's own steps, on your machine, and prints file names, sizes, chunk counts and the share of each limit; it never prints document text. The club's current files are all EBMB level and may not use the free key (#73), so the numbers below come from the synthetic files in `fixtures/public/`. MB here is 1,048,576 bytes.
+
+Measured on 3 Dec 2026 with `python scripts/measure-limits.py fixtures/public`:
+
+| File | Type | Size | Chunks |
+| --- | --- | --- | --- |
+| `budget.xlsx` | xlsx | 6.3 KB | 3 |
+| `corrupt.docx` | docx | 0.0 KB | 0 (failed: not a valid DOCX) |
+| `events.csv` | csv | 0.1 KB | 1 |
+| `five-page-text.pdf` | pdf | 5.6 KB | 5 |
+| `headings.docx` | docx | 37.2 KB | 3 |
+| `mixed-text-and-picture.pdf` | pdf | 37.0 KB | 2 |
+| `protected.xlsx` | xlsx | 2.0 KB | 0 (failed: password protected) |
+| `scanned-no-text.pdf` | pdf | 81.2 KB | 0 (failed: no readable text) |
+| **Total** | | **0.17 MB = 0.02% of 1 GB** | **14 chunks, about 0.10 MB = 0.02% of 500 MB** |
+
+What one chunk costs in the database: the vector is 4 x 768 + 8 = 3,080 bytes; with the text, the two search columns, the indexes and the row, a full-size chunk (300 tokens, about 1,290 bytes of text) measured 13,976 bytes on Postgres 17 with the tables of `supabase/migrations/`. So 500 MB holds about 37,500 full-size chunks, and 18,000 chunks take about 240 MB (48%), of which 53 MB is vectors. The fixture chunks are shorter (about 6.3 KB each). The script does not count the schema, Auth and Storage tables every project already has; the Supabase dashboard shows the real database size. Re-measure the factors in the script if the `chunks` table, its indexes or the chunk size change.
+
 ## Access
 
 - Vercel: the club team owns the project. Members get access through the team, never through a shared password.

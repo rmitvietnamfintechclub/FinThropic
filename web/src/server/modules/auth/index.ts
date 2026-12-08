@@ -12,6 +12,8 @@ export type * from "./interfaces/auth.interface";
 export { SIGN_IN_LIMITS } from "./constants/auth.constants";
 /** The route-group layouts (#126): where a page request goes instead, or null to show the page. */
 export { homeFor, pageRedirect } from "./services/pageAccess.service";
+/** The proxy only (#126): the cookie-only check that turns guests away before a page renders. */
+export { hasSessionCookie } from "./validators/sessionCookie.validator";
 
 export const authService = new DefaultAuthService(new SupabaseSessionRepository(), profileReader);
 

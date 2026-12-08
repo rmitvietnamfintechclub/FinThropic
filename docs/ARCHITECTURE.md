@@ -37,7 +37,7 @@ Page, Component package, Hook, Service, HTTP helper, backend Route. A package ne
 
 | Layer | Folder | Rule |
 | --- | --- | --- |
-| Page | `app/(guest)`, `(member)`, `(admin)` | route groups by role; the layout checks the role on the server; the page only composes packages and shared UI |
+| Page | `app/(guest)`, `(member)`, `(admin)` | route groups by role; `proxy.ts` sends a request with no session cookie to `/sign-in` with a 307 (it only checks that the cookie is there), and the layout does the real check on the server (session, deactivated account, role); the page only composes packages and shared UI |
 | Component package | `components/<group>/<Package>/` | `index.tsx` view only, `sub-components/`, `hooks/`, `services/` (ADR 0023). The group is a business area with the same name as the backend module: `chat`, `documents`, `accounts`, `auth`, `audit` (plus `admin` for the admin shell and screens with no module yet, and `health` for the example) |
 | Hook | `hooks/use<Name>.hook.ts` | state and handlers, no JSX |
 | Service | `services/<name>.service.ts` | knows the routes, calls `utils/http.ts` with the contract schema; the response is parsed, unknown fields are dropped, a wrong type is an error |

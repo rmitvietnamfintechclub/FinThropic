@@ -3,7 +3,7 @@
 import { createServerClient, stringToBase64URL } from "@supabase/ssr";
 import { describe, expect, it } from "vitest";
 import { SESSION_COOKIE } from "../constants/auth.constants";
-import { readSessionCookie } from "./sessionCookie.validator";
+import { hasSessionCookie, readSessionCookie } from "./sessionCookie.validator";
 
 function withCookie(cookie: string | undefined) {
   return new Request("http://localhost/api/x", { headers: cookie ? { cookie } : {} });
@@ -91,5 +91,31 @@ describe("readSessionCookie", () => {
     ["an empty access token", `${SESSION_COOKIE}=${encoded({ access_token: "" })}`],
   ])("is null for %s", async (_case, cookie) => {
     await expect(readSessionCookie(withCookie(cookie))).resolves.toBeNull();
+  });
+});
+
+describe("hasSessionCookie", () => {
+  it.each([
+    ["the whole session", [{ name: SESSION_COOKIE, value: "base64-x" }]],
+    ["a chunked session", [{ name: `${SESSION_COOKIE}.0`, value: "base64-x" }]],
+    [
+      "a session among other cookies",
+      [
+        { name: "theme", value: "dark" },
+        { name: `${SESSION_COOKIE}.1`, value: "rest" },
+      ],
+    ],
+  ])("is true for %s", (_, cookies) => {
+    expect(hasSessionCookie(cookies)).toBe(true);
+  });
+
+  it.each([
+    ["no cookies", []],
+    ["other cookies only", [{ name: "theme", value: "dark" }]],
+    ["an empty session cookie", [{ name: SESSION_COOKIE, value: "" }]],
+    ["a name that only starts the same", [{ name: `${SESSION_COOKIE}-old`, value: "x" }]],
+    ["a chunk suffix that is not a number", [{ name: `${SESSION_COOKIE}.a`, value: "x" }]],
+  ])("is false for %s", (_, cookies) => {
+    expect(hasSessionCookie(cookies)).toBe(false);
   });
 });

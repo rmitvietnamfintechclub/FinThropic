@@ -6,6 +6,11 @@ The RMIT Vietnam FinTech Club assistant. Members ask questions in English or Vie
 
 You need Node 22 (`.node-version`), Bun 1.3, Python 3.12 and Git.
 
+On Windows, read this before you clone:
+- Clone with `git clone -c core.autocrlf=false ...`. Git for Windows checks files out with CRLF line endings by default, and `bun run format:check` then fails on every file. Already cloned? Run `git config core.autocrlf false`, then `git rm -rq --cached .` and `git reset --hard` (this drops uncommitted changes).
+- Install Bun with its own installer (https://bun.sh), not `npm install -g bun`. The npm package adds only a `bun.cmd` wrapper, and `src/server/eval/run.test.ts` starts `bun` itself, so that test fails.
+- In PowerShell, the venv line is `py -3.12 -m venv .venv; .\.venv\Scripts\Activate.ps1`. If PowerShell blocks the script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+
 ```bash
 git clone https://github.com/rmitvietnamfintechclub/FinThropic.git
 cd FinThropic/web
@@ -24,11 +29,6 @@ python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 pytest -q
 ```
-
-On Windows:
-- Clone with `git clone -c core.autocrlf=false ...`. Git for Windows checks files out with CRLF line endings by default, and `bun run format:check` then fails on every file.
-- Install Bun with its own installer (https://bun.sh), not `npm install -g bun`. The npm package adds only a `bun.cmd` wrapper, and `src/server/eval/run.test.ts` starts `bun` itself, so that test fails.
-- In PowerShell, the venv line is `py -3.12 -m venv .venv; .\.venv\Scripts\Activate.ps1`.
 
 ## Commands
 

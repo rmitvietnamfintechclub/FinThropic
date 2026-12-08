@@ -14,6 +14,9 @@ function baseMatchFields(row: {
   document_name: string;
   chunk_text: string;
   page: number | null;
+  section?: string | null;
+  sheet?: string | null;
+  row?: number | null;
 }) {
   return {
     chunkId: row.chunk_id,
@@ -21,6 +24,9 @@ function baseMatchFields(row: {
     documentName: row.document_name,
     text: row.chunk_text,
     page: row.page,
+    ...(row.section !== undefined && row.section !== null ? { section: row.section } : {}),
+    ...(row.sheet !== undefined && row.sheet !== null ? { sheet: row.sheet } : {}),
+    ...(row.row !== undefined && row.row !== null ? { row: row.row } : {}),
   };
 }
 

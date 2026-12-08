@@ -2,6 +2,8 @@ import { memo, useMemo, type ComponentProps, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { splitMarkdownBlocks } from "../markdownStreamBlocks";
+import { MarkdownCode } from "./MarkdownCode";
+import { MarkdownTable } from "./MarkdownTable";
 
 // The safe Markdown renderer for model output (PBI-011, ADR 0031): react-markdown + remark-gfm.
 // Safety comes from configuration: `skipHtml` drops raw HTML, the default URL transform empties
@@ -53,20 +55,6 @@ function remarkCitations() {
   return (tree: TreeNode) => walk(tree);
 }
 
-/** A wide table scrolls inside its own box, never the page. Kept apart so #94 can lift it. */
-function MarkdownTable({ children }: { children?: ReactNode }) {
-  return (
-    <div
-      role="region"
-      aria-label="Table in the answer"
-      tabIndex={0}
-      className="max-w-full overflow-x-auto rounded-xl border border-neutral-200 focus-visible:outline-2 focus-visible:outline-ink"
-    >
-      <table className="w-max min-w-full border-collapse text-sm leading-6">{children}</table>
-    </div>
-  );
-}
-
 const heading = ({ children }: { children?: ReactNode }) => (
   <h3 className="text-base font-semibold">{children}</h3>
 );
@@ -103,11 +91,7 @@ function components(cite: Cite): Components {
         {children}
       </code>
     ),
-    pre: ({ children }) => (
-      <pre className="max-w-full overflow-x-auto rounded-xl bg-neutral-100 p-3 text-sm leading-6 [overflow-wrap:normal] [&>code]:bg-transparent [&>code]:p-0">
-        {children}
-      </pre>
-    ),
+    pre: ({ children }) => <MarkdownCode>{children}</MarkdownCode>,
     blockquote: ({ children }) => (
       <blockquote className="flex flex-col gap-3 border-l-2 border-neutral-300 pl-3 text-ink-muted">
         {children}

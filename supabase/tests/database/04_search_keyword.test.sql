@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(29);
+select plan(32);
 
 -- The function itself --------------------------------------------------------
 select has_function('public', 'search_chunks_keyword', array['text', 'integer'],
@@ -38,20 +38,20 @@ insert into public.documents (id, name, file_type, storage_path, access_level, o
   ('00000000-0000-0000-0000-0000000000d3', 'Draft rules',   'pdf', 'docs/draft.pdf',    'member',
    '00000000-0000-0000-0000-0000000000a2', 'processing');
 
-insert into public.chunks (id, document_id, chunk_index, page, text, embedding, embedding_model, pipeline_version) values
-  ('00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-0000000000d1', 0, 1,
+insert into public.chunks (id, document_id, chunk_index, page, section, sheet, row, text, embedding, embedding_model, pipeline_version) values
+  ('00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-0000000000d1', 0, 1, '3.2 Budget', null, null,
    'KPI-7 là chỉ số đo số thành viên mới mỗi học kỳ.',
    array_fill(0, array[768])::vector, 'test-model', 'test'),
-  ('00000000-0000-0000-0000-00000000c002', '00000000-0000-0000-0000-0000000000d1', 1, 2,
+  ('00000000-0000-0000-0000-00000000c002', '00000000-0000-0000-0000-0000000000d1', 1, null, null, 'Events', 4,
    'Kinh phí hội viên là 200.000 đồng mỗi học kỳ.',
    array_fill(0, array[768])::vector, 'test-model', 'test'),
-  ('00000000-0000-0000-0000-00000000c003', '00000000-0000-0000-0000-0000000000d1', 2, 3,
+  ('00000000-0000-0000-0000-00000000c003', '00000000-0000-0000-0000-0000000000d1', 2, 3, null, null, null,
    'Quỹ đầu tư của câu lạc bộ do ban điều hành quản lý. Mỗi dự án được duyệt riêng.',
    array_fill(0, array[768])::vector, 'test-model', 'test'),
-  ('00000000-0000-0000-0000-00000000c004', '00000000-0000-0000-0000-0000000000d2', 0, 1,
+  ('00000000-0000-0000-0000-00000000c004', '00000000-0000-0000-0000-0000000000d2', 0, 1, null, null, null,
    'Ngân sách XQ-9 cho năm 2027 đã được duyệt.',
    array_fill(0, array[768])::vector, 'test-model', 'test'),
-  ('00000000-0000-0000-0000-00000000c005', '00000000-0000-0000-0000-0000000000d3', 0, 1,
+  ('00000000-0000-0000-0000-00000000c005', '00000000-0000-0000-0000-0000000000d3', 0, 1, null, null, null,
    'Quy định PENDINGWORD chưa công bố.',
    array_fill(0, array[768])::vector, 'test-model', 'test');
 
@@ -69,6 +69,17 @@ select is(
 select is(
   (select document_name from public.search_chunks_keyword('KPI-7', 5) limit 1),
   'Club handbook', 'the result carries the document name for the citation');
+select is(
+  (select section from public.search_chunks_keyword('KPI-7', 5) limit 1),
+  '3.2 Budget', 'keyword search returns section for DOCX citations (#87)');
+select is(
+  (select sheet from public.search_chunks_keyword('kinh phi', 5)
+     where chunk_id = '00000000-0000-0000-0000-00000000c002'),
+  'Events', 'keyword search returns sheet for XLSX citations (#87)');
+select is(
+  (select row from public.search_chunks_keyword('kinh phi', 5)
+     where chunk_id = '00000000-0000-0000-0000-00000000c002'),
+  4, 'keyword search returns row for XLSX/CSV citations (#87)');
 
 -- Accents ignored, both ways.
 select ok(

@@ -83,7 +83,7 @@ Text, input borders and states cannot be built from the three main colours alone
 | Divider | `#E5E5E5` | Decorative lines and white card edges | White |
 | Divider on gold | `#171717` at 20% opacity | Decorative lines inside gold cards | Gold |
 | Error | `#B91C1C` | Error text and icons, destructive buttons | White only (3.4:1 on gold fails) |
-| Success | `#166534` | Success text and icons | White |
+| Success | `#166534` | Success text and icons; the green fill of a finished upload (token `success`, white text on it; in dark mode `#86EFAC` with `#14532D` text) | White |
 
 There is no warning colour: an amber would be too close to the gold. A warning uses an icon, ink text and a clear label. Colour never carries meaning alone.
 
@@ -335,6 +335,7 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 - **Gold, with ink text:** the question bubble, the open conversation, the source card, the "switched off" line and the chosen rating.
 - **Navy, buttons only:** send and stop, "New chat", and the citation chips. Chips have white text and a gold document icon, so they look pressable and differ from the gold question; a gold ring marks the open one.
 - **Red:** the border and icon of an error note, and the Delete button in its dialog. Words and an icon go with it.
+- **Code blocks:** neutral fill, 12 px radius. A quiet copy icon sits in the top-right corner, outside the scrolling part: muted ink, 44 px target, neutral hover, ink focus outline; a tick for 2 seconds after copying.
 - **Prompt Bar** (React Bits, adapted): round white box, control border, ink outline when focused.
 - **Thought Line** (React Bits, adapted): ink, no gold on white; with reduced motion nothing moves.
 - **Admin menu:** the same marker, fading and resize handle as the chat history (shared code in `common/ui/sidebar`); the admin sidebar is 256 px to 384 px.
@@ -343,4 +344,6 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 - **Audit filters:** the filter tags are the card tags themselves, in a row with a 44 px hit area each; the picked one has a 2 px ink ring (2 px offset), the others drop to 60% opacity (back to full on hover), 200 ms, none with reduced motion.
 - **Audit tags:** a pill with an icon. Action tags mix their colour into the card: fill 14% colour on the surface, border 35%, text 55% colour with 45% ink (6:1 or more on every hue, light and dark): upload green `#16A34A`, delete document and deactivate the error red, create account blue `#2563EB`, role change purple `#9333EA`, reactivated teal `#0D9488`; level change is the gold surface with ink text (9.41:1). Role tags: Admin ink fill with surface text, EBMB gold with ink text, Member a neutral 500 outline with muted ink, System a dashed outline. These hues are used on the audit log only; navy stays for buttons.
 - **Audit line list (React Bits Line Sidebar, adapted):** a 1 px marker line before each event, neutral 500 at rest, ink (red for removing a document or deactivating an account) at full effect, drawn 60% to 100% of its length; the time in mono type, ink muted. Each event is a card: surface fill, a 1 px neutral 200 border (it keeps the card visible in dark mode, where a shadow barely shows) and a soft shadow, `0 1px 4px -2px` at 10% black at rest, `0 6px 14px -2px` at 20% at full effect. This is an exception to "no shadows on cards", agreed for the audit log only. Cards near the pointer shift right by 8 px (6 px on phones), within 90 px of the pointer, easing over about 110 ms. No gold text; no easing with reduced motion. Day headings are small, bold, muted ink.
+- **Upload pills:** the drop pill is a stadium with a 2 px dashed control border (solid ink while a file is over it); the send pill is navy, with a green fill, a surface-coloured file chip riding half above it, a 400 to 600 ms ease for the width and the green, and 6 small green bubbles that rise 2.8 rem and fade over 1.1 s. All of it stops with reduced motion (plain CSS, `up-` prefix in `upload-pill.css`).
+- **Answer tables:** divider border, no fill. "Copy as CSV" under them is a quiet text button: muted ink with a copy icon, neutral hover, ink focus outline; no gold or navy, since it is not a main action.
 - **Answer fade-in:** only while an answer is streaming (an answer that arrives whole appears whole, with no fade or delay), each new block goes from 0 to full opacity in 900 ms, ease out, with nothing else changing (taken from T3 Code, which uses 600 ms; `.chat-markdown[data-streaming]` in `globals.css`). None with reduced motion.

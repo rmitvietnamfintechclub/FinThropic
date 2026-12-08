@@ -145,7 +145,8 @@ def test_two_concurrent_runs_seeing_same_dead_lock_only_one_takes_it(
 ) -> None:
     now = datetime(2026, 12, 6, 12, 0, 0, tzinfo=UTC)
     pdf_path = text_pdf(str(tmp_path / "race.pdf"), pages=2)
-    barrier = threading.Barrier(2, timeout=5)
+    before = threading.Barrier(2, timeout=5)
+    after = threading.Barrier(2, timeout=5)
 
     class _BarrierWriter(FakeDocumentWriter):
         def mark_processing(
@@ -153,9 +154,14 @@ def test_two_concurrent_runs_seeing_same_dead_lock_only_one_takes_it(
             document_id: str,
             stale_after_seconds: int = PROCESSING_LOCK_TIMEOUT_SECONDS,
         ) -> LockAttempt:
-            # Force both worker threads to hit lock acquisition at the exact same instant.
-            barrier.wait()
-            return super().mark_processing(document_id, stale_after_seconds=stale_after_seconds)
+            # Both threads try for the lock at the same instant (before), and neither goes on until
+            # both have tried (after). Without the second barrier the winner could finish the whole
+            # run and save "ready" before the other thread tried, and then the other thread would
+            # take the lock too (#369).
+            before.wait()
+            attempt = super().mark_processing(document_id, stale_after_seconds=stale_after_seconds)
+            after.wait()
+            return attempt
 
     writer = _BarrierWriter(clock=lambda: now)
     writer.states["doc-race"] = DocumentState(

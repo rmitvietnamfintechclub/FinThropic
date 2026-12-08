@@ -56,7 +56,7 @@ export function SignIn() {
               readOnly={form.busy}
               onChange={(event) => form.setEmail(event.target.value)}
               onBlur={form.finishEmail}
-              error={form.fieldErrors.email && "Not a valid email address."}
+              error={form.fieldErrors.email}
               inputRef={form.emailRef}
             />
             <TextField
@@ -69,7 +69,7 @@ export function SignIn() {
               readOnly={form.busy}
               onChange={(event) => form.setPassword(event.target.value)}
               onBlur={form.finishPassword}
-              error={form.fieldErrors.password && "Password is missing."}
+              error={form.fieldErrors.password}
               inputRef={form.passwordRef}
               action={
                 <button
@@ -99,6 +99,10 @@ export function SignIn() {
               {/* The extra room keeps the words clear of the ring around the pad. */}
               <p aria-hidden="true" className="mt-1 text-center font-semibold">
                 {form.busy ? "Signing in…" : "Sign in"}
+              </p>
+              {/* Screen readers hear the loading state here: a changing button name is not always read. */}
+              <p role="status" className="sr-only">
+                {form.busy ? "Signing in…" : ""}
               </p>
             </div>
           </form>

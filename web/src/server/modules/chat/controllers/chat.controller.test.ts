@@ -202,7 +202,7 @@ describe("POST /api/chat permissions (PBI-017.1 #110)", () => {
       post({ question: "What is the fee?" }, { "x-request-id": "req-401" }),
     );
     expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ error: "unauthorized", requestId: "req-401" });
+    expect(await response.json()).toEqual({ error: "unauthenticated", requestId: "req-401" });
     expect(service.ask).not.toHaveBeenCalled();
   });
 

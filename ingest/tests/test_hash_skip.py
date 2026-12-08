@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -10,12 +11,13 @@ import pytest
 
 import pipeline
 from ai.embedder import FakeEmbedder
-from config import PIPELINE_VERSION
+from config import PIPELINE_VERSION, PROCESSING_LOCK_TIMEOUT_SECONDS
 from models.chunk import Chunk, Context
 from pipeline import run, run_batch
 from repositories.documents import (
     DocumentState,
     FakeDocumentWriter,
+    LockAttempt,
     RepositoryError,
     SupabaseDocumentWriter,
 )
@@ -177,8 +179,9 @@ def test_reindexes_when_previous_status_is_failed(tmp_path: Path) -> None:
 def test_second_run_while_processing_exits_without_embedding(tmp_path: Path) -> None:
     pdf_path = text_pdf(str(tmp_path / "budget.pdf"), pages=2)
     embedder = _CountingEmbedder()
-    writer = FakeDocumentWriter()
-    writer.states["doc-1"] = DocumentState(status="processing")
+    now = datetime(2026, 12, 6, 12, 0, 0, tzinfo=UTC)
+    writer = FakeDocumentWriter(clock=lambda: now)
+    writer.states["doc-1"] = DocumentState(status="processing", processing_started_at=now)
 
     out = run(
         Context(document_id="doc-1", path=pdf_path),
@@ -284,7 +287,10 @@ def test_supabase_mark_processing_locks_atomically(monkeypatch: pytest.MonkeyPat
     monkeypatch.setenv("SUPABASE_URL", "https://example.test")
     monkeypatch.setenv("SUPABASE_SECRET_KEY", "test-secret")
     seen: list[tuple[str, str, dict[str, Any], dict[str, str]]] = []
-    responses: list[list[dict[str, Any]]] = [[{"id": "doc-1"}], []]
+    responses: list[list[dict[str, Any]]] = [
+        [{"acquired": True, "reclaimed": False, "previous_lock_age_seconds": None}],
+        [{"acquired": False, "reclaimed": False, "previous_lock_age_seconds": None}],
+    ]
 
     def transport(
         method: str, url: str, payload: dict[str, Any], headers: dict[str, str]
@@ -293,14 +299,16 @@ def test_supabase_mark_processing_locks_atomically(monkeypatch: pytest.MonkeyPat
         return 200, responses.pop(0)
 
     writer = SupabaseDocumentWriter(transport=transport)
-    assert writer.mark_processing("doc-1") is True
-    assert writer.mark_processing("doc-1") is False
+    assert writer.mark_processing("doc-1") == LockAttempt(acquired=True)
+    assert writer.mark_processing("doc-1") == LockAttempt(acquired=False)
 
-    method, url, payload, headers = seen[0]
-    assert method == "PATCH"
-    assert url == "https://example.test/rest/v1/documents?id=eq.doc-1&status=neq.processing"
-    assert payload == {"status": "processing"}
-    assert headers["Prefer"] == "return=representation"
+    method, url, payload, _headers = seen[0]
+    assert method == "POST"
+    assert url == "https://example.test/rest/v1/rpc/acquire_processing_lock"
+    assert payload == {
+        "p_document_id": "doc-1",
+        "p_stale_after_seconds": PROCESSING_LOCK_TIMEOUT_SECONDS,
+    }
 
 
 def test_supabase_get_document_state_parses_embedded_chunk(
@@ -384,14 +392,15 @@ def test_run_batch_counts_unchanged_as_ready_and_locked_as_skipped(
     unchanged_pdf = text_pdf(str(tmp_path / "unchanged.pdf"), pages=1)
     busy_pdf = text_pdf(str(tmp_path / "busy.pdf"), pages=1)
 
-    writer = FakeDocumentWriter()
+    now = datetime(2026, 12, 6, 12, 0, 0, tzinfo=UTC)
+    writer = FakeDocumentWriter(clock=lambda: now)
     writer.states["doc-ready"] = DocumentState(
         status="ready",
         content_hash=sha256_file(unchanged_pdf),
         embedding_model="google:gemini-embedding-001",
         pipeline_version=PIPELINE_VERSION,
     )
-    writer.states["doc-busy"] = DocumentState(status="processing")
+    writer.states["doc-busy"] = DocumentState(status="processing", processing_started_at=now)
 
     result = run_batch(
         [("doc-ready", unchanged_pdf), ("doc-busy", busy_pdf)],

@@ -2,14 +2,15 @@
 -- PBI-009.1 (#83): keyword search. AC1 (an acronym in one document is found),
 -- AC3 (the access filter is inside the query: a Member never gets an EBMB
 -- chunk), OR between words, accents ignored, stop words dropped without losing
--- real Vietnamese words, and the input checks.
+-- real Vietnamese words, and the input checks. PBI-020.9 (#301): Vietnamese
+-- function words that strip to English stop words are dropped.
 -- Runs in a transaction that is rolled back.
 
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(32);
 
 -- The function itself --------------------------------------------------------
 select has_function('public', 'search_chunks_keyword', array['text', 'integer'],
@@ -114,6 +115,20 @@ select ok(
 select ok(
   '00000000-0000-0000-0000-00000000c002'::uuid in (select chunk_id from public.search_chunks_keyword('hội viên', 5)),
   '"hội viên" (club member) is searched: "hội" is not the stop word "hỏi"');
+
+-- PBI-020.9 (#301): Vietnamese function words that become English stop words
+-- once their accents are stripped are dropped before that happens.
+select is(public.keyword_tsquery('có thể'), null,
+  '"có thể" (can) leaves nothing: "thể" no longer becomes the English "the"');
+select is(public.keyword_tsquery('ít'), null, '"ít" (few) no longer becomes "it"');
+select is(public.keyword_tsquery('ở'), null, '"ở" (at, in) no longer becomes "o"');
+select is(public.keyword_tsquery('Ở đâu có thể đăng ký?')::text, $$'ky' | 'dang'$$,
+  'in a whole question only the real terms remain');
+-- Real words that also strip to an English stop word stay in the query.
+select is(public.keyword_tsquery('thẻ thành viên')::text, $$'thanh' | 'the' | 'vien'$$,
+  '"thẻ" (card) is kept: it is a real term, not the function word "thể"');
+select is(public.keyword_tsquery('cần')::text, $$'can'$$,
+  '"cần" (need) is kept, as 0006 decided');
 
 -- TC3 (AC3): a Member question that matches an EBMB chunk by keyword.
 select is_empty($$select * from public.search_chunks_keyword('XQ-9', 5)$$,

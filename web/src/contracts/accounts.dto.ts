@@ -80,20 +80,32 @@ export type ChangePasswordRequestDto = z.infer<typeof changePasswordRequestDtoSc
 
 // Accounts an Admin manages ----------------------------------------------------
 //
-// PROPOSED: planned in docs/ENDPOINTS.md (#105, #106, #236, #237, #246), not built.
+// POST /api/users is built (#105): the request and the account below are the one definition both the
+// route and the admin screen use (ADR 0011). The other routes of this section are still PROPOSED in
+// docs/ENDPOINTS.md (#106, #236, #237, #246).
+
+/** A semester as the club writes it: the year, then A, B or C. For example "2026C". */
+export const SEMESTER_PATTERN = /^\d{4}[ABC]$/;
+
+/** Only RMIT addresses get an account: members sign in with <student id>@rmit.edu.vn. */
+export const ACCOUNT_EMAIL_DOMAIN = "rmit.edu.vn";
 
 export const userRoleDtoSchema = roleDtoSchema;
 export const userStatusDtoSchema = z.enum(["active", "deactivated"]);
 
-/** Never password data. */
+/** An account as an Admin sees it: 201 from POST /api/users, and one row of the list. Never password data. */
 export const userDtoSchema = z.object({
   id: z.uuid(),
   name: z.string().min(1),
   email: z.email(),
   role: userRoleDtoSchema,
   status: userStatusDtoSchema,
-  /** Null: invited, never signed in. */
+  /** Null only for an account made without one, such as a seeded Admin. */
+  semester: z.string().nullable(),
+  /** Null: invited, never signed in. ISO 8601, UTC. */
   lastSignInAt: z.iso.datetime().nullable(),
+  /** ISO 8601, UTC. */
+  createdAt: z.iso.datetime(),
 });
 
 export const userListDtoSchema = pageOf(userDtoSchema);
@@ -105,10 +117,28 @@ export const userQueryDtoSchema = z.object({
   status: userStatusDtoSchema.optional(),
 });
 
+/** POST /api/users. Unknown fields are dropped, so a status or an id cannot be set. */
 export const createUserRequestDtoSchema = z.object({
+  /** Surrounding spaces are removed first, so "   " counts as empty and is rejected. */
   name: z.string().trim().min(1).max(ACCOUNT_NAME_MAX_LENGTH),
-  email: z.string().trim().toLowerCase().pipe(z.email()),
+  /**
+   * Stored lowercase, so "S1@RMIT.edu.vn" and "s1@rmit.edu.vn" are the same account. Only
+   * @rmit.edu.vn, checked after lowercasing; a subdomain such as x.rmit.edu.vn is refused too. The
+   * error is on the email field, so a form can show it there.
+   */
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254)
+    .pipe(
+      z.email().endsWith(`@${ACCOUNT_EMAIL_DOMAIN}`, {
+        message: `use an @${ACCOUNT_EMAIL_DOMAIN} address`,
+      }),
+    ),
   role: userRoleDtoSchema,
+  /** Required. "2026c" is read as "2026C". */
+  semester: z.string().trim().toUpperCase().regex(SEMESTER_PATTERN),
 });
 
 /** PATCH /api/users/:id changes one thing at a time. */

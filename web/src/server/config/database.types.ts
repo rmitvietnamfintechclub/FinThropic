@@ -147,6 +147,7 @@ export type Database = {
           is_current: boolean;
           name: string;
           owner: string;
+          processing_started_at: string | null;
           status: string;
           storage_path: string;
           supersedes_id: string | null;
@@ -166,6 +167,7 @@ export type Database = {
           is_current?: boolean;
           name: string;
           owner: string;
+          processing_started_at?: string | null;
           status?: string;
           storage_path: string;
           supersedes_id?: string | null;
@@ -184,6 +186,7 @@ export type Database = {
           is_current?: boolean;
           name?: string;
           owner?: string;
+          processing_started_at?: string | null;
           status?: string;
           storage_path?: string;
           supersedes_id?: string | null;
@@ -345,6 +348,17 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      acquire_processing_lock: {
+        Args: {
+          p_document_id: string;
+          p_stale_after_seconds?: number;
+        };
+        Returns: {
+          acquired: boolean;
+          previous_lock_age_seconds: number | null;
+          reclaimed: boolean;
+        }[];
+      };
       current_user_level: { Args: Record<PropertyKey, never>; Returns: string };
       immutable_unaccent: { Args: { input: string }; Returns: string };
       keyword_tsquery: { Args: { question: string }; Returns: unknown };

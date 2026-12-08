@@ -10,11 +10,13 @@ import { cosine } from "./retrieval/metrics";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 /**
- * The migrations that define keyword search, applied in order. 0013 (#87) adds `section`, `sheet`
- * and `row` to the returned rows so evaluation matches production citations.
+ * The migrations that define keyword search, applied in order. 0012 (#301) replaces the stop-word
+ * list of 0006, so the eval ranks with the same list as production. 0013 (#87) adds `section`,
+ * `sheet` and `row` to the returned rows so evaluation matches production citations.
  */
 const KEYWORD_MIGRATION_PATHS = [
   "supabase/migrations/0006_search_keyword.sql",
+  "supabase/migrations/0012_search_stop_word_collisions.sql",
   "supabase/migrations/0013_search_keyword_citation_fields.sql",
 ].map((path) => resolve(REPO_ROOT, path));
 const MAX_SQL_MATCH_COUNT = 50;
@@ -71,7 +73,8 @@ const BOOTSTRAP_SQL = `
 
 /**
  * In-process Postgres (`PGlite`) + exact cosine `SearchRepository` executing the real
- * `supabase/migrations/0006_search_keyword.sql` (`search_chunks_keyword` / `ts_rank_cd`) so
+ * `supabase/migrations/0006_search_keyword.sql` (`search_chunks_keyword` / `ts_rank_cd`), with the
+ * stop-word list of `0012_search_stop_word_collisions.sql`, so
  * evaluation measures production keyword ranking without requiring Docker or a remote Supabase DB.
  */
 export async function createSqlEvalSearchRepository(

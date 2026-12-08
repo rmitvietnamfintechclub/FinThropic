@@ -75,6 +75,38 @@ describe("POST /api/chat", () => {
     expect(chatAnswerDtoSchema.safeParse(await response.json()).success).toBe(true);
   });
 
+  it("preserves file-type citation fields (label, section, sheet, row) through toChatAnswerDto (#87)", async () => {
+    const structured = {
+      text: "See policy [1] and budget [2].",
+      citations: [
+        {
+          number: 1,
+          chunkId: CHUNK_ID,
+          documentName: "Policy.docx",
+          page: null,
+          section: "3.2 Budget",
+          label: "section 3.2 Budget",
+        },
+        {
+          number: 2,
+          chunkId: CHUNK_ID,
+          documentName: "Budget.xlsx",
+          page: null,
+          sheet: "Events",
+          row: 4,
+          label: "sheet Events, rows 4 to 9",
+        },
+      ],
+      outcome: "answered" as const,
+    };
+    const response = await route(fakeService(structured)).handler(
+      post({ question: "Where is budget?" }, { "x-request-id": "req-cit" }),
+    );
+    const body = await response.json();
+    expect(body).toEqual({ ...structured, requestId: "req-cit" });
+    expect(chatAnswerDtoSchema.safeParse(body).success).toBe(true);
+  });
+
   it("passes the fallback reply through as not_available", async () => {
     const service = fakeService({
       text: FALLBACK_REPLY,
@@ -170,7 +202,7 @@ describe("POST /api/chat permissions (PBI-017.1 #110)", () => {
       post({ question: "What is the fee?" }, { "x-request-id": "req-401" }),
     );
     expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ error: "unauthorized", requestId: "req-401" });
+    expect(await response.json()).toEqual({ error: "unauthenticated", requestId: "req-401" });
     expect(service.ask).not.toHaveBeenCalled();
   });
 
@@ -286,6 +318,7 @@ describe("POST /api/chat permissions (PBI-017.1 #110)", () => {
           chunkId: CHUNK_ID,
           documentName: "Member Budget Guide.pdf",
           page: 1,
+          label: "page 1",
         },
       ],
       outcome: "answered",

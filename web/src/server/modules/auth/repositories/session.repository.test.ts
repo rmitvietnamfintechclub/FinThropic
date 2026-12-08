@@ -31,23 +31,27 @@ describe("SupabaseSessionRepository.verifyAccessToken", () => {
     expect(tokens).toEqual(["tok"]);
   });
 
-  it("returns null when Auth refuses the token (expired, revoked or forged)", async () => {
-    const { client } = fakeClient({
-      data: { user: null },
-      error: { message: "invalid JWT", status: 403 },
-    });
-    await expect(
-      new SupabaseSessionRepository(client).verifyAccessToken("tok"),
-    ).resolves.toBeNull();
-  });
+  it.each([401, 403])(
+    "returns null when Auth refuses the token with %i (expired, revoked or forged)",
+    async (status) => {
+      const { client } = fakeClient({
+        data: { user: null },
+        error: { message: "refused", status },
+      });
+      await expect(
+        new SupabaseSessionRepository(client).verifyAccessToken("tok"),
+      ).resolves.toBeNull();
+    },
+  );
 
-  it("throws when Auth itself fails, so an outage is not reported as signed out", async () => {
-    const { client } = fakeClient({
-      data: { user: null },
-      error: { message: "fetch failed", status: 0 },
-    });
+  it.each([
+    ["an outage", 0, "fetch failed"],
+    ["a rate limit", 429, "too many requests"],
+    ["another client error", 400, "bad request"],
+  ])("throws on %s, so it is not reported as signed out", async (_what, status, message) => {
+    const { client } = fakeClient({ data: { user: null }, error: { message, status } });
     await expect(new SupabaseSessionRepository(client).verifyAccessToken("tok")).rejects.toThrow(
-      "auth.getUser failed: fetch failed",
+      `auth.getUser failed: ${message}`,
     );
   });
 });

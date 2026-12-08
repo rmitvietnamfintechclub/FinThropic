@@ -8,12 +8,20 @@ function pickPassageFields(match: {
   documentName: string;
   text: string;
   page: number | null;
+  section?: string | null;
+  sheet?: string | null;
+  row?: number | null;
+  rowEnd?: number | null;
 }) {
   return {
     chunkId: match.chunkId,
     documentName: match.documentName,
     text: match.text,
     page: match.page,
+    ...(match.section !== undefined ? { section: match.section } : {}),
+    ...(match.sheet !== undefined ? { sheet: match.sheet } : {}),
+    ...(match.row !== undefined ? { row: match.row } : {}),
+    ...(match.rowEnd !== undefined ? { rowEnd: match.rowEnd } : {}),
   };
 }
 

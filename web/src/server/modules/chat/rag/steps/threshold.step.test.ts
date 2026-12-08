@@ -300,6 +300,7 @@ describe("PBI-017 AC1: a Member asks a question answered only in an EBMB documen
         chunkId: EBMB_ONLY_CHUNK.chunkId,
         documentName: EBMB_ONLY_CHUNK.documentName,
         page: 47,
+        label: "page 47",
       },
     ]);
     expect(generateCalls).toHaveLength(1);

@@ -84,23 +84,16 @@ describe("flow: upload a batch, watch it, retry the failed file", () => {
   });
 });
 
-describe("flow: create and deactivate an account", () => {
-  it("creates once, deactivates, and records both", async () => {
-    const input = { name: "New Person", email: "new.person@example.com", role: "member" };
-    const created = await asAdmin(admin.mockCreateUser, "/api/users", input);
-    expect(created.status).toBe(201);
-    expect((await asAdmin(admin.mockCreateUser, "/api/users", input)).status).toBe(409);
-
-    const { id } = await created.json();
-    const changed = await asAdmin(admin.mockUpdateUser, `/api/users/${id}`, {
+// Creating an account is the real POST /api/users now (#105), so the mock has no create handler.
+describe("flow: deactivate an account", () => {
+  it("deactivates a member and records it", async () => {
+    const list = await (await asAdmin(admin.mockListUsers, "/api/users?search=member@")).json();
+    const changed = await asAdmin(admin.mockUpdateUser, `/api/users/${list.items[0].id}`, {
       status: "deactivated",
     });
     await expect(changed.json()).resolves.toMatchObject({ status: "deactivated" });
     const log = await (await asAdmin(admin.mockListAudit, "/api/audit")).json();
-    expect(log.items.slice(0, 2).map((event: { action: string }) => event.action)).toEqual([
-      "deactivate",
-      "create account",
-    ]);
+    expect(log.items[0].action).toBe("deactivate");
   });
 
   it("never lets an Admin deactivate their own account", async () => {
@@ -113,18 +106,17 @@ describe("flow: create and deactivate an account", () => {
 describe("roster preview and save", () => {
   it("counts new, existing and invalid rows, and creates only the new ones", async () => {
     const csv =
-      "name,email,role\nA Person,a@example.com,member\nB,member@example.com,member\nC,nope,member\n";
-    const preview = await (
-      await asAdmin(admin.mockRosterPreview, "/api/users/import/preview", { csv })
-    ).json();
-    expect(preview.rows.map((row: { state: string }) => row.state)).toEqual([
-      "new",
-      "existing",
-      "invalid",
-    ]);
+      "name,email,role,semester\nA Person,a@rmit.edu.vn,member,2026C\nB,b@example.com,member,2026C\nC,c@rmit.edu.vn,member,2026\n";
+    const states = async () =>
+      (
+        await (await asAdmin(admin.mockRosterPreview, "/api/users/import/preview", { csv })).json()
+      ).rows.map((row: { state: string }) => row.state);
+    // B's email is not an RMIT address and C's semester has no letter.
+    expect(await states()).toEqual(["new", "invalid", "invalid"]);
     const saved = await (await asAdmin(admin.mockRosterSave, "/api/users/import", { csv })).json();
-    expect(saved).toMatchObject({ created: 1, existing: 1 });
-    expect(saved.invalid).toHaveLength(1);
+    expect(saved).toMatchObject({ created: 1, existing: 0 });
+    expect(saved.invalid).toHaveLength(2);
+    expect(await states()).toEqual(["existing", "invalid", "invalid"]);
   });
 });
 

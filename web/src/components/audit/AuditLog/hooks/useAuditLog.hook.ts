@@ -8,7 +8,7 @@ import { listEvents, type AuditFilters } from "../services/auditLog.service";
 
 // State and event handlers of the audit log. No JSX.
 
-const NO_FILTERS: AuditFilters = { actor: "", action: "", from: "", to: "", page: 1 };
+const NO_FILTERS: AuditFilters = { actor: "", action: "", role: "", from: "", to: "", page: 1 };
 
 export function useAuditLog() {
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -28,7 +28,9 @@ export function useAuditLog() {
     list,
     filters,
     badRange,
-    filtered: Boolean(filters.actor || filters.action || filters.from || filters.to),
+    filtered: Boolean(
+      filters.actor || filters.action || filters.role || filters.from || filters.to,
+    ),
     filter: (change: Partial<AuditFilters>) =>
       setFilters((all) => ({ ...all, page: 1, ...change })),
     clear: () => setFilters(NO_FILTERS),

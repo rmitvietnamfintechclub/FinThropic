@@ -1,6 +1,9 @@
-import type { ComponentProps, ReactNode } from "react";
+import { memo, useMemo, type ComponentProps, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { splitMarkdownBlocks } from "../markdownStreamBlocks";
+import { MarkdownCode } from "./MarkdownCode";
+import { MarkdownTable } from "./MarkdownTable";
 
 // The safe Markdown renderer for model output (PBI-011, ADR 0031): react-markdown + remark-gfm.
 // Safety comes from configuration: `skipHtml` drops raw HTML, the default URL transform empties
@@ -52,20 +55,6 @@ function remarkCitations() {
   return (tree: TreeNode) => walk(tree);
 }
 
-/** A wide table scrolls inside its own box, never the page. Kept apart so #94 can lift it. */
-function MarkdownTable({ children }: { children?: ReactNode }) {
-  return (
-    <div
-      role="region"
-      aria-label="Table in the answer"
-      tabIndex={0}
-      className="max-w-full overflow-x-auto rounded-xl border border-neutral-200 focus-visible:outline-2 focus-visible:outline-ink"
-    >
-      <table className="w-max min-w-full border-collapse text-sm leading-6">{children}</table>
-    </div>
-  );
-}
-
 const heading = ({ children }: { children?: ReactNode }) => (
   <h3 className="text-base font-semibold">{children}</h3>
 );
@@ -102,11 +91,7 @@ function components(cite: Cite): Components {
         {children}
       </code>
     ),
-    pre: ({ children }) => (
-      <pre className="max-w-full overflow-x-auto rounded-xl bg-neutral-100 p-3 text-sm leading-6 [overflow-wrap:normal] [&>code]:bg-transparent [&>code]:p-0">
-        {children}
-      </pre>
-    ),
+    pre: ({ children }) => <MarkdownCode>{children}</MarkdownCode>,
     blockquote: ({ children }) => (
       <blockquote className="flex flex-col gap-3 border-l-2 border-neutral-300 pl-3 text-ink-muted">
         {children}
@@ -143,16 +128,52 @@ function components(cite: Cite): Components {
   };
 }
 
-export function Markdown({ source, cite = () => null }: { source: string; cite?: Cite }) {
+const NO_CITE: Cite = () => null;
+
+/**
+ * One block of the answer. A finished block does not change, so it is not rendered again while
+ * the next one arrives and its elements stay in the page.
+ */
+const MarkdownBlock = memo(function MarkdownBlock({
+  source,
+  cite,
+}: {
+  source: string;
+  cite: Cite;
+}) {
+  const map = useMemo(() => components(cite), [cite]);
   return (
-    <div className="flex min-w-0 flex-col gap-3 text-[0.9375rem] leading-7 [overflow-wrap:anywhere]">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkCitations]}
-        skipHtml
-        components={components(cite)}
-      >
-        {source}
-      </ReactMarkdown>
+    <ReactMarkdown remarkPlugins={[remarkGfm, remarkCitations]} skipHtml components={map}>
+      {source}
+    </ReactMarkdown>
+  );
+});
+
+/**
+ * `streaming` is for an answer that is still arriving: each new block fades in (the
+ * `.chat-markdown[data-streaming]` rule in globals.css, taken from T3 Code), and one that is
+ * finished stays as it is. The effect follows ADR 0031.
+ */
+export function Markdown({
+  source,
+  cite = NO_CITE,
+  streaming = false,
+}: {
+  source: string;
+  cite?: Cite;
+  streaming?: boolean;
+}) {
+  // Cut only while streaming; whole, the text is parsed once, as before.
+  const blocks = streaming ? (splitMarkdownBlocks(source) ?? [source]) : [source];
+  return (
+    <div
+      className="chat-markdown flex min-w-0 flex-col gap-3 text-[0.9375rem] leading-7 [overflow-wrap:anywhere]"
+      data-streaming={streaming ? "" : undefined}
+    >
+      {blocks.map((block, index) => (
+        // The blocks only change at the end, so the index is a stable key.
+        <MarkdownBlock key={index} source={block} cite={cite} />
+      ))}
     </div>
   );
 }

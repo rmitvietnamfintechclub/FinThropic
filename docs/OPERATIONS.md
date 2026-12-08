@@ -15,8 +15,20 @@ Rules:
 - `NEXT_PUBLIC_*` values reach the browser; only the Supabase URL and anon key may be public. `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY` and `OPENAI_COMPATIBLE_API_KEY` stay on the server; `bun run check:bundle` fails the build if one reaches the browser output.
 - `OPENAI_COMPATIBLE_*` variables (`OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`) are local-only (fake test files or documents approved for external AI) and must NOT be set in Vercel Preview or Production until the Head of Technology approves the provider.
 - Evaluation and benchmark runs leave `AI_CHAT_FALLBACK_MODEL` unset so results stay single-model.
-- The ingest worker reads `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `GEMINI_API_KEY` at run time, plus optional rate-limit overrides `EMBEDDING_TOKENS_PER_MINUTE` (default `30000`), `EMBEDDING_TEXTS_PER_MINUTE` (default `100`) and `EMBEDDING_TEXTS_PER_DAY` (default `1000`, per run) — raise these for the paid key. They belong in the worker's environment (GitHub Actions secrets/variables), never in `web/.env.local`, and the worker never uses the `NEXT_PUBLIC_` prefix, which only means something to a Next.js build. `SUPABASE_SECRET_KEY` is the `service_role` key and bypasses Row Level Security.
+- The ingest worker reads `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `GEMINI_API_KEY` at run time, plus optional rate-limit overrides `EMBEDDING_TOKENS_PER_MINUTE` (default `30000`), `EMBEDDING_TEXTS_PER_MINUTE` (default `100`) and `EMBEDDING_TEXTS_PER_DAY` (default `1000`, per run) — raise these for the paid key — and `PROCESSING_LOCK_TIMEOUT_SECONDS` (default `1800`, 30 min; locks older than this are treated as dead after a crash and reclaimed atomically on the next run, #300). They belong in the worker's environment (GitHub Actions secrets/variables), never in `web/.env.local`, and the worker never uses the `NEXT_PUBLIC_` prefix, which only means something to a Next.js build. `SUPABASE_SECRET_KEY` is the `service_role` key and bypasses Row Level Security.
 - The app stops at start if a variable is missing or malformed (`server/config/env.ts`), so a misconfigured deploy fails loudly instead of running half-configured.
+
+## Supabase project settings
+
+Set by hand in the dashboard of each hosted project (test and production). `supabase/config.toml` sets the same things for local Supabase only.
+
+| Setting | Dashboard | Value | Why |
+| --- | --- | --- | --- |
+| Allow new users to sign up | Authentication, Sign In / Providers | **Off** | Accounts are created by an Admin only (PBI-015). With it on, anyone with the public anon key could create an auth user; such a user has no profile and gets 401, but should not exist. Admin invitations still work. |
+| SMTP | Authentication, Emails, SMTP Settings | the club's email provider | Each account an Admin creates sends an invitation email (`POST /api/users`). The built-in email service sends only a few emails an hour, so account creation fails (500, and the account is undone) after the first few. |
+| Site URL and redirect URLs | Authentication, URL Configuration | the deployment's URL | The invitation link leads there. The page where an invited person sets a password is #107 and #238. |
+
+Locally, no email leaves the machine: Supabase catches it in its mail viewer (`supabase status` prints the URL, usually http://127.0.0.1:54324), which shows the invitation link.
 
 ## Local database
 
@@ -30,6 +42,7 @@ Run from the repository root:
 | --- | --- | --- |
 | Start | `supabase start` | the first start downloads the images and takes a few minutes; prints the API URL, keys and Studio URL |
 | Show the URL and keys again | `supabase status` | |
+| New migration | `supabase migration new <name>` | creates `supabase/migrations/<UTC timestamp>_<name>.sql` (ADR 0033) |
 | Reset | `supabase db reset` | drops the local database, applies every migration in order, then `supabase/seed.sql` |
 | Run database tests | `supabase test db` | pgTAP tests in `supabase/tests/` |
 | Stop | `supabase stop` | keeps the data; `supabase stop --no-backup` deletes it |
@@ -39,8 +52,18 @@ Studio (the local dashboard) runs at http://127.0.0.1:54323 while Supabase is st
 To point the app at the local database, copy `web/.env.example` to `web/.env.local` and fill it from `supabase status`: `NEXT_PUBLIC_SUPABASE_URL` = API URL, `NEXT_PUBLIC_SUPABASE_ANON_KEY` = anon (publishable) key, `SUPABASE_SECRET_KEY` = service_role (secret) key. These local keys are not secrets of any real project, but `.env.local` is still never committed.
 
 Rules:
-- Migrations are forward only: never edit a merged migration; fix it with a new one.
+- Migrations are forward only: never edit or rename a merged migration; fix it with a new one.
+- New migrations are named by time with `supabase migration new` (ADR 0033). The numbered files `0001` to `0015` keep their names.
+- Apply migrations to the hosted Supabase project with `supabase db push --include-all`, so a file that merged late still runs (ADR 0033).
 - `supabase/seed.sql` holds synthetic data only: no real emails, names or club documents.
+
+## Test project and intern accounts
+
+The test project is a Supabase project separate from production, with synthetic data only: the files in `fixtures/public/` and test accounts (PBI-014.2). Interns (Design System and usability tests) use it at Member level, so they read ready member documents and nothing at EBMB level.
+
+- Local: `supabase db reset` adds two intern accounts from `supabase/seed.sql`, `intern1@example.test` and `intern2@example.test`, Member, consent pending. Their password is in `seed.sql` and works on local databases only.
+- Hosted (with #248): apply the migrations with `supabase db push` and without `--include-seed`, because the seed password is public in this repository. Interns are RMIT students, so an Admin invites each one with their `@rmit.edu.vn` email at Member level, from the accounts screen once #358 adds the semester field (until then, `POST /api/users` with `{name, email, role: "member", semester}`). The intern sets a password from the invitation email; no password is written down. Then upload the files in `fixtures/public/`.
+- Check (TC2): signed in as an intern, only the ready member files from `fixtures/public/` are listed and cited.
 
 ## Vercel project settings
 
@@ -118,6 +141,26 @@ Act in this order; do not wait to find out whether someone used it.
 5. **Record** what leaked, when, and what was rotated, and tell the Project Leader. Repeat for each environment the key was in.
 
 GitHub push protection blocks a push that contains a known secret format, and gitleaks in CI scans every pull request after the push (ADR 0013). If either fires: rotate first, then clean up.
+
+## Free plan limits
+
+The Supabase Free plan allows 1 GB of file storage and a 500 MB database (PBI-014.1). `python scripts/measure-limits.py <folder>` (from the repository root, with `ingest/requirements.txt` installed) parses and chunks each file with the worker's own steps, on your machine, and prints file names, sizes, chunk counts and the share of each limit; it never prints document text. The club's current files are all EBMB level and may not use the free key (#73), so the numbers below come from the synthetic files in `fixtures/public/`. MB here is 1,048,576 bytes.
+
+Measured on 3 Dec 2026 with `python scripts/measure-limits.py fixtures/public`:
+
+| File | Type | Size | Chunks |
+| --- | --- | --- | --- |
+| `budget.xlsx` | xlsx | 6.3 KB | 3 |
+| `corrupt.docx` | docx | 0.0 KB | 0 (failed: not a valid DOCX) |
+| `events.csv` | csv | 0.1 KB | 1 |
+| `five-page-text.pdf` | pdf | 5.6 KB | 5 |
+| `headings.docx` | docx | 37.2 KB | 3 |
+| `mixed-text-and-picture.pdf` | pdf | 37.0 KB | 2 |
+| `protected.xlsx` | xlsx | 2.0 KB | 0 (failed: password protected) |
+| `scanned-no-text.pdf` | pdf | 81.2 KB | 0 (failed: no readable text) |
+| **Total** | | **0.17 MB = 0.02% of 1 GB** | **14 chunks, about 0.10 MB = 0.02% of 500 MB** |
+
+What one chunk costs in the database: the vector is 4 x 768 + 8 = 3,080 bytes; with the text, the two search columns, the indexes and the row, a full-size chunk (300 tokens, about 1,290 bytes of text) measured 13,976 bytes on Postgres 17 with the tables of `supabase/migrations/`. So 500 MB holds about 37,500 full-size chunks, and 18,000 chunks take about 240 MB (48%), of which 53 MB is vectors. The fixture chunks are shorter (about 6.3 KB each). The script does not count the schema, Auth and Storage tables every project already has; the Supabase dashboard shows the real database size. Re-measure the factors in the script if the `chunks` table, its indexes or the chunk size change.
 
 ## Access
 

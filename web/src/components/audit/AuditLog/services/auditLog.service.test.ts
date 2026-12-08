@@ -15,7 +15,7 @@ afterEach(() => vi.unstubAllGlobals());
 const CASES = [
   [
     "listEvents",
-    () => listEvents({ actor: "", action: "", from: "", to: "", page: 1 }),
+    () => listEvents({ actor: "", action: "", role: "", from: "", to: "", page: 1 }),
     {
       items: [
         {

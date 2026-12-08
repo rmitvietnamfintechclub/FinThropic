@@ -16,8 +16,10 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 allowed="eval/holdout.sha256"
+# This script's own name matches too, so it is allowed as well.
+self="scripts/check-holdout.sh"
 
-leaked="$(git ls-files | grep -i -E 'hold[-_ ]?out' | grep -v -x -F "$allowed" || true)"
+leaked="$(git ls-files | grep -i -E 'hold[-_ ]?out' | grep -v -x -F -e "$allowed" -e "$self" || true)"
 
 if [ -n "$leaked" ]; then
   echo "::error::Hold-out files must stay outside the repository. Only $allowed may be committed."

@@ -12,11 +12,28 @@ export interface RagChunk {
   documentName: string;
   text: string;
   page: number | null;
+  section?: string | null;
+  sheet?: string | null;
+  row?: number | null;
+  rowEnd?: number | null;
   score: number;
 }
 
 /** One ranked match from keyword search (`keywordRank` orders the lexical list only). */
 export type KeywordMatch = Omit<RagChunk, "score"> & { keywordRank: number };
+
+/** A structured citation tied to a retrieved chunk and formatted by file type (#87). */
+export interface RagCitation {
+  /** The `[n]` marker in the answer; the passage it names is `chunks[number - 1]`. */
+  number: number;
+  chunkId: string;
+  documentName: string;
+  page: number | null;
+  label?: string;
+  section?: string | null;
+  sheet?: string | null;
+  row?: number | null;
+}
 
 /** What flows through the answering pipeline. Each step reads it and returns it with fields added. */
 export interface RagContext {
@@ -39,7 +56,7 @@ export interface RagContext {
   chunks: RagChunk[];
   answer?: string;
   /** `number` is the `[n]` marker in the answer; the passage it names is `chunks[number - 1]`. */
-  citations: { number: number; chunkId: string; documentName: string; page: number | null }[];
+  citations: RagCitation[];
   outcome?: "answered" | "not_available";
   timings: Record<string, number>;
 }

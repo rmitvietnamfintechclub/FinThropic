@@ -39,6 +39,21 @@ function findBestVectorMatch(vectorMatches: readonly RagChunk[]): RagChunk | und
   return best;
 }
 
+function toRagChunk(match: Omit<RagChunk, "score">, score: number): RagChunk {
+  const { chunkId, documentName, text, page, section, sheet, row, rowEnd } = match;
+  return {
+    chunkId,
+    documentName,
+    text,
+    page,
+    ...(section !== undefined ? { section } : {}),
+    ...(sheet !== undefined ? { sheet } : {}),
+    ...(row !== undefined ? { row } : {}),
+    ...(rowEnd !== undefined ? { rowEnd } : {}),
+    score,
+  };
+}
+
 /**
  * Merge vector and keyword result lists using Reciprocal Rank Fusion (k = 60).
  * Preserves each chunk's cosine similarity (`0` for keyword-only matches) so thresholdStep
@@ -52,20 +67,8 @@ export function mergeRrf(
 ): MergedChunk[] {
   const entries = new Map<string, MergedChunk>();
 
-  addRankedList(entries, vectorMatches, ({ chunkId, documentName, text, page, score }) => ({
-    chunkId,
-    documentName,
-    text,
-    page,
-    score,
-  }));
-  addRankedList(entries, keywordMatches, ({ chunkId, documentName, text, page }) => ({
-    chunkId,
-    documentName,
-    text,
-    page,
-    score: 0,
-  }));
+  addRankedList(entries, vectorMatches, (match) => toRagChunk(match, match.score));
+  addRankedList(entries, keywordMatches, (match) => toRagChunk(match, 0));
 
   const cap = Math.max(0, limit);
   const top = [...entries.values()]

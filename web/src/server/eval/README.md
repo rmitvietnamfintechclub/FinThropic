@@ -1,6 +1,6 @@
 # Full pipeline evaluation (PBI-013)
 
-End-to-end evaluation over the tuning and no-answer question sets (#100 to #102). Unlike the retrieval smoke test (`retrieval/README.md`), this runner executes the real answering pipeline (`session -> rewriteFollowUp -> embedQuestion -> search (vector + keyword) -> mergeRrf -> rerank -> threshold -> generate -> checkCitations -> stream`) through `chat/index.ts`, backed by exact cosine vector search and the production SQL keyword function (`supabase/migrations/0006_search_keyword.sql`, with the stop-word list of `0012_search_stop_word_collisions.sql`) running inside in-process Postgres (`PGlite`).
+End-to-end evaluation over the tuning and no-answer question sets (#100 to #102). Unlike the retrieval smoke test (`retrieval/README.md`), this runner executes the real answering pipeline (`session -> rewriteFollowUp -> embedQuestion -> search (vector + keyword) -> mergeRrf -> rerank -> threshold -> generate -> checkCitations -> stream`) through `chat/index.ts`, backed by exact cosine vector search and the production SQL keyword function (`supabase/migrations/0006_search_keyword.sql`, with the stop-word list of `0012_search_stop_word_collisions.sql`, and `0013_search_keyword_citation_fields.sql`, which adds the citation fields) running inside in-process Postgres (`PGlite`).
 
 ## Privacy boundary
 

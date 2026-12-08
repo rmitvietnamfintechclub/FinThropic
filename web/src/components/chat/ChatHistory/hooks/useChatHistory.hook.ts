@@ -5,7 +5,11 @@ import { toast } from "@/common/ui/toast/toastStore";
 import type { ConversationSummaryDto } from "@/contracts/conversations.dto";
 import { useChatStore } from "@/stores/chat.store";
 import { leaveIfSignedOut } from "@/utils/leaveIfSignedOut";
-import { deleteConversation, listConversations } from "../services/chatHistory.service";
+import {
+  deleteConversation,
+  listConversations,
+  renameConversation,
+} from "../services/chatHistory.service";
 
 // State and event handlers of the history list. No JSX.
 
@@ -18,6 +22,9 @@ export function useChatHistory() {
   /** The conversation waiting for the delete to be confirmed. */
   const [toDelete, setToDelete] = useState<ConversationSummaryDto | null>(null);
   const [deleting, setDeleting] = useState(false);
+  /** The conversation whose title is being edited, and whether the new one is being saved. */
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
   /** The button that asked to delete. */
   const asker = useRef<HTMLElement | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -70,6 +77,41 @@ export function useChatHistory() {
     }
   }
 
+  /** Saves a new title. An empty or unchanged one simply ends the editing. */
+  async function rename(conversation: ConversationSummaryDto, typed: string) {
+    const title = typed.trim();
+    if (renaming) return;
+    if (!title || title === conversation.title) {
+      setEditingId(null);
+      return;
+    }
+    setRenaming(true);
+    try {
+      const renamed = await renameConversation(conversation.id, title);
+      setItems((all) =>
+        all.map((item) => (item.id === renamed.id ? { ...item, title: renamed.title } : item)),
+      );
+      setEditingId(null);
+      toast.show({
+        id: "history",
+        tone: "success",
+        title: "Conversation renamed.",
+        duration: 4000,
+      });
+    } catch (error) {
+      if (leaveIfSignedOut(error)) return;
+      setEditingId(null);
+      toast.show({
+        id: "history",
+        tone: "error",
+        title: "We could not rename the conversation. Try again.",
+        duration: 6000,
+      });
+    } finally {
+      setRenaming(false);
+    }
+  }
+
   const wanted = search.trim().toLocaleLowerCase();
 
   return {
@@ -98,6 +140,11 @@ export function useChatHistory() {
       return lists.findLast((item) => item.checkVisibility?.() ?? true) ?? true;
     },
     cancelDelete: () => setToDelete(null),
+    editingId,
+    renaming,
+    startRename: (conversation: ConversationSummaryDto) => setEditingId(conversation.id),
+    cancelRename: () => setEditingId(null),
+    rename,
     confirmDelete,
     retry: () => {
       setStatus("loading");

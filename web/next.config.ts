@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 // Baseline security headers for every response (docs/adr/0010-security-baseline.md).
-// The Content Security Policy needs a per-request nonce and is built in PBI-011 (Sprint 2).
+// The Content Security Policy of pages needs a per-request nonce, so src/proxy.ts sets it.
+// API routes answer JSON only and get a fixed policy that allows nothing.
+const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'";
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -14,7 +17,13 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/api/:path*",
+        headers: [{ key: "Content-Security-Policy", value: API_CONTENT_SECURITY_POLICY }],
+      },
+    ];
   },
   turbopack: {
     rules: {

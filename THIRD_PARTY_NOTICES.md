@@ -14,6 +14,8 @@ Files, all adapted:
 - `web/src/components/auth/SignIn/sub-components/SlingButton.tsx`
 - `web/src/components/chat/ChatWindow/sub-components/`: `PromptBar.tsx`, and `ThoughtLine.tsx`
   with its `thought-line.css`
+- `web/src/components/audit/AuditLog/sub-components/AuditLineList.tsx`: from Line Sidebar (free,
+  `LineSidebar-TS-TW`, <https://reactbits.dev/components/line-sidebar>)
 
 Only free React Bits components are used (no paid or Pro ones), and they are credited in the
 README. The Project Leader decided to keep them on 2 December 2026:

@@ -14,6 +14,9 @@ EMBEDDING_TEXTS_PER_DAY = (
 )
 EMBEDDING_RATE_WINDOW_SECONDS = 60.0  # sliding window length for per-minute pacing
 EMBEDDING_MAX_ATTEMPTS = 3  # retries only 429/5xx; a bad request fails at once
+PROCESSING_LOCK_TIMEOUT_SECONDS = (
+    1800  # 30 min; locks older than this are dead after a crash (#300)
+)
 CHUNK_TARGET_TOKENS = 300
 CHUNK_OVERLAP_RATIO = 0.2  # share of the target repeated from the previous piece
 CHARS_PER_TOKEN = 4  # approximation: the tokenizer is not a dependency, 300 tokens is ~1,200 chars
@@ -31,3 +34,19 @@ def require_env(name: str) -> str:
     if not value:
         raise RuntimeError(f"Missing environment variable: {name}")
     return value
+
+
+def processing_lock_timeout_seconds() -> int:
+    """Return the stale-lock age limit in seconds, failing loudly on invalid env overrides."""
+    raw = os.environ.get("PROCESSING_LOCK_TIMEOUT_SECONDS")
+    if raw is None or not raw.strip():
+        return PROCESSING_LOCK_TIMEOUT_SECONDS
+    try:
+        parsed = int(raw.strip())
+    except ValueError as exc:
+        raise ValueError(
+            f"PROCESSING_LOCK_TIMEOUT_SECONDS must be a positive integer, got {raw!r}"
+        ) from exc
+    if parsed <= 0:
+        raise ValueError(f"PROCESSING_LOCK_TIMEOUT_SECONDS must be a positive integer, got {raw!r}")
+    return parsed

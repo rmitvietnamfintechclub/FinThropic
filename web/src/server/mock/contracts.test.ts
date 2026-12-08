@@ -20,6 +20,7 @@ import {
   conversationListDtoSchema,
   deleteConversationResponseDtoSchema,
   ratingResponseDtoSchema,
+  renameConversationResponseDtoSchema,
 } from "@/contracts/conversations.dto";
 import {
   batchCreatedDtoSchema,
@@ -232,6 +233,15 @@ const success: Case[] = [
     schema: conversationDtoSchema,
   },
   {
+    route: "PATCH /api/conversations/:id",
+    handler: chat.mockRenameConversation,
+    who: "member",
+    path: (fx) => `/api/conversations/${fx.conversationId}`,
+    body: { title: "Renamed conversation" },
+    status: 200,
+    schema: renameConversationResponseDtoSchema,
+  },
+  {
     route: "DELETE /api/conversations/:id",
     handler: chat.mockDeleteConversation,
     who: "member",
@@ -377,15 +387,6 @@ const success: Case[] = [
     schema: userListDtoSchema,
   },
   {
-    route: "POST /api/users",
-    handler: admin.mockCreateUser,
-    who: "admin",
-    path: "/api/users",
-    body: { name: "New Person", email: "new.person@example.com", role: "member" },
-    status: 201,
-    schema: userDtoSchema,
-  },
-  {
     route: "PATCH /api/users/:id",
     handler: admin.mockUpdateUser,
     who: "admin",
@@ -407,7 +408,9 @@ const success: Case[] = [
     handler: admin.mockRosterPreview,
     who: "admin",
     path: "/api/users/import/preview",
-    body: { csv: "name,email,role\nA Person,a@example.com,member\nB,nope,member\n" },
+    body: {
+      csv: "name,email,role,semester\nA Person,a@rmit.edu.vn,member,2026C\nB,nope,member,2026C\n",
+    },
     status: 200,
     schema: rosterPreviewDtoSchema,
   },
@@ -416,7 +419,7 @@ const success: Case[] = [
     handler: admin.mockRosterSave,
     who: "admin",
     path: "/api/users/import",
-    body: { csv: "name,email,role\nA Person,a@example.com,member\n" },
+    body: { csv: "name,email,role,semester\nA Person,a@rmit.edu.vn,member,2026C\n" },
     status: 200,
     schema: rosterResultDtoSchema,
   },
@@ -493,6 +496,22 @@ const errors: Case[] = [
     who: "member",
     path: `/api/conversations/${UNKNOWN}`,
     status: 404,
+  },
+  {
+    route: "PATCH /api/conversations/:id, not the caller's",
+    handler: chat.mockRenameConversation,
+    who: "member",
+    path: `/api/conversations/${UNKNOWN}`,
+    body: { title: "Renamed conversation" },
+    status: 404,
+  },
+  {
+    route: "PATCH /api/conversations/:id, empty title",
+    handler: chat.mockRenameConversation,
+    who: "member",
+    path: (fx) => `/api/conversations/${fx.conversationId}`,
+    body: { title: "   " },
+    status: 400,
   },
   {
     route: "DELETE /api/conversations/:id, not the caller's",
@@ -611,14 +630,6 @@ const errors: Case[] = [
     who: "admin",
     path: "/api/users?pageSize=500",
     status: 400,
-  },
-  {
-    route: "POST /api/users, email already used",
-    handler: admin.mockCreateUser,
-    who: "admin",
-    path: "/api/users",
-    body: { name: "Again", email: MEMBER, role: "member" },
-    status: 409,
   },
   {
     route: "PATCH /api/users/:id, own account",

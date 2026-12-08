@@ -9,14 +9,15 @@ export function PageHeader({
   children,
 }: {
   title: string;
-  description: string;
+  /** A line under the title; left out on a screen that needs none. */
+  description?: string;
   children?: ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="max-w-prose text-sm text-ink-muted">{description}</p>
+        {description ? <p className="max-w-prose text-sm text-ink-muted">{description}</p> : null}
       </div>
       {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
     </div>

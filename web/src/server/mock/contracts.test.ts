@@ -8,7 +8,6 @@ import {
   invitationResponseDtoSchema,
   rosterPreviewDtoSchema,
   rosterResultDtoSchema,
-  userDtoSchema,
   userListDtoSchema,
 } from "@/contracts/accounts.dto";
 import { auditListDtoSchema } from "@/contracts/audit.dto";
@@ -387,15 +386,6 @@ const success: Case[] = [
     schema: userListDtoSchema,
   },
   {
-    route: "PATCH /api/users/:id",
-    handler: admin.mockUpdateUser,
-    who: "admin",
-    path: (fx) => `/api/users/${fx.signedInUserId}`,
-    body: { role: "ebmb" },
-    status: 200,
-    schema: userDtoSchema,
-  },
-  {
     route: "POST /api/users/:id/invitation",
     handler: admin.mockResendInvitation,
     who: "admin",
@@ -630,14 +620,6 @@ const errors: Case[] = [
     who: "admin",
     path: "/api/users?pageSize=500",
     status: 400,
-  },
-  {
-    route: "PATCH /api/users/:id, own account",
-    handler: admin.mockUpdateUser,
-    who: "admin",
-    path: (fx) => `/api/users/${fx.ownUserId}`,
-    body: { status: "deactivated" },
-    status: 409,
   },
   {
     route: "POST /api/users/:id/invitation, already signed in",

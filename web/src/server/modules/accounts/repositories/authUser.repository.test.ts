@@ -4,10 +4,18 @@ import type { Database } from "@/server/config/database.types";
 import { EmailTakenError } from "../errors";
 import { SupabaseAuthUserRepository } from "./authUser.repository";
 
-type AuthAnswer = { data?: unknown; error: { message: string; code?: string } | null };
+type AuthAnswer = {
+  data?: unknown;
+  error: { message: string; code?: string; status?: number } | null;
+};
 
 // A fake admin client: each auth.admin method records its arguments and answers with what the test gives.
-function fakeClient(answers: { create?: AuthAnswer; invite?: AuthAnswer; remove?: AuthAnswer }) {
+function fakeClient(answers: {
+  create?: AuthAnswer;
+  invite?: AuthAnswer;
+  remove?: AuthAnswer;
+  getUser?: AuthAnswer;
+}) {
   const calls: { method: string; args: unknown[] }[] = [];
   const answer =
     (method: string, given: AuthAnswer | undefined) =>
@@ -21,6 +29,7 @@ function fakeClient(answers: { create?: AuthAnswer; invite?: AuthAnswer; remove?
         createUser: answer("createUser", answers.create),
         inviteUserByEmail: answer("inviteUserByEmail", answers.invite),
         deleteUser: answer("deleteUser", answers.remove),
+        getUserById: answer("getUserById", answers.getUser),
       },
     },
   } as unknown as SupabaseClient<Database>;
@@ -82,6 +91,39 @@ describe("SupabaseAuthUserRepository.sendInvitation and remove", () => {
     const failing = fakeClient({ remove: { error: { message: "not found" } } });
     await expect(new SupabaseAuthUserRepository(failing.client).remove("u2")).rejects.toThrow(
       "auth.admin.deleteUser failed: not found",
+    );
+  });
+});
+
+describe("SupabaseAuthUserRepository.lastSignInAt", () => {
+  it("reads the auth user by id and returns when they last signed in", async () => {
+    const { client, calls } = fakeClient({
+      getUser: { data: { user: { last_sign_in_at: "2026-12-05T10:00:00Z" } }, error: null },
+    });
+    await expect(new SupabaseAuthUserRepository(client).lastSignInAt("u2")).resolves.toBe(
+      "2026-12-05T10:00:00Z",
+    );
+    expect(calls).toEqual([{ method: "getUserById", args: ["u2"] }]);
+  });
+
+  it("returns null for someone who never signed in", async () => {
+    const { client } = fakeClient({ getUser: { data: { user: {} }, error: null } });
+    await expect(new SupabaseAuthUserRepository(client).lastSignInAt("u2")).resolves.toBeNull();
+  });
+
+  it("returns null when there is no such auth user", async () => {
+    const { client } = fakeClient({
+      getUser: { data: { user: null }, error: { message: "User not found", status: 404 } },
+    });
+    await expect(new SupabaseAuthUserRepository(client).lastSignInAt("u2")).resolves.toBeNull();
+  });
+
+  it("throws for any other failure", async () => {
+    const { client } = fakeClient({
+      getUser: { data: { user: null }, error: { message: "down", status: 500 } },
+    });
+    await expect(new SupabaseAuthUserRepository(client).lastSignInAt("u2")).rejects.toThrow(
+      "auth.admin.getUserById failed: down",
     );
   });
 });

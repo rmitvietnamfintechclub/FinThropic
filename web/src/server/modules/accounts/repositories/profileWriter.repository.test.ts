@@ -18,6 +18,10 @@ function fakeClient(answer: Answer) {
       calls.push({ method: "single", args: [] });
       return answer;
     },
+    rpc: async (...args: unknown[]) => {
+      calls.push({ method: "rpc", args });
+      return answer;
+    },
   };
   function record(method: string, args: unknown[]) {
     calls.push({ method, args });
@@ -87,6 +91,42 @@ describe("SupabaseProfileWriter.insert", () => {
     const { client } = fakeClient({ data: null, error: { message: "timeout", code: "57014" } });
     await expect(new SupabaseProfileWriter(client).insert("u2", input)).rejects.toThrow(
       "profiles insert failed: timeout",
+    );
+  });
+});
+
+describe("SupabaseProfileWriter.deactivate", () => {
+  it("calls deactivate_account with the person and the acting Admin", async () => {
+    const { client, calls } = fakeClient({ data: "deactivated", error: null });
+    await expect(new SupabaseProfileWriter(client).deactivate("u2", "admin-1")).resolves.toBe(
+      "deactivated",
+    );
+    expect(calls).toEqual([
+      { method: "rpc", args: ["deactivate_account", { p_user_id: "u2", p_actor_id: "admin-1" }] },
+    ]);
+  });
+
+  it.each(["already_deactivated", "own_account", "not_admin", "not_found"])(
+    "passes the answer %s through for the service to judge",
+    async (outcome) => {
+      const { client } = fakeClient({ data: outcome, error: null });
+      await expect(new SupabaseProfileWriter(client).deactivate("u2", "admin-1")).resolves.toBe(
+        outcome,
+      );
+    },
+  );
+
+  it("throws on an answer it does not know, never guessing", async () => {
+    const { client } = fakeClient({ data: "banned", error: null });
+    await expect(new SupabaseProfileWriter(client).deactivate("u2", "admin-1")).rejects.toThrow(
+      "deactivate_account gave an unknown answer",
+    );
+  });
+
+  it("throws when the call fails", async () => {
+    const { client } = fakeClient({ data: null, error: { message: "timeout", code: "57014" } });
+    await expect(new SupabaseProfileWriter(client).deactivate("u2", "admin-1")).rejects.toThrow(
+      "deactivate_account failed: timeout",
     );
   });
 });

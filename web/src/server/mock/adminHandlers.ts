@@ -4,8 +4,6 @@ import {
   rosterPreviewDtoSchema,
   rosterRequestDtoSchema,
   rosterResultDtoSchema,
-  updateUserRequestDtoSchema,
-  userDtoSchema,
   userListDtoSchema,
   userQueryDtoSchema,
   type RosterRowDto,
@@ -209,33 +207,6 @@ const newUser = (
 
 const emailTaken = (email: string) =>
   adminState().users.some((user) => user.email.toLowerCase() === email.toLowerCase());
-
-export const mockUpdateUser = adminOnly(async (request, { requestId, account }) => {
-  const change = updateUserRequestDtoSchema.parse(await body(request));
-  const { users } = adminState();
-  const user = users.find((item) => item.id === idAt(request));
-  if (!user) return notFound(requestId);
-  // #237: not one's own role or status, and never leave no active Admin.
-  const losesAdmin =
-    user.role === "admin" &&
-    user.status === "active" &&
-    ((change.role && change.role !== "admin") || change.status === "deactivated");
-  const lastAdmin =
-    users.filter((item) => item.role === "admin" && item.status === "active").length <= 1;
-  if (user.email === account.email || (losesAdmin && lastAdmin)) {
-    return fail(409, "conflict", requestId);
-  }
-  if (change.role) {
-    user.role = change.role;
-    record(nameOf(account), "role change", user.email);
-  }
-  if (change.status) {
-    user.status = change.status;
-    const action = change.status === "active" ? "reactivated" : "deactivate";
-    record(nameOf(account), action, user.email);
-  }
-  return Response.json(userDtoSchema.parse(user));
-});
 
 export const mockResendInvitation = adminOnly(async (request, { requestId }) => {
   const user = adminState().users.find((item) => item.id === idAt(request, 1));

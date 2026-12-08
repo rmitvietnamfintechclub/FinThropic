@@ -1,11 +1,11 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { AuthSessionMissingError, type SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import type { Database } from "@/server/config/database.types";
 import { SupabaseSessionRepository } from "./session.repository";
 
 type Answer = {
   data: { user: { id: string } | null };
-  error: { message: string; status?: number } | null;
+  error: { message: string; status?: number } | AuthSessionMissingError | null;
 };
 
 // A fake client whose auth.getUser records the token and answers with what the test gives it.
@@ -43,6 +43,14 @@ describe("SupabaseSessionRepository.verifyAccessToken", () => {
       ).resolves.toBeNull();
     },
   );
+
+  it("returns null when the token's session was ended (#106 deactivation, or a sign-out)", async () => {
+    // Auth answers 403 session_not_found; supabase-js reports it as this error, with status 400.
+    const { client } = fakeClient({ data: { user: null }, error: new AuthSessionMissingError() });
+    await expect(
+      new SupabaseSessionRepository(client).verifyAccessToken("tok"),
+    ).resolves.toBeNull();
+  });
 
   it.each([
     ["an outage", 0, "fetch failed"],

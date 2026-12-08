@@ -360,6 +360,7 @@ export type Database = {
         }[];
       };
       current_user_level: { Args: Record<PropertyKey, never>; Returns: string };
+      deactivate_account: { Args: { p_actor_id: string; p_user_id: string }; Returns: string };
       immutable_unaccent: { Args: { input: string }; Returns: string };
       keyword_tsquery: { Args: { question: string }; Returns: unknown };
       replace_document_chunks: {

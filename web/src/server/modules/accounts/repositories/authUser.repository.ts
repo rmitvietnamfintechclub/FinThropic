@@ -32,4 +32,14 @@ export class SupabaseAuthUserRepository implements AuthUserRepository {
     const { error } = await this.client().auth.admin.deleteUser(userId);
     if (error) throw new Error(`auth.admin.deleteUser failed: ${error.message}`);
   }
+
+  async lastSignInAt(userId: string): Promise<string | null> {
+    const { data, error } = await this.client().auth.admin.getUserById(userId);
+    if (error) {
+      // No such auth user is an answer (never signed in), not a failure.
+      if (error.status === 404) return null;
+      throw new Error(`auth.admin.getUserById failed: ${error.message}`);
+    }
+    return data.user.last_sign_in_at ?? null;
+  }
 }

@@ -84,24 +84,7 @@ describe("flow: upload a batch, watch it, retry the failed file", () => {
   });
 });
 
-// Creating an account is the real POST /api/users now (#105), so the mock has no create handler.
-describe("flow: deactivate an account", () => {
-  it("deactivates a member and records it", async () => {
-    const list = await (await asAdmin(admin.mockListUsers, "/api/users?search=member@")).json();
-    const changed = await asAdmin(admin.mockUpdateUser, `/api/users/${list.items[0].id}`, {
-      status: "deactivated",
-    });
-    await expect(changed.json()).resolves.toMatchObject({ status: "deactivated" });
-    const log = await (await asAdmin(admin.mockListAudit, "/api/audit")).json();
-    expect(log.items[0].action).toBe("deactivate");
-  });
-
-  it("never lets an Admin deactivate their own account", async () => {
-    const list = await (await asAdmin(admin.mockListUsers, "/api/users?search=boss@")).json();
-    const own = `/api/users/${list.items[0].id}`;
-    expect((await asAdmin(admin.mockUpdateUser, own, { status: "deactivated" })).status).toBe(409);
-  });
-});
+// Creating and deactivating an account are real routes now (#105, #106), so the mock has neither.
 
 describe("roster preview and save", () => {
   it("counts new, existing and invalid rows, and creates only the new ones", async () => {

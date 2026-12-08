@@ -3,8 +3,9 @@ import { type AuthService, authService, type Session } from "@/server/modules/au
 import type { Handler, RequestContext } from "./withErrorHandler";
 
 // Rejects a request without a valid, active session. Owner: Backend 1 (PBI-015, PBI-017).
-// The session comes from the auth module only (a bearer token now, the cookie too from #107); a role or
-// user id sent by the browser is never read. The handler inside gets the session in its context.
+// The session comes from the auth module only (the session cookie, or a bearer token from tests and
+// scripts); a role or user id sent by the browser is never read. The handler inside gets the session
+// in its context.
 
 /** The context a handler receives once withAuth has let the request through. */
 export interface AuthedContext extends RequestContext {
@@ -21,7 +22,7 @@ export function createWithAuth(auth: Pick<AuthService, "getSession">) {
       const session = await auth.getSession(request);
       if (!session) {
         return Response.json(
-          { error: "unauthorized", requestId: context.requestId },
+          { error: "unauthenticated", requestId: context.requestId },
           { status: 401 },
         );
       }

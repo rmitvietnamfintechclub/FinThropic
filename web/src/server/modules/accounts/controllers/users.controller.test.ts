@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import type { Session } from "@/server/modules/auth";
+import { EmailTakenError } from "../errors";
+import type { Account, NewAccount } from "../interfaces/accounts.interface";
+import { createUsersController } from "./users.controller";
+
+const admin: Session = { userId: "admin-1", role: "admin", accessToken: "tok" };
+const context = { requestId: "r1", session: admin };
+
+const account: Account = {
+  id: "0b7c1a52-9a3e-4f43-8d0e-6f1d2c3b4a51",
+  name: "Nguyen Van An",
+  email: "s3999001@rmit.edu.vn",
+  role: "member",
+  status: "active",
+  semester: "2026C",
+  createdAt: "2026-12-02 03:04:05.123456+00",
+  lastSignInAt: null,
+};
+
+function post(body: unknown) {
+  return new Request("http://localhost/api/users", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+// A fake service that records what it was asked and answers with the account, or throws.
+function controller(answer: () => Promise<Account> = async () => account) {
+  const calls: { actorId: string; input: NewAccount }[] = [];
+  const handler = createUsersController({
+    async createAccount(actorId, input) {
+      calls.push({ actorId, input });
+      return answer();
+    },
+  });
+  return { create: handler.create, calls };
+}
+
+const body = {
+  name: " Nguyen Van An ",
+  email: "S3999001@rmit.edu.vn",
+  role: "member",
+  semester: "2026c",
+};
+
+describe("users controller: create", () => {
+  it("answers 201 with the account, its dates in ISO 8601 UTC, and its Location", async () => {
+    const { create } = controller();
+    const response = await create(post(body), context);
+    expect(response.status).toBe(201);
+    expect(response.headers.get("location")).toBe(`/api/users/${account.id}`);
+    await expect(response.json()).resolves.toEqual({
+      id: account.id,
+      name: "Nguyen Van An",
+      email: "s3999001@rmit.edu.vn",
+      role: "member",
+      status: "active",
+      semester: "2026C",
+      lastSignInAt: null,
+      createdAt: "2026-12-02T03:04:05.123Z",
+    });
+  });
+
+  it("passes the cleaned input and the Admin from the session, never one from the body", async () => {
+    const { create, calls } = controller();
+    await create(post({ ...body, actorId: "someone-else", status: "deactivated" }), context);
+    expect(calls).toEqual([
+      {
+        actorId: "admin-1",
+        input: {
+          name: "Nguyen Van An",
+          email: "s3999001@rmit.edu.vn",
+          role: "member",
+          semester: "2026C",
+        },
+      },
+    ]);
+  });
+
+  it("answers 409 conflict with the request id when the email exists", async () => {
+    const { create } = controller(async () => {
+      throw new EmailTakenError();
+    });
+    const response = await create(post(body), context);
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({ error: "conflict", requestId: "r1" });
+  });
+
+  it.each([
+    ["not JSON", "{name:"],
+    ["no email", { name: "An", role: "member" }],
+    ["an unknown role", { ...body, role: "owner" }],
+    ["a bad semester", { ...body, semester: "Fall 2026" }],
+    ["no semester", { name: body.name, email: body.email, role: body.role }],
+    ["an email outside rmit.edu.vn", { ...body, email: "an@gmail.com" }],
+  ])(
+    "throws a ZodError (400 in the route) for %s, and never calls the service",
+    async (_what, bad) => {
+      const { create, calls } = controller();
+      await expect(create(post(bad), context)).rejects.toMatchObject({ name: "ZodError" });
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it("lets any other error through, so withErrorHandler answers 500", async () => {
+    const { create } = controller(async () => {
+      throw new Error("auth down");
+    });
+    await expect(create(post(body), context)).rejects.toThrow("auth down");
+  });
+});

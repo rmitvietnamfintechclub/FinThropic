@@ -1,11 +1,18 @@
+// @vitest-environment node
+// Server code: the default browser-like environment drops a Cookie header, as a browser does.
+import { stringToBase64URL } from "@supabase/ssr";
 import { describe, expect, it } from "vitest";
 import type { ProfileRepository, StoredProfile } from "@/server/modules/accounts";
-import { AuthError } from "../errors";
+import { SESSION_COOKIE } from "../constants/auth.constants";
 import type { SessionRepository } from "../interfaces/auth.interface";
 import { DefaultAuthService } from "./auth.service";
 
 const signedIn = new Request("http://localhost/x", { headers: { authorization: "Bearer tok" } });
 const anonymous = new Request("http://localhost/x");
+
+function sessionCookie(accessToken: string) {
+  return `${SESSION_COOKIE}=base64-${stringToBase64URL(JSON.stringify({ access_token: accessToken }))}`;
+}
 
 // Fakes: the token "tok" belongs to u1 unless the test says otherwise; the profile is what the test gives.
 function service(options: { userId?: string | null; profile?: StoredProfile | null } = {}) {
@@ -44,6 +51,32 @@ describe("DefaultAuthService.getSession", () => {
     expect(calls.verify).toBe(0);
   });
 
+  it("reads the token from the session cookie when there is no bearer header", async () => {
+    const { auth, calls } = service();
+    const request = new Request("http://localhost/x", {
+      headers: { cookie: sessionCookie("cookie-tok") },
+    });
+    await expect(auth.getSession(request)).resolves.toMatchObject({ accessToken: "cookie-tok" });
+    expect(calls.profile).toEqual([{ token: "cookie-tok", userId: "u1" }]);
+  });
+
+  it("uses the bearer header when both are sent", async () => {
+    const { auth } = service();
+    const request = new Request("http://localhost/x", {
+      headers: { authorization: "Bearer tok", cookie: sessionCookie("cookie-tok") },
+    });
+    await expect(auth.getSession(request)).resolves.toMatchObject({ accessToken: "tok" });
+  });
+
+  it("is null for a cookie that cannot be read, and never calls Supabase", async () => {
+    const { auth, calls } = service();
+    const request = new Request("http://localhost/x", {
+      headers: { cookie: `${SESSION_COOKIE}=base64-not-json` },
+    });
+    await expect(auth.getSession(request)).resolves.toBeNull();
+    expect(calls.verify).toBe(0);
+  });
+
   it("is null when Auth refuses the token, and never reads a profile", async () => {
     const { auth, calls } = service({ userId: null });
     await expect(auth.getSession(signedIn)).resolves.toBeNull();
@@ -63,27 +96,5 @@ describe("DefaultAuthService.getSession", () => {
   it("is null for a role the app does not know", async () => {
     const { auth } = service({ profile: { userId: "u1", role: "superuser", status: "active" } });
     await expect(auth.getSession(signedIn)).resolves.toBeNull();
-  });
-});
-
-describe("DefaultAuthService.requireRole", () => {
-  it("returns the session when the role is allowed", async () => {
-    const { auth } = service({ profile: { userId: "u1", role: "admin", status: "active" } });
-    await expect(auth.requireRole(signedIn, ["admin"])).resolves.toMatchObject({ role: "admin" });
-  });
-
-  it("throws 401 unauthorized when there is no session", async () => {
-    const { auth } = service();
-    await expect(auth.requireRole(anonymous, ["admin"])).rejects.toMatchObject({
-      status: 401,
-      code: "unauthorized",
-    });
-  });
-
-  it("throws 403 forbidden when the role is not allowed", async () => {
-    const { auth } = service();
-    const error = await auth.requireRole(signedIn, ["admin"]).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(AuthError);
-    expect(error).toMatchObject({ status: 403, code: "forbidden" });
   });
 });

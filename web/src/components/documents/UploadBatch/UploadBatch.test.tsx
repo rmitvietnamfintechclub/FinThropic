@@ -58,6 +58,22 @@ afterEach(() => {
 });
 
 describe("UploadBatch", () => {
+  it("moves the focus to the academic year, described by what is wrong, when it is missing", async () => {
+    const calls = server([]);
+    render(<UploadBatch />);
+    fireEvent.change(screen.getByLabelText("Choose files"), {
+      target: { files: [new File(["x"], "a.pdf")] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Upload 1 file" }));
+    const year = screen.getByLabelText("Academic year");
+    await waitFor(() => expect(year).toHaveFocus());
+    expect(year).toHaveAttribute("aria-invalid", "true");
+    expect(year).toHaveAccessibleDescription(
+      expect.stringContaining("Enter an academic year or an effective date."),
+    );
+    expect(calls).toEqual([]);
+  });
+
   it("keeps the batch when starting the indexing fails, and can send that again", async () => {
     const calls = server(["uploaded"]);
     uploadOneFile();

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -57,4 +57,63 @@ describe("eval CLI config checks", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("supports --no-rewrite to disable rewriteFollowUp on follow-up questions", () => {
+    const dir = mkdtempSync(join(tmpdir(), "eval-cli-norewrite-"));
+    try {
+      const questionsPath = join(dir, "followups.jsonl");
+      const outPath = join(dir, "out.json");
+      writeFileSync(
+        questionsPath,
+        `${JSON.stringify({
+          id: "f-01",
+          question: "How much is that fee per semester?",
+          history: [{ role: "user", text: "Tell me about club membership fee." }],
+          gold: { documentName: "example-handbook.pdf", page: 2 },
+        })}\n`,
+      );
+
+      const result = spawnSync(
+        "bun",
+        [
+          "--no-env-file",
+          "--conditions=react-server",
+          "src/server/eval/run.ts",
+          "--chunks",
+          "src/server/eval/example/chunks.jsonl",
+          "--questions",
+          questionsPath,
+          "--mode",
+          "fake",
+          "--no-cache",
+          "--no-rewrite",
+          "--out",
+          outPath,
+        ],
+        {
+          cwd: WEB_DIR,
+          encoding: "utf8",
+          env: {
+            PATH: process.env.PATH ?? "",
+            HOME: process.env.HOME ?? "",
+            NODE_ENV: "test",
+          },
+        },
+      );
+
+      expect(result.status).toBe(0);
+      const saved = JSON.parse(readFileSync(outPath, "utf8")) as {
+        rewriteEnabled: boolean;
+        rewriteStats: { rewrittenCount: number; rewriteModelCalls: number };
+        questions: { rewritten: boolean; rewriteModelCalls: number }[];
+      };
+      expect(saved.rewriteEnabled).toBe(false);
+      expect(saved.rewriteStats.rewrittenCount).toBe(0);
+      expect(saved.rewriteStats.rewriteModelCalls).toBe(0);
+      expect(saved.questions[0]?.rewritten).toBe(false);
+      expect(saved.questions[0]?.rewriteModelCalls).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20_000);
 });

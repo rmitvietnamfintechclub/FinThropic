@@ -128,4 +128,42 @@ describe("eval inputs", () => {
       "gold budget.xlsx Events row 99 matches no chunk",
     );
   });
+
+  it("parses optional follow-up history turns and rejects invalid history turns", () => {
+    const withHistory = parseJsonl(
+      JSON.stringify({
+        id: "f-01",
+        question: "Does that include alumni?",
+        history: [
+          { role: "user", text: "What is the club membership fee?" },
+          { role: "assistant", text: "It is 50,000 VND per semester [1]." },
+        ],
+        gold: { documentName: "handbook.pdf", page: 2 },
+      }),
+      evalQuestionRowSchema,
+      "followups.jsonl",
+    );
+    expect(withHistory[0]?.history).toEqual([
+      { role: "user", text: "What is the club membership fee?" },
+      { role: "assistant", text: "It is 50,000 VND per semester [1]." },
+    ]);
+
+    const badRole = JSON.stringify({
+      id: "f-02",
+      question: "And the deadline?",
+      history: [{ role: "system", text: "Prior context" }],
+      gold: null,
+    });
+    expect(() => parseJsonl(badRole, evalQuestionRowSchema, "followups.jsonl")).toThrow(InputError);
+
+    const blankTurn = JSON.stringify({
+      id: "f-03",
+      question: "And the deadline?",
+      history: [{ role: "user", text: "   " }],
+      gold: null,
+    });
+    expect(() => parseJsonl(blankTurn, evalQuestionRowSchema, "followups.jsonl")).toThrow(
+      InputError,
+    );
+  });
 });

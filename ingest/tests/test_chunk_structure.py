@@ -7,11 +7,12 @@ from pathlib import Path
 import pytest
 
 import steps.chunk as chunk_module
+from config import CHARS_PER_TOKEN, CHUNK_TARGET_TOKENS
 from models.chunk import Page, Section
 from steps.chunk import chunk
 from steps.parse import parse
 from tests.pdf_factory import near_empty_pdf
-from text_budget import estimate_tokens
+from text_budget import OVERLAP_TOKENS, estimate_tokens
 
 
 def words(count: int, seed: str) -> str:
@@ -52,19 +53,26 @@ def test_size_split_never_crosses_sections() -> None:
 def test_pieces_of_one_section_overlap_at_the_words() -> None:
     source = words(800, "w")
     chunks = chunk("doc", [Section(number=1, heading_path="Big", text=source)])
-    assert len(chunks) == 2
-    overlap = _overlap_tail(chunks[0].text, chunks[1].text)
-    assert overlap
-    assert 150 <= len(overlap) <= 200
-    assert not overlap.startswith(" ")
+    overlap_chars = OVERLAP_TOKENS * CHARS_PER_TOKEN
+    min_chunks = max(2, -(-len(source) // (CHUNK_TARGET_TOKENS * CHARS_PER_TOKEN)))
+    assert len(chunks) >= min_chunks
+    assert all(
+        estimate_tokens(item.text) <= CHUNK_TARGET_TOKENS + OVERLAP_TOKENS for item in chunks
+    )
+    for prev, cur in zip(chunks, chunks[1:], strict=False):
+        overlap = _overlap_tail(prev.text, cur.text)
+        assert overlap
+        assert overlap_chars - 50 <= len(overlap) <= overlap_chars
+        assert not overlap.startswith(" ")
 
 
 def test_a_short_tail_is_absorbed_before_overlap() -> None:
-    source = " ".join(f"word{index:04d}" for index in range(222)) + "\n\nOK."
+    word_count = (CHUNK_TARGET_TOKENS * CHARS_PER_TOKEN) // 9
+    source = " ".join(f"word{index:04d}" for index in range(word_count)) + "\n\nOK."
     chunks = chunk("doc", [Page(number=1, text=source)])
     assert len(chunks) == 1
     assert chunks[0].text.endswith("OK.")
-    assert estimate_tokens(chunks[0].text) == 501
+    assert estimate_tokens(chunks[0].text) == CHUNK_TARGET_TOKENS + 1
 
 
 def test_overlap_stops_at_the_section_edge() -> None:
@@ -86,7 +94,9 @@ def test_no_overlap_when_the_overlap_is_zero(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(chunk_module, "OVERLAP_TOKENS", 0)
     source = words(800, "w")
     chunks = chunk("doc", [Section(number=1, heading_path="Big", text=source)])
-    assert len(chunks) == 2
+    min_chunks = max(2, -(-len(source) // (CHUNK_TARGET_TOKENS * CHARS_PER_TOKEN)))
+    assert len(chunks) >= min_chunks
+    assert all(estimate_tokens(item.text) <= CHUNK_TARGET_TOKENS for item in chunks)
     assert " ".join(item.text for item in chunks) == source
 
 

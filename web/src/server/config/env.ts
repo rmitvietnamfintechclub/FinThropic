@@ -53,6 +53,22 @@ const schema = z
       .enum(["true", "false"])
       .default("false")
       .transform((value) => value === "true"),
+    // TEMPORARY mock sign-in for testing the screens until the real routes exist (#107, #108).
+    // Only works outside production (see server/mock/config.ts). Accounts are a JSON array of
+    // {email, password, role}; keep them in .env.local, never in the repository.
+    MOCK_AUTH_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    MOCK_AUTH_ACCOUNTS: z.string().default(""),
+    // With the mock on: "false" sends questions to the real POST /api/chat (it needs the database,
+    // the AI key and CHAT_API_ENABLED=true) while sign-in and the other screens stay mocked.
+    MOCK_CHAT_ENABLED: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((value) => value === "true"),
+    /** Set by Next.js: "development", "production" or "test". */
+    NODE_ENV: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     const usesCompat = [env.AI_CHAT_MODEL, env.AI_CHAT_FALLBACK_MODEL].some(

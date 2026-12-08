@@ -1,6 +1,6 @@
 # Full pipeline evaluation (PBI-013)
 
-End-to-end evaluation over the tuning and no-answer question sets (#100 to #102). Unlike the retrieval smoke test (`retrieval/README.md`), this runner executes the real answering pipeline (`session -> rewriteFollowUp -> embedQuestion -> search (vector + keyword) -> mergeRrf -> rerank -> threshold -> generate -> checkCitations -> stream`) through `chat/index.ts`, backed by exact cosine vector search and the production SQL keyword function (`supabase/migrations/0006_search_keyword.sql`) running inside in-process Postgres (`PGlite`).
+End-to-end evaluation over the tuning and no-answer question sets (#100 to #102). Unlike the retrieval smoke test (`retrieval/README.md`), this runner executes the real answering pipeline (`session -> rewriteFollowUp -> embedQuestion -> search (vector + keyword) -> mergeRrf -> rerank -> threshold -> generate -> checkCitations -> stream`) through `chat/index.ts`, backed by exact cosine vector search and the production SQL keyword function (`supabase/migrations/0006_search_keyword.sql`, with the stop-word list of `0012_search_stop_word_collisions.sql`) running inside in-process Postgres (`PGlite`).
 
 ## Privacy boundary
 
@@ -21,16 +21,17 @@ bun run eval \
 bun run eval --mode gateway
 ```
 
-| Flag          | Default                                                                                                             | Meaning                                                                                                                                                                                               |
-| ------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--chunks`    | `../fixtures/private/eval/chunks.jsonl`                                                                             | Chunks JSONL (`camelCase`)                                                                                                                                                                            |
-| `--questions` | `../fixtures/private/eval/tuning/questions.jsonl`                                                                   | Tuning questions JSONL (`camelCase`)                                                                                                                                                                  |
-| `--no-answer` | `../fixtures/private/eval/no-answer/questions.jsonl` _(auto-merged if using default `--questions` and file exists)_ | Additional no-answer questions JSONL                                                                                                                                                                  |
-| `--mode`      | `fake`                                                                                                              | `fake` (offline bag-of-words embedder + extractive model) or `gateway` (live `AI_EMBEDDING_MODEL` + `AI_CHAT_MODEL`)                                                                                  |
-| `--out`       | `../fixtures/private/eval/results/<commit>.json`                                                                    | Result JSON named by the 12-char commit prefix (auto-suffixed `-2.json`, `-3.json`, ... if the default exists; fails before loading adapters if an explicit `--out` already exists without `--force`) |
-| `--force`     | off                                                                                                                 | Overwrite an existing output file instead of auto-suffixing or refusing `--out` overwrite                                                                                                             |
-| `--cache`     | `../fixtures/private/eval/embedding-cache.json`                                                                     | SHA-256 vector cache shared across reruns                                                                                                                                                             |
-| `--no-cache`  | off                                                                                                                 | Re-embed everything and do not write the cache                                                                                                                                                        |
+| Flag           | Default                                                                                                             | Meaning                                                                                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--chunks`     | `../fixtures/private/eval/chunks.jsonl`                                                                             | Chunks JSONL (`camelCase`)                                                                                                                                                                            |
+| `--questions`  | `../fixtures/private/eval/tuning/questions.jsonl`                                                                   | Tuning questions JSONL (`camelCase`)                                                                                                                                                                  |
+| `--no-answer`  | `../fixtures/private/eval/no-answer/questions.jsonl` _(auto-merged if using default `--questions` and file exists)_ | Additional no-answer questions JSONL                                                                                                                                                                  |
+| `--mode`       | `fake`                                                                                                              | `fake` (offline bag-of-words embedder + extractive model) or `gateway` (live `AI_EMBEDDING_MODEL` + `AI_CHAT_MODEL`)                                                                                  |
+| `--out`        | `../fixtures/private/eval/results/<commit>.json`                                                                    | Result JSON named by the 12-char commit prefix (auto-suffixed `-2.json`, `-3.json`, ... if the default exists; fails before loading adapters if an explicit `--out` already exists without `--force`) |
+| `--force`      | off                                                                                                                 | Overwrite an existing output file instead of auto-suffixing or refusing `--out` overwrite                                                                                                             |
+| `--cache`      | `../fixtures/private/eval/embedding-cache.json`                                                                     | SHA-256 vector cache shared across reruns                                                                                                                                                             |
+| `--no-cache`   | off                                                                                                                 | Re-embed everything and do not write the cache                                                                                                                                                        |
+| `--no-rewrite` | off                                                                                                                 | Skip `rewriteFollowUp` so follow-up or tuning sets can be benchmarked with rewriting disabled                                                                                                         |
 
 Terminal stdout reports IDs and numeric measurements only, never question or chunk prose. Each run outputs the six PBI-013 metrics (`correctAnswers`, `correctCitations`, `correctFallbacks`, `Recall@1`/`@5`/`@6`, `MRR`, and `keywordZeroResultRate`) plus a `faithfulnessReview` column (`citedSentences` / manual `supportedSentences`) to support human checking across 20–30 answers.
 
@@ -48,11 +49,20 @@ bun run eval:rescore ../fixtures/private/eval/results/<result>.json
 # Compare by git refs stored under fixtures/private/eval/results/:
 bun run eval:compare HEAD~1 HEAD
 
-# Or compare any two result JSON files directly (pass --allow-mismatch when settings intentionally differ, e.g., chunk sweep):
-bun run eval:compare ../fixtures/private/eval/results/run-a.json ../fixtures/private/eval/results/run-b.json
+# Or compare any two result JSON files directly, including eval/baseline.json
+# (pass --allow-mismatch when settings intentionally differ, e.g., chunk sweep):
+bun run eval:compare ../eval/baseline.json ../fixtures/private/eval/results/run-b.json
 ```
 
-`eval:compare` refuses differing question ID sets (even with `--allow-mismatch`), refuses differing `mode`, `models`, `promptVersion`, `inputs`, or `chunkCount` unless `--allow-mismatch` is passed, picks the newest run by `createdAt` when a commit or git ref has multiple suffixed reruns (`-2.json`, `-3.json`, ...; pass an explicit path or `<commit>-2` to target a specific rerun, which fails if that rerun is missing), and prints full metadata, `dirty` status, two-sided 95% Wilson score confidence intervals for both runs, signed deltas, direction (`better`/`worse`/`same`/`n/a`), and improved/regressed question IDs.
+`eval:compare` reads both full `pipeline-eval` files and aggregate `pipeline-eval-baseline` files (`eval/baseline.json`), refuses differing question ID sets (even with `--allow-mismatch`) or differing question counts against a baseline, refuses differing `mode`, `models`, `promptVersion`, `inputs` (when both files carry them), or `chunkCount` unless `--allow-mismatch` is passed, picks the newest run by `createdAt` when a commit or git ref has multiple suffixed reruns (`-2.json`, `-3.json`, ...; pass an explicit path or `<commit>-2` to target a specific rerun, which fails if that rerun is missing), and prints full metadata, `dirty` status, two-sided 95% Wilson score confidence intervals for both runs, signed deltas, direction (`better`/`worse`/`same`/`n/a`), and improved/regressed question IDs (unavailable when either side is an aggregate baseline).
+
+### Record aggregate baseline (`#120`)
+
+Derive `eval/baseline.json` from a clean `pipeline-eval` result file without committing private document names, question prose, `inputs`, or per-question rows (pass `--allow-dirty` only for local experiments):
+
+```sh
+bun run eval:baseline ../fixtures/private/eval/results/<commit>.json --out ../eval/baseline.json
+```
 
 ## Unified `camelCase` JSONL schema
 
@@ -64,10 +74,11 @@ Every chunk line provides `chunkId`, `documentName`, `text`, optional `embedText
 {"chunkId":"budget.xlsx#0","documentName":"budget.xlsx","sheet":"Events","row":2,"rowEnd":4,"text":"[Events, rows 2-4]\n..."}
 ```
 
-Every question line provides `id`, `question`, `gold` (`null` for no-answer), optional `language` (`"en" | "vi" | "mixed"`), `typedWithoutDiacritics`, `expectedAnswer`, and `expectedFacts`:
+Every question line provides `id`, `question`, `gold` (`null` for no-answer), optional `history` (`[{role: "user" | "assistant", text}]`, same turn shape as `docs/MODELS.md`), `language` (`"en" | "vi" | "mixed"`), `typedWithoutDiacritics`, `expectedAnswer`, and `expectedFacts`:
 
 ```json
 {"id":"q-01","question":"What is the fee?","language":"en","typedWithoutDiacritics":false,"expectedAnswer":"50,000 VND","expectedFacts":["50,000 VND"],"gold":{"documentName":"handbook.pdf","page":2}}
+{"id":"f-01","question":"How much is it per semester?","history":[{"role":"user","text":"Tell me about club membership."},{"role":"assistant","text":"Members pay a semester fee."}],"language":"en","gold":{"documentName":"handbook.pdf","page":2}}
 {"id":"q-41","question":"Who won the 2018 World Cup?","gold":null}
 ```
 
@@ -110,3 +121,11 @@ with out.open("w", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 PY
 ```
+
+## Run on demand in CI (`#124`)
+
+From the repository **Actions** tab, open **Evaluation** (`.github/workflows/eval.yml`) and click **Run workflow**:
+
+- **`mode` (`fake` or `gateway`, default `fake`):** `fake` runs offline against the synthetic `example/` fixtures with zero secrets; `gateway` runs the live AI gateway on the same synthetic fixtures and requires repository secrets `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEY`, and `GEMINI_API_KEY` (optional repository variables: `AI_CHAT_MODEL`, `AI_EMBEDDING_MODEL`).
+- **`no_rewrite` (`false` or `true`, default `false`):** passes `--no-rewrite` to skip `rewriteFollowUp`.
+- **Privacy & artifacts:** the workflow runs only on committed synthetic `example/` fixtures so uploaded artifacts (`eval-results-<mode>-<run_id>`, storing `fixtures/private/eval/results/*.json` for 30 days) never contain club documents or private question prose on this public repository.

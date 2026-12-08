@@ -16,6 +16,22 @@ people, amounts or sponsors, because this repository is public.
 | `corrupt.docx` | — | 40 bytes of plain text with a `.docx` suffix. | Status `failed`, reason `the file is not a valid DOCX`; the batch continues. (PBI-007.3) |
 | `protected.xlsx` | — | The OLE container signature followed by zeros: what a password-protected OOXML file looks like. | Status `failed`, reason `the file is password protected`; the batch continues. (PBI-007.3) |
 
+## The four-type end-to-end test
+
+`ingest/tests/test_all_types.py` (PBI-007.4) runs one batch over one file of each type, through every
+step with the fake embedder and the fake writer (no network, no database), and checks that every stored
+chunk is embedded, versioned and carries the location its citation needs (PBI-010):
+
+| Type | File | Chunks | Location on every chunk |
+| --- | --- | --- | --- |
+| PDF | `five-page-text.pdf` | 5 | `page` 1 to 5 |
+| DOCX | `headings.docx` | 3 | `section`: `1. Budget rules`, `1. Budget rules > 1.1 Approval flow`, `2. Events` |
+| XLSX | `budget.xlsx` | 3 | `sheet` and first `row`: Budget 2, Budget 22, Events 2 (hidden Notes skipped) |
+| CSV | `events.csv` | 1 | first `row` 2, `sheet` empty |
+
+If a change to a parser or the chunker changes these numbers on purpose, update the test and this table
+in the same pull request.
+
 Each file is under 500 KB. Check a file in any PDF viewer: if you can highlight the text on a page, that page
 has a text layer; if you cannot, it is a picture only.
 

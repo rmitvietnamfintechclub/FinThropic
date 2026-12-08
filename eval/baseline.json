@@ -1,0 +1,126 @@
+{
+  "kind": "pipeline-eval-baseline",
+  "commit": "0c679384f68f130aebfd402730d5f8d9770179da",
+  "dirty": false,
+  "createdAt": "2026-12-03T08:17:35.530Z",
+  "mode": "gateway",
+  "promptVersion": "answer-v1",
+  "models": {
+    "embedding": "google:gemini-embedding-001@768",
+    "chat": "google:gemini-3.5-flash-lite"
+  },
+  "embeddings": {
+    "fromCache": 5424,
+    "embedded": 0
+  },
+  "chunkCount": 5374,
+  "questionCount": 50,
+  "answerableCount": 40,
+  "noAnswerCount": 10,
+  "top1": {
+    "answerable": {
+      "count": 40,
+      "min": 0.7119209270689756,
+      "median": 0.7617637973897382,
+      "max": 0.8101685735260595
+    },
+    "noAnswer": {
+      "count": 10,
+      "min": 0.5920004260034029,
+      "median": 0.6861433164375255,
+      "max": 0.7461829190689727
+    },
+    "bestCutoff": {
+      "value": 0.7074594334459008,
+      "misclassified": 1,
+      "answerableBelow": 0,
+      "noAnswerAtOrAbove": 1
+    }
+  },
+  "metrics": {
+    "correctAnswers": {
+      "correct": 0,
+      "rate": 0,
+      "evaluable": 2
+    },
+    "correctCitations": {
+      "correct": 29,
+      "answerable": 40,
+      "rate": 0.725,
+      "validMarkerRate": 0.95,
+      "goldCitedRate": 0.725
+    },
+    "correctFallbacks": {
+      "correct": 8,
+      "rate": 0.8,
+      "noAnswerCount": 10,
+      "falseFallbackCount": 2
+    },
+    "ranking": {
+      "answerableCount": 40,
+      "recallAt": {
+        "@1": 0.2,
+        "@5": 0.725,
+        "@6": 0.725
+      },
+      "mrr": 0.3833333333333334
+    },
+    "keywordZeroResultRate": {
+      "zeroCount": 0,
+      "total": 50,
+      "rate": 0,
+      "answerableZeroRate": 0,
+      "noAnswerZeroRate": 0
+    },
+    "faithfulness": {
+      "reviewedAnswers": 0,
+      "totalCitedSentences": 0,
+      "supportedSentences": 0,
+      "score": null
+    }
+  },
+  "languageBreakdown": {
+    "en": {
+      "count": 18,
+      "correctCitations": 15,
+      "citationRate": 0.8333333333333334,
+      "recallAt": {
+        "@1": 0.2777777777777778,
+        "@5": 0.8333333333333334,
+        "@6": 0.8333333333333334
+      },
+      "mrr": 0.49444444444444446,
+      "keywordZeroCount": 0
+    },
+    "viWithDiacritics": {
+      "count": 19,
+      "correctCitations": 13,
+      "citationRate": 0.6842105263157895,
+      "recallAt": {
+        "@1": 0.15789473684210525,
+        "@5": 0.6842105263157895,
+        "@6": 0.6842105263157895
+      },
+      "mrr": 0.3210526315789473,
+      "keywordZeroCount": 0
+    },
+    "viWithoutDiacritics": {
+      "count": 3,
+      "correctCitations": 1,
+      "citationRate": 0.3333333333333333,
+      "recallAt": {
+        "@1": 0,
+        "@5": 0.3333333333333333,
+        "@6": 0.3333333333333333
+      },
+      "mrr": 0.1111111111111111,
+      "keywordZeroCount": 0
+    }
+  },
+  "latencyMs": {
+    "min": 378,
+    "median": 842,
+    "p95": 1375,
+    "max": 1753
+  }
+}

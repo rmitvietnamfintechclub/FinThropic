@@ -3,12 +3,23 @@
 import os
 
 EMBEDDING_DIMENSIONS = 768
-PIPELINE_VERSION = "v2"  # S2 generation: new chunking and enriched embed input
-EMBEDDING_BATCH_SIZE = 100  # texts per request, keeps the free-key quota simple
+# S2 tuning (#220): 300-token chunk target with 20% overlap so v2 chunks re-index.
+PIPELINE_VERSION = "v3"
+EMBEDDING_BATCH_SIZE = 100  # max texts per batchEmbedContents API call
+EMBEDDING_MAX_TOKENS_PER_CALL = 25_000  # estimated token cap per embedding call
+EMBEDDING_TOKENS_PER_MINUTE = 30_000  # free-key TPM limit; paid key raises via env
+EMBEDDING_TEXTS_PER_MINUTE = 100  # free-key RPM limit (1 text = 1 request); paid key raises via env
+EMBEDDING_TEXTS_PER_DAY = (
+    1_000  # free-key per-run cap (resets each process, not a calendar day); paid key raises via env
+)
+EMBEDDING_RATE_WINDOW_SECONDS = 60.0  # sliding window length for per-minute pacing
 EMBEDDING_MAX_ATTEMPTS = 3  # retries only 429/5xx; a bad request fails at once
-CHUNK_TARGET_TOKENS = 500
-CHUNK_OVERLAP_RATIO = 0.1  # share of the target repeated from the previous piece
-CHARS_PER_TOKEN = 4  # approximation: the tokenizer is not a dependency, 500 tokens is ~2,000 chars
+PROCESSING_LOCK_TIMEOUT_SECONDS = (
+    1800  # 30 min; locks older than this are dead after a crash (#300)
+)
+CHUNK_TARGET_TOKENS = 300
+CHUNK_OVERLAP_RATIO = 0.2  # share of the target repeated from the previous piece
+CHARS_PER_TOKEN = 4  # approximation: the tokenizer is not a dependency, 300 tokens is ~1,200 chars
 MIN_CHUNK_TOKENS = 5  # a smaller leftover piece is appended to the piece before it
 LOW_TEXT_WORDS = 25  # a page with pictures and fewer words than this gets a warning
 SHEET_ROWS_PER_CHUNK = 20  # data rows per spreadsheet block; the header repeats in each
@@ -23,3 +34,19 @@ def require_env(name: str) -> str:
     if not value:
         raise RuntimeError(f"Missing environment variable: {name}")
     return value
+
+
+def processing_lock_timeout_seconds() -> int:
+    """Return the stale-lock age limit in seconds, failing loudly on invalid env overrides."""
+    raw = os.environ.get("PROCESSING_LOCK_TIMEOUT_SECONDS")
+    if raw is None or not raw.strip():
+        return PROCESSING_LOCK_TIMEOUT_SECONDS
+    try:
+        parsed = int(raw.strip())
+    except ValueError as exc:
+        raise ValueError(
+            f"PROCESSING_LOCK_TIMEOUT_SECONDS must be a positive integer, got {raw!r}"
+        ) from exc
+    if parsed <= 0:
+        raise ValueError(f"PROCESSING_LOCK_TIMEOUT_SECONDS must be a positive integer, got {raw!r}")
+    return parsed

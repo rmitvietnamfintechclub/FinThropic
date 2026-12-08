@@ -145,10 +145,10 @@ describe("eval compare (#102)", () => {
     const faithRow = diff.rows.find((r) => r.label === "Faithfulness (manual)");
     expect(ansRow?.delta).toBeCloseTo(1 / 3);
     expect(faithRow?.candidate).toBe(0.8);
-    expect(diff.changes.retrievalImproved).toEqual(["q-2"]);
-    expect(diff.changes.answerImproved).toEqual(["q-2"]);
-    expect(diff.changes.citationImproved).toEqual(["q-2"]);
-    expect(diff.changes.fallbackImproved).toEqual(["q-4"]);
+    expect(diff.changes?.retrievalImproved).toEqual(["q-2"]);
+    expect(diff.changes?.answerImproved).toEqual(["q-2"]);
+    expect(diff.changes?.citationImproved).toEqual(["q-2"]);
+    expect(diff.changes?.fallbackImproved).toEqual(["q-4"]);
 
     const formatted = formatComparison(diff);
     expect(formatted).toContain("aaaa11112222");
@@ -213,10 +213,10 @@ describe("eval compare (#102)", () => {
 
     const regress = compareRuns(singleQuestionBase, singleQuestionCand);
     expect(regress.rows.find((r) => r.label === "Faithfulness (manual)")).toBeUndefined();
-    expect(regress.changes.retrievalRegressed).toEqual(["q-1"]);
-    expect(regress.changes.answerRegressed).toEqual(["q-1"]);
-    expect(regress.changes.citationRegressed).toEqual(["q-1"]);
-    expect(regress.changes.fallbackRegressed).toEqual(["q-1"]);
+    expect(regress.changes?.retrievalRegressed).toEqual(["q-1"]);
+    expect(regress.changes?.answerRegressed).toEqual(["q-1"]);
+    expect(regress.changes?.citationRegressed).toEqual(["q-1"]);
+    expect(regress.changes?.fallbackRegressed).toEqual(["q-1"]);
     const regressText = formatComparison(regress);
     expect(regressText).toMatch(/Correct answers\s+n\/a.*n\/a\s+n\/a/);
     expect(regressText).toMatch(/Recall@1\s+100\.0%.*0\.0%.*-100\.0 pp\s+worse/);
@@ -348,8 +348,11 @@ describe("eval compare (#102)", () => {
       );
 
       const loaded = loadResultFile(file);
-      expect(loaded.questions[0]?.scores.answerCorrect).toBe(true);
-      expect(compareRuns(loaded, loaded).changes.answerImproved).toEqual([]);
+      expect(loaded.kind).toBe("pipeline-eval");
+      if (loaded.kind === "pipeline-eval") {
+        expect(loaded.questions[0]?.scores.answerCorrect).toBe(true);
+      }
+      expect(compareRuns(loaded, loaded).changes?.answerImproved).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -459,6 +462,102 @@ describe("eval compare (#102)", () => {
         'No eval result file found for "missing-ref"',
       );
       expect(() => loadResultFile(badFile)).toThrow();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("loads an aggregate baseline file, compares against pipeline-eval and baseline runs, and enforces mismatch guards", () => {
+    const dir = mkdtempSync(join(tmpdir(), "eval-compare-baseline-"));
+    try {
+      const bucket = {
+        count: 3,
+        correctCitations: 1,
+        citationRate: 1 / 3,
+        recallAt: { "@1": 1 / 3, "@5": 2 / 3, "@6": 2 / 3 },
+        mrr: 0.5,
+        keywordZeroCount: 1,
+      };
+      const baseJson = {
+        kind: "pipeline-eval-baseline" as const,
+        commit: "aaaa111122223333444455556666777788889999",
+        dirty: false,
+        createdAt: "2026-12-03T08:17:35.530Z",
+        mode: "gateway",
+        promptVersion: "answer-v1",
+        models: {
+          embedding: "google:gemini-embedding-001@768",
+          chat: "google:gemini-3.5-flash-lite",
+        },
+        embeddings: { fromCache: 100, embedded: 0 },
+        chunkCount: 100,
+        questionCount: 4,
+        answerableCount: 3,
+        noAnswerCount: 1,
+        top1: {
+          answerable: { count: 3, min: 0.7, median: 0.75, max: 0.8 },
+          noAnswer: { count: 1, min: 0.6, median: 0.6, max: 0.6 },
+          bestCutoff: { value: 0.65, misclassified: 0, answerableBelow: 0, noAnswerAtOrAbove: 0 },
+        },
+        metrics: makeRun().metrics,
+        languageBreakdown: {
+          en: bucket,
+          viWithDiacritics: {
+            count: 0,
+            correctCitations: 0,
+            citationRate: 0,
+            recallAt: { "@1": 0, "@5": 0, "@6": 0 },
+            mrr: 0,
+            keywordZeroCount: 0,
+          },
+          viWithoutDiacritics: {
+            count: 0,
+            correctCitations: 0,
+            citationRate: 0,
+            recallAt: { "@1": 0, "@5": 0, "@6": 0 },
+            mrr: 0,
+            keywordZeroCount: 0,
+          },
+        },
+        latencyMs: { min: 400, median: 700, p95: 900, max: 900 },
+      };
+
+      const baselineFile = join(dir, "baseline.json");
+      writeFileSync(baselineFile, JSON.stringify(baseJson));
+
+      const loadedBase = loadResultFile(baselineFile);
+      expect(loadedBase.kind).toBe("pipeline-eval-baseline");
+
+      const selfDiff = compareRuns(loadedBase, loadedBase);
+      expect(selfDiff.changes).toBeNull();
+      expect(formatComparison(selfDiff)).toContain("aggregate baseline");
+      expect(formatComparison(selfDiff)).toContain(
+        "Per-question deltas: unavailable (aggregate baseline has no per-question rows)",
+      );
+
+      const candidate = makeRun({
+        commit: "bbbb111122223333444455556666777788889999",
+        metrics: {
+          ...makeRun().metrics,
+          correctCitations: { correct: 2, answerable: 3, rate: 2 / 3 },
+        },
+      });
+      const diff = compareRuns(loadedBase, candidate);
+      expect(diff.changes).toBeNull();
+      expect(diff.rows.find((r) => r.label === "Correct citations")?.delta).toBeCloseTo(1 / 3);
+      expect(formatComparison(diff)).toContain("+33.3 pp  better");
+
+      const wrongCountCand = makeRun({ questionCount: 3, answerableCount: 2, noAnswerCount: 1 });
+      expect(() => compareRuns(loadedBase, wrongCountCand)).toThrow("different question counts");
+
+      const mismatchedChunksCand = makeRun({ chunkCount: 250 });
+      expect(() => compareRuns(loadedBase, mismatchedChunksCand)).toThrow(
+        "not directly comparable",
+      );
+      const allowedMismatch = compareRuns(loadedBase, mismatchedChunksCand, {
+        allowMismatch: true,
+      });
+      expect(allowedMismatch.differences.map((d) => d.field)).toEqual(["chunkCount"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

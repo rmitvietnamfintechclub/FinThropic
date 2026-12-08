@@ -1,6 +1,7 @@
 # AuditLog
 
-Owner: Frontend 1. PBI-022.
+Owner: Frontend 1. PBI-023.3 (#138).
 
-Placeholder package. When the first feature needs them, add next to `index.tsx`:
-`useAuditLog.hook.ts` (state and event handlers, no JSX), `auditLog.service.ts` (the backend routes it calls, through `utils/http.ts`) and `sub-components/`. Copy the shape of `../../health/HealthBadge/` (added in PBI-044.8).
+The audit log with filters. Read only. Frontend 1 was named as owner earlier; #138 gives the screen to Frontend 3.
+
+The events are shown as a line list grouped by day, in the style of React Bits' Line Sidebar (`sub-components/AuditLineList.tsx`), not a table.

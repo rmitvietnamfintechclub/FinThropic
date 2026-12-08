@@ -2,5 +2,4 @@
 
 Owner: Frontend 3. PBI-005, PBI-011, PBI-019, PBI-028, PBI-029.
 
-Placeholder package. When the first feature needs them, add next to `index.tsx`:
-`useChatWindow.hook.ts` (state and event handlers, no JSX), `chatWindow.service.ts` (the backend routes it calls, through `utils/http.ts`) and `sub-components/`. Copy the shape of `../../health/HealthBadge/` (added in PBI-044.8).
+The conversation and the question box, with every chat state (docs/design/DESIGN.md, "Chat"). `sub-components/Markdown.tsx` is a small stand-in until PBI-011. It shares the open citation and conversation with the other chat packages through `src/stores/chat.store.ts`.

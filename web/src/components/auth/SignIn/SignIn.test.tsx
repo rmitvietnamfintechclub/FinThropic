@@ -55,6 +55,14 @@ describe("SignIn", () => {
     expect(screen.queryByText(/register|sign up|create an account/i)).toBeNull();
   });
 
+  it("links to the forgot password page", () => {
+    renderSignIn();
+    expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute(
+      "href",
+      "/forgot-password",
+    );
+  });
+
   it("names each missing field, focuses the first and sends nothing", () => {
     const fetchMock = answer(200, { role: "member" });
     renderSignIn();

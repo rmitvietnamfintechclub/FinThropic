@@ -43,3 +43,22 @@ export const SIGN_IN_LIMITS = {
   perIpAndEmail: { limit: 5, windowSeconds: 15 * 60 },
   perIp: { limit: 30, windowSeconds: 15 * 60 },
 } as const;
+
+/**
+ * Reset-link requests allowed (#238). Each one can send an email, and Supabase Auth sends only a few
+ * an hour for the whole project, so these are tighter than sign-in's. Per IP and email: stops
+ * filling one person's inbox. Per IP: stops asking for many emails. Every request counts, because
+ * the answer is the same whether or not an email was sent.
+ */
+export const FORGOT_PASSWORD_LIMITS = {
+  perIpAndEmail: { limit: 3, windowSeconds: 15 * 60 },
+  perIp: { limit: 10, windowSeconds: 15 * 60 },
+} as const;
+
+/**
+ * Set-password attempts allowed per IP (#238). A link's token cannot be guessed; this stops one
+ * caller using up Supabase Auth's limit on link checks, which counts this server for everyone.
+ */
+export const SET_PASSWORD_LIMITS = {
+  perIp: { limit: 10, windowSeconds: 15 * 60 },
+} as const;

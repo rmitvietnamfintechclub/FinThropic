@@ -81,6 +81,18 @@ describe("sqlEvalSearchRepository (Postgres 0006_search_keyword)", () => {
     expect(projMatches[0]?.page).toBeNull();
   });
 
+  it("drops Vietnamese function words that strip to English stop words (0012, #301)", async () => {
+    // Without 0012, "thể" becomes "the" and "ít" becomes "it", which match English chunks.
+    const english = [{ ...chunks[0], text: "The KPI tracks it for the club." }];
+    const local = await createSqlEvalSearchRepository(english, [vectors[0]]);
+    try {
+      expect(await local.searchKeyword("có thể", 5)).toEqual([]);
+      expect(await local.searchKeyword("ít", 5)).toEqual([]);
+    } finally {
+      await local.close();
+    }
+  });
+
   it("returns no keyword hits for blank or stop-word-only queries", async () => {
     expect(await repo.searchKeyword("là của và những được không", 5)).toEqual([]);
     expect(await repo.searchKeyword("   ", 5)).toEqual([]);

@@ -23,12 +23,17 @@ export function createGuardPage(
   isMockOn: () => boolean = mockEnabled,
 ) {
   return async function guardPage(area: PageArea): Promise<void> {
+    // Read the request first. Until a layout reads it, next build treats the page as one it can
+    // prerender, so anything before this line runs at build time, where there are no secrets and
+    // the env check in isMockOn() throws.
+    const requestHeaders = await headers();
+
     // TEMPORARY (ADR 0020): the mock signs people in with its own cookie, not a Supabase
     // session, so while it is on, the mock guard in proxy.ts decides instead. It is never on in a
     // production build.
     if (isMockOn()) return;
 
-    const session = await auth.getSession({ headers: await headers() });
+    const session = await auth.getSession({ headers: requestHeaders });
     const target = pageRedirect(area, session);
     if (target) redirect(target);
   };

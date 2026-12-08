@@ -68,8 +68,21 @@ describe("guardPage", () => {
     const { guard, asked } = guardWith(null, true);
     await expect(guard("admin")).resolves.toBeUndefined();
     expect(asked).toEqual([]);
-    expect(next.headers).not.toHaveBeenCalled();
     expect(next.redirect).not.toHaveBeenCalled();
+  });
+
+  it("reads the request before asking about the mock, so next build never runs the env check", async () => {
+    const order: string[] = [];
+    next.headers.mockImplementationOnce(async () => {
+      order.push("headers");
+      return new Headers();
+    });
+    const guard = createGuardPage({ getSession: async () => null }, () => {
+      order.push("mock");
+      return true;
+    });
+    await guard("member");
+    expect(order).toEqual(["headers", "mock"]);
   });
 
   it("fails closed when the session lookup throws: the page is not shown", async () => {

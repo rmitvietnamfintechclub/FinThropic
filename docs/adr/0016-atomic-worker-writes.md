@@ -29,5 +29,9 @@ table.
 - A failed insert rolls back the delete and the status change; the old chunks survive.
 - The worker needs the secret key; a signed-in member cannot call the function.
 - #82 reuses the function for re-indexing instead of adding a second write path.
-- Future worker writes that touch more than one table follow the same pattern; single-table writes
-  stay plain PostgREST calls.
+- Future worker writes that touch more than one table follow the same pattern; simple single-table
+  writes (such as `mark_failed`) stay plain PostgREST calls.
+- Addendum (#300): `acquire_processing_lock` uses the same `security invoker`, `service_role`-only
+  RPC pattern even though it touches only `documents`, because stale-lock takeover requires an
+  atomic `FOR UPDATE` row lock, database-side `now()` comparison without runner clock skew, and
+  returning whether an expired lock was reclaimed plus its age in one round-trip.

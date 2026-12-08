@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { MarkdownCode } from "./MarkdownCode";
 import { MarkdownTable } from "./MarkdownTable";
 
 // The safe Markdown renderer for model output (PBI-011, ADR 0031): react-markdown + remark-gfm.
@@ -89,11 +90,7 @@ function components(cite: Cite): Components {
         {children}
       </code>
     ),
-    pre: ({ children }) => (
-      <pre className="max-w-full overflow-x-auto rounded-xl bg-neutral-100 p-3 text-sm leading-6 [overflow-wrap:normal] [&>code]:bg-transparent [&>code]:p-0">
-        {children}
-      </pre>
-    ),
+    pre: ({ children }) => <MarkdownCode>{children}</MarkdownCode>,
     blockquote: ({ children }) => (
       <blockquote className="flex flex-col gap-3 border-l-2 border-neutral-300 pl-3 text-ink-muted">
         {children}

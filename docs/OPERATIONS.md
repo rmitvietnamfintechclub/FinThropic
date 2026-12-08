@@ -42,6 +42,7 @@ Run from the repository root:
 | --- | --- | --- |
 | Start | `supabase start` | the first start downloads the images and takes a few minutes; prints the API URL, keys and Studio URL |
 | Show the URL and keys again | `supabase status` | |
+| New migration | `supabase migration new <name>` | creates `supabase/migrations/<UTC timestamp>_<name>.sql` (ADR 0033) |
 | Reset | `supabase db reset` | drops the local database, applies every migration in order, then `supabase/seed.sql` |
 | Run database tests | `supabase test db` | pgTAP tests in `supabase/tests/` |
 | Stop | `supabase stop` | keeps the data; `supabase stop --no-backup` deletes it |
@@ -51,7 +52,9 @@ Studio (the local dashboard) runs at http://127.0.0.1:54323 while Supabase is st
 To point the app at the local database, copy `web/.env.example` to `web/.env.local` and fill it from `supabase status`: `NEXT_PUBLIC_SUPABASE_URL` = API URL, `NEXT_PUBLIC_SUPABASE_ANON_KEY` = anon (publishable) key, `SUPABASE_SECRET_KEY` = service_role (secret) key. These local keys are not secrets of any real project, but `.env.local` is still never committed.
 
 Rules:
-- Migrations are forward only: never edit a merged migration; fix it with a new one.
+- Migrations are forward only: never edit or rename a merged migration; fix it with a new one.
+- New migrations are named by time with `supabase migration new` (ADR 0033). The numbered files `0001` to `0015` keep their names.
+- Apply migrations to the hosted Supabase project with `supabase db push --include-all`, so a file that merged late still runs (ADR 0033).
 - `supabase/seed.sql` holds synthetic data only: no real emails, names or club documents.
 
 ## Vercel project settings

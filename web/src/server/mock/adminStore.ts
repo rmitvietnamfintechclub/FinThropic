@@ -91,7 +91,16 @@ function seed(): AdminState {
     role: UserDto["role"],
     lastSignInAt: string | null,
     status: UserDto["status"] = "active",
-  ): UserDto => ({ id: crypto.randomUUID(), name, email, role, status, lastSignInAt });
+  ): UserDto => ({
+    id: crypto.randomUUID(),
+    name,
+    email,
+    role,
+    status,
+    semester: "2026C",
+    lastSignInAt,
+    createdAt: ago(120),
+  });
 
   const users = [
     ...mockAccounts().map((account) =>
@@ -104,20 +113,89 @@ function seed(): AdminState {
     person("Former Member", "former.member@example.com", "member", ago(90), "deactivated"),
   ];
 
+  /** An event on a day, `days` back, at a clock time, so several fall on the same day. */
   const event = (
     days: number,
+    clock: string,
     action: string,
     target: string,
     actor: string | null = "Sample Admin",
-  ): AuditEventDto => ({ id: crypto.randomUUID(), actor, action, target, time: ago(days, 2) });
+    targets?: string[],
+  ): AuditEventDto => {
+    const actorRole = actor === null ? null : actor === "Sample Admin" ? "admin" : "ebmb";
+    const [hours, minutes] = clock.split(":").map(Number);
+    const when = new Date();
+    when.setDate(when.getDate() - days);
+    when.setHours(hours, minutes, 0, 0);
+    return {
+      id: crypto.randomUUID(),
+      actor,
+      actorRole,
+      action,
+      target: targets ? `${targets.length} files` : target,
+      ...(targets ? { targets } : {}),
+      time: when.toISOString(),
+    };
+  };
 
+  /** Made-up file names for a batch upload: `Name 01.pdf`, `Name 02.pdf` and so on. */
+  const batch = (name: string, count: number, extension = "pdf") =>
+    Array.from(
+      { length: count },
+      (_, index) => `${name} ${String(index + 1).padStart(2, "0")}.${extension}`,
+    );
+
+  // Some days have one event, some several, one a burst of uploads minutes apart, and some
+  // uploads send several files at once. Newest first.
   const audit = [
-    event(1, "upload", "Quy định mẫu của câu lạc bộ.pdf"),
-    event(2, "upload", "Sample Meeting Notes.docx"),
-    event(5, "level change", "Sample Event Budget.xlsx"),
-    event(6, "create account", "invited.person@example.com"),
-    event(40, "deactivate", "former.member@example.com"),
-    event(41, "role change", "van.mau@example.com"),
+    event(1, "17:55", "upload", "", "Sample Admin", [
+      "Sample Club Handbook.pdf",
+      "Sample Club Charter.docx",
+      "Sample Event Budget.xlsx",
+      "Sample Equipment List.csv",
+      "Báo cáo tổng kết năm học 2025-2026.pdf",
+      "Sample Planning Notes.docx",
+    ]),
+    event(1, "17:42", "upload", "Quy định mẫu của câu lạc bộ.pdf"),
+    event(1, "16:05", "level change", "Sample Event Budget.xlsx"),
+    event(1, "15:20", "upload", "Báo cáo tài chính quý 3.xlsx", "Nguyễn Văn Mẫu"),
+    event(1, "14:30", "delete document", "Old Draft Charter.docx"),
+    event(1, "11:12", "create account", "new.member@example.com"),
+    event(1, "09:48", "role change", "van.mau@example.com"),
+    event(1, "09:15", "upload", "Sample Meeting Notes.docx", "Nguyễn Văn Mẫu"),
+    event(2, "18:03", "upload", "Sample Planning Notes.docx"),
+    event(2, "12:00", "upload", "", "Nguyễn Văn Mẫu", batch("Meeting minutes 2026", 14, "docx")),
+    event(2, "13:27", "level change", "Sample Club Handbook.pdf"),
+    event(2, "10:05", "deactivate", "expired.account@example.com", null),
+    event(2, "08:30", "reactivated", "thi.thu@example.com"),
+    event(3, "15:00", "upload", "Sample Equipment List.csv"),
+    event(4, "17:40", "upload", "", "Sample Admin", [
+      "Danh sách thành viên ban chấp hành năm học 2026-2027.xlsx",
+      "Quy chế hoạt động.pdf",
+      "Sample Event Budget.xlsx",
+    ]),
+    event(4, "17:20", "create account", "treasurer@example.com"),
+    event(4, "17:10", "role change", "treasurer@example.com"),
+    event(4, "16:55", "upload", "Danh sách thành viên ban chấp hành năm học 2026-2027.xlsx"),
+    event(4, "12:00", "delete document", "Duplicate Event Budget.xlsx", "Nguyễn Văn Mẫu"),
+    event(4, "09:30", "level change", "Danh sách thành viên ban chấp hành năm học 2026-2027.xlsx"),
+    event(6, "14:14", "create account", "invited.person@example.com"),
+    event(6, "11:00", "upload", "Sample Event Budget.xlsx"),
+    event(7, "10:00", "reactivated", "former.member@example.com", null),
+    event(9, "16:40", "upload", "Newsletter 01.pdf"),
+    event(9, "16:35", "upload", "Newsletter 02.pdf"),
+    event(9, "16:30", "upload", "Newsletter 03.pdf"),
+    event(9, "16:25", "upload", "Newsletter 04.pdf"),
+    event(9, "16:20", "upload", "Newsletter 05.pdf"),
+    event(9, "16:15", "upload", "Newsletter 06.pdf"),
+    event(12, "09:00", "level change", "Sample Meeting Notes.docx"),
+    event(15, "13:10", "delete document", "Sample Planning Notes (copy).docx"),
+    event(15, "13:05", "upload", "Sample Planning Notes.docx"),
+    event(20, "15:45", "role change", "thi.thu@example.com"),
+    event(25, "10:20", "create account", "thi.thu@example.com"),
+    event(25, "10:15", "create account", "van.mau@example.com"),
+    event(40, "12:00", "deactivate", "former.member@example.com"),
+    event(41, "12:00", "role change", "van.mau@example.com"),
   ];
 
   return {
@@ -153,12 +231,17 @@ export function adminState(): AdminState {
 export const isDeactivated = (email: string) =>
   adminState().users.some((user) => user.email === email && user.status === "deactivated");
 
-export function record(actor: string, action: string, target: string): void {
+/** One event; several targets, such as a batch upload, make a single event listing them all. */
+export function record(actor: string, action: string, target: string | string[]): void {
+  const many = Array.isArray(target) && target.length > 1;
   adminState().audit.unshift({
     id: crypto.randomUUID(),
     actor,
+    // Only an Admin changes anything on the admin screens.
+    actorRole: "admin",
     action,
-    target,
+    target: many ? `${target.length} files` : Array.isArray(target) ? (target[0] ?? null) : target,
+    ...(many ? { targets: target } : {}),
     time: new Date().toISOString(),
   });
 }

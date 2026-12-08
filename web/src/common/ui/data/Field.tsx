@@ -27,22 +27,35 @@ function Labelled({
   );
 }
 
+/**
+ * `error` marks the field as wrong and describes it to screen readers. The words are also shown in a
+ * toast (DESIGN.md, "Field in error"), so here they are read, not shown.
+ */
 export function TextField({
   label,
   hint,
-  invalid = false,
+  error,
   ...input
-}: { label: string; hint?: string; invalid?: boolean } & ComponentProps<"input">) {
+}: { label: string; hint?: string; error?: string } & ComponentProps<"input">) {
   return (
     <Labelled label={label} hint={hint}>
       {(id, hintId) => (
-        <input
-          id={id}
-          aria-invalid={invalid || undefined}
-          aria-describedby={hintId}
-          className={CONTROL}
-          {...input}
-        />
+        <>
+          <input
+            id={id}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={
+              [error ? `${id}-error` : "", hintId ?? ""].join(" ").trim() || undefined
+            }
+            className={CONTROL}
+            {...input}
+          />
+          {error ? (
+            <span id={`${id}-error`} className="sr-only">
+              {error}
+            </span>
+          ) : null}
+        </>
       )}
     </Labelled>
   );

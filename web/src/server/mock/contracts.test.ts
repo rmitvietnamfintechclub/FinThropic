@@ -11,7 +11,6 @@ import {
   userDtoSchema,
   userListDtoSchema,
 } from "@/contracts/accounts.dto";
-import { auditListDtoSchema } from "@/contracts/audit.dto";
 import { signInResponseDtoSchema, signOutResponseDtoSchema } from "@/contracts/auth.dto";
 import { chatAnswerDtoSchema, chatStreamEventDtoSchema } from "@/contracts/chat.dto";
 import { citationSourceDtoSchema } from "@/contracts/citations.dto";
@@ -423,15 +422,6 @@ const success: Case[] = [
     status: 200,
     schema: rosterResultDtoSchema,
   },
-  // Audit log
-  {
-    route: "GET /api/audit",
-    handler: admin.mockListAudit,
-    who: "admin",
-    path: "/api/audit?from=2020-01-01",
-    status: 200,
-    schema: auditListDtoSchema,
-  },
 ];
 
 const errors: Case[] = [
@@ -661,13 +651,6 @@ const errors: Case[] = [
     path: "/api/users/import",
     body: { csv: "name,role\nA Person,member\n" },
     status: 400,
-  },
-  {
-    route: "GET /api/audit, member",
-    handler: admin.mockListAudit,
-    who: "member",
-    path: "/api/audit",
-    status: 403,
   },
 ];
 

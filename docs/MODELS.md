@@ -49,6 +49,10 @@ Each document has an `access_level`, chosen by the admin who uploads it: `member
 
 Indexes: `documents(status)`, `documents(content_hash)`, `messages(conversation_id, created_at)`, `conversations(user_id, updated_at desc)`, `audit_logs(time)`, GIN on `chunks.fts` and `chunks.fts_unaccent`. `chunks(document_id)` is served by the unique index on `(document_id, chunk_index)`. No vector index yet: PBI-020 decides by benchmark.
 
+View `audit_events` (module: audit, `supabase/migrations/20261208062711_audit_events_view.sql`): every `audit_logs` row, one row per event, plus `actor_name` and `actor_role` from the actor's profile and, for an `account.*` event, `target_email` from the profile of the account it was done to (each null when there is no such profile). `GET /api/audit` filters and pages it. It is `security_invoker`, so Row Level Security on `audit_logs` still applies, and `anon` and `authenticated` have no select on it: only the secret key reads it (ADR 0005). Tests: `supabase/tests/database/07_audit_events.test.sql`.
+
+Audit action keys (`audit_logs.action`, written through `auditService.record`, one event per action): `document.upload` (target the file name, or "N files" with `metadata.files` for a batch), `document.delete` and `document.reclassify` (target the file name), `account.create`, `account.change_role`, `account.deactivate` and `account.reactivate` (target the account's user id). The route sends the contract's name for each (`web/src/server/modules/audit/constants/audit.constants.ts`).
+
 ## Shared shapes that are not tables
 
 Three shapes cross from one role to another without a database table. They follow the same rule as the tables: change the shape, its code and this section in one PR.

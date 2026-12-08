@@ -265,13 +265,44 @@ Success: Member and EBMB go to `/chat`, Admin to `/admin`.
 
 **Testing locally:** a temporary mock (`web/src/server/mock/`, see `docs/ENDPOINTS.md`) stands in for sign-in, sign-out, consent and the redirects between the pages. `/api/mock/reset` starts again.
 
-**Not built:** "Forgot password?" (the wireframe shows it; `/forgot-password` is #238 and does not exist, so there is no link yet). The sign-in route itself (#107) does not exist, so **every real attempt currently shows "Sign-in isn't available"**. Redirecting signed-out visitors from `/chat` and `/admin` is #126.
+"Forgot password?" under the password field opens `/forgot-password` (#238, next section).
+
+**Not built:** the sign-in route itself (#107) does not exist, so **every real attempt currently shows "Sign-in isn't available"**. Redirecting signed-out visitors from `/chat` and `/admin` is #126.
 
 **Open:**
 
 - The request and response in `web/src/contracts/auth.dto.ts` are proposed; agree them with the owner of #107 and the Project Leader.
 - `docs/ENDPOINTS.md` says a deactivated account gets 401; the wireframe expects 403 to show its own message. With 401 the person sees "Email or password is wrong." The server must send 403 only after a correct password.
 - #125 asks for the shadcn `Button`; the page uses the Sling Button (Frontend 3's choice).
+
+## Page specification: forgot password, `/forgot-password`, and set password, `/set-password`
+
+Sources: #238 (PBI-042.4). The wireframe for these two pages was not verified (see Pages), so the words below are the pages' own.
+
+**Layout:** as sign-in, without the logo: the brand header and one white card in the middle (448 px at most) with a Masked Heading, its first words navy. Main buttons are the navy Specular Button of the guest pages, "Back to sign in" the white one. Messages are toasts, as on sign-in; a field in error keeps its red border and description until it changes.
+
+**Forgot password:** "Forgot your password?", one line, the email, "Send the link", and "Remembered it? Sign in".
+
+| State | What the person sees |
+| --- | --- |
+| Malformed email | "Enter an email like name@rmit.edu.vn." for 3 seconds; focus on the field; nothing is sent |
+| Sending | "Sending…" in the button, announced politely; the field read only |
+| Sent (202), **the same for every email** | "Check your email": "If (the email) has an account, a link to set a new password is on its way. It works once, for one hour." Then "Nothing after a few minutes? Check your spam folder, or ask again." ("ask again" goes back to the form) and "Back to sign in" |
+| Too many requests (429) | "Too many requests. Try again in N minutes." from `Retry-After` |
+| Service down | "Password reset isn't available right now. Try again in a minute." |
+
+**Set password:** opened from the reset email (`supabase/templates/recovery.html`); built for the invitation link too. "Set a new password" for a reset link, "Set your password" for an invitation. New password with the rule under it ("At least 15 characters. A few words you will remember make a good one."), the same again, one show and hide control for both, then "Set password". Opening the page checks nothing: the server checks the link only when the password is sent, so an email scanner that opens links cannot use it up.
+
+| State | What the person sees |
+| --- | --- |
+| Link missing or malformed, or refused by the server (401) | "This link doesn't work": "This link has expired or was already used. A link works once, for one hour." Then "Ask for a new link" (to `/forgot-password`); for an invitation, "Ask a club admin to send you a new invitation." instead |
+| Under 15 characters, or the two are not the same | "Use at least 15 characters." or "The two passwords are not the same." for 3 seconds; focus on that field; nothing is sent |
+| Setting | "Setting…" in the button, announced politely; the fields read only |
+| Too many attempts (429) | "Too many attempts. Try again in N minutes." |
+| Service down | "Setting a password isn't available right now. Try again in a minute." |
+| Done (204) | "Password set": "Your password is set. Sign in with it now." and "Any other device signed in to your account is now signed out.", then "Sign in" |
+
+**Not built:** the invitation email (#105) still uses Supabase's own template, so its link does not open this page yet.
 
 ## Page specification: privacy notice, `/consent`
 

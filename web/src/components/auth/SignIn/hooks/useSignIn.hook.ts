@@ -22,7 +22,7 @@ const HOME_BY_ROLE: Record<SignInResponseDto["role"], string> = {
 
 type Field = "email" | "password";
 
-/** How long the "missing or malformed" messages stay on screen. */
+/** How long the "missing or malformed" toast stays on screen. The fields stay marked until edited. */
 export const FIELD_ERROR_MS = 3000;
 
 /** One toast for this form: a new message replaces the last one. */
@@ -111,8 +111,8 @@ export function useSignIn() {
         title: "Check your details",
         lines: Object.values(errors).filter((line): line is string => line !== undefined),
         duration: FIELD_ERROR_MS,
-        // However the toast goes, the red field borders go with it.
-        onClose: () => setFieldErrors({}),
+        // The red borders and the screen reader descriptions outlast the toast: they go only when
+        // a field changes, so a message missed in 3 seconds can still be found on the field (#127).
       });
       (wrong.has("email") ? emailRef : passwordRef).current?.focus();
       return;

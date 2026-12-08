@@ -47,8 +47,9 @@ function Rows({ label, rows }: { label: string; rows: RosterRowDto[] }) {
 function Count({ number, label }: { number: number; label: string }) {
   return (
     <div className="flex flex-col rounded-2xl border border-neutral-200 px-4 py-3">
-      <dd className="order-1 text-2xl font-semibold tabular-nums">{number}</dd>
+      {/* A term comes before its value; the number is shown on top. */}
       <dt className="order-2 text-sm text-ink-muted">{label}</dt>
+      <dd className="order-1 text-2xl font-semibold tabular-nums">{number}</dd>
     </div>
   );
 }
@@ -92,9 +93,12 @@ export function RosterImport() {
             />
           </label>
           <div className="text-sm">
-            <p>The first line names the columns. Role is member, ebmb or admin.</p>
+            <p>
+              The first line names the columns. Role is member, ebmb or admin. Semester looks like
+              2026C.
+            </p>
             <pre className="mt-2 overflow-x-auto rounded-xl bg-neutral-100 p-3 font-mono text-xs leading-6">
-              {"name,email,role\nSample Person,sample.person@example.com,member"}
+              {"name,email,role,semester\nSample Person,s1234567@rmit.edu.vn,member,2026C"}
             </pre>
           </div>
         </div>

@@ -29,7 +29,7 @@ export function RowMenu({ label, actions }: { label: string; actions: RowAction[
                 key={name}
                 disabled={disabled}
                 onClick={onSelect}
-                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-medium outline-none select-none data-disabled:cursor-default data-disabled:opacity-50 data-highlighted:bg-neutral-100 ${danger ? "text-danger" : ""}`}
+                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-medium outline-none select-none data-disabled:cursor-default data-disabled:opacity-50 data-highlighted:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-inset ${danger ? "text-danger" : ""}`}
               >
                 <Icon aria-hidden className="size-4" />
                 {name}

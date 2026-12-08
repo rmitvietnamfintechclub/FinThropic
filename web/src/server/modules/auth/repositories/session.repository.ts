@@ -13,9 +13,10 @@ export class SupabaseSessionRepository implements SessionRepository {
   async verifyAccessToken(accessToken: string): Promise<string | null> {
     const { data, error } = await this.client().auth.getUser(accessToken);
     if (error) {
-      // A 4xx means Auth refused this token (expired, revoked, forged): the caller is not signed in.
-      // Anything else (Auth down, network) is our outage, not the caller's fault: throw, so it is a 500.
-      if (error.status !== undefined && error.status >= 400 && error.status < 500) return null;
+      // 401 or 403 means Auth refused this token (expired, revoked, forged): the caller is not signed in.
+      // Anything else is our problem, not the caller's: Auth down, the network, or a 429 when Auth
+      // throttles us. Throw, so it is a 500 and a valid person is never signed out by a throttle.
+      if (error.status === 401 || error.status === 403) return null;
       throw new Error(`auth.getUser failed: ${error.message}`);
     }
     return data.user?.id ?? null;

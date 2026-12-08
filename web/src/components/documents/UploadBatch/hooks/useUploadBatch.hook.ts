@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "@/common/ui/toast/toastStore";
 import {
   MAX_BATCH_FILES,
@@ -65,7 +65,13 @@ export function useUploadBatch() {
   const [accessLevel, setAccessLevel] = useState<AccessLevelDto>("ebmb");
   const [academicYear, setAcademicYear] = useState("");
   const [effectiveDate, setEffectiveDate] = useState("");
-  const [invalid, setInvalid] = useState<"year" | null>(null);
+  /** What is wrong with the academic year: shown in a toast, read out on the field. */
+  const [yearError, setYearError] = useState<{ message: string } | null>(null);
+  const yearRef = useRef<HTMLInputElement>(null);
+  // The field in error takes the focus, so a keyboard or screen reader user lands on it.
+  useEffect(() => {
+    if (yearError) yearRef.current?.focus();
+  }, [yearError]);
   const [batchId, setBatchId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   /** The batch exists, but the server has not been told that its files arrived. */
@@ -130,13 +136,16 @@ export function useUploadBatch() {
 
   async function upload() {
     if (busy.current || queued.length === 0) return;
-    if (!academicYear && !effectiveDate) {
-      setInvalid("year");
-      return say("Enter an academic year or an effective date.");
-    }
-    if (academicYear && !academicYearSchema.safeParse(academicYear).success) {
-      setInvalid("year");
-      return say("Write the academic year as 2026 or 2026-2027.");
+    const wrong =
+      !academicYear && !effectiveDate
+        ? "Enter an academic year or an effective date."
+        : academicYear && !academicYearSchema.safeParse(academicYear).success
+          ? "Write the academic year as 2026 or 2026-2027."
+          : null;
+    if (wrong) {
+      // A new object each time, so pressing Upload again moves the focus again.
+      setYearError({ message: wrong });
+      return say(wrong);
     }
     busy.current = true;
     setSending(true);
@@ -272,14 +281,15 @@ export function useUploadBatch() {
     academicYear,
     setAcademicYear: (value: string) => {
       setAcademicYear(value);
-      setInvalid(null);
+      setYearError(null);
     },
     effectiveDate,
     setEffectiveDate: (value: string) => {
       setEffectiveDate(value);
-      setInvalid(null);
+      setYearError(null);
     },
-    invalid,
+    yearError: yearError?.message,
+    yearRef,
     replaceable: replaceable.data?.items ?? [],
     add,
     remove: (key: string) => setRows((all) => all.filter((row) => row.key !== key)),

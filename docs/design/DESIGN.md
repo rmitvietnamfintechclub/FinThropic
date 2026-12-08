@@ -1,6 +1,6 @@
 # FinThropic design
 
-Version 1.44, 4 December 2026. Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
+Layouts, components, pages and behaviour. Colours, type and spacing values are in [THEME.md](THEME.md).
 
 This document guides design. It does not replace the project's sources of truth: issues and acceptance criteria, `docs/ENDPOINTS.md`, `docs/MODELS.md`, `docs/ARCHITECTURE.md` and `docs/CODING_STANDARD.md`. If they differ, follow them and fix this file.
 
@@ -86,13 +86,13 @@ Also design loading, empty and error states wherever a page fetches data.
 | Width | Role | Behaviour |
 | --- | --- | --- |
 | 360 px | required | One column. No horizontal page scroll. Panels become full screen. |
-| 768 px | required for chat (#118) | The answer and cited passage stay readable. |
+| 768 px | required for chat (#118) | The answer and cited passage stay readable. Chat checked on 4 December 2026. |
 | 1280 px | required | Side-by-side layouts. Content stays within a maximum width. |
 
 - **Welcome:** a short scrolling page: hero, then About (see its specification).
 - **Other guest pages:** one focused column or split, no navigation menu.
 - **Member shell:** header with the name FinThropic, history and sign-out. Chat is the main area.
-- **Citation panel:** beside the chat on desktop, full screen on phone. **Default:** side panel from 1024 px, overlay below (#210 recommends it; not yet verified at 768 px).
+- **Citation panel:** beside the chat on desktop, full screen on phone. **Default:** side panel from 1024 px, overlay below (#210 recommends it; checked at 768 px in #118).
 - **Admin shell:** side navigation from 1024 px, a menu below. **Default:** separate routes, with `/admin` opening Documents (the Project Leader decides).
 - **Admin tables on phones:** rows become stacked cards. A wide table that must stay a table scrolls inside its own box, never the page.
 
@@ -115,7 +115,7 @@ Use shadcn/ui (`base-nova`) from `web/src/common/ui/` (ADR 0006). To change one 
 | Status badge | Icon and word together: Uploading, Processing, Ready, Failed; Active, Deactivated |
 | Access level badge | Word: Member or EBMB |
 | Message after an action | **Swipe Toast** (every page): see "Toasts" below |
-| Field in error | Red border, with a description for screen readers; the words are in a toast |
+| Field in error | Red border, with a description for screen readers, and the focus moves to it; the words are in a toast |
 | Lasting page state | In the page, where it belongs: empty lists, "not available" answers, refused sources, loading |
 | Dialog and sheet | White, with shadow; focus stays inside and returns on close |
 
@@ -250,16 +250,16 @@ All messages below are toasts; there is no message box in the card.
 | State | What the person sees | Fields |
 | --- | --- | --- |
 | Empty | the form | empty |
-| Missing or malformed | "Enter an email like name@rmit.edu.vn." / "Enter your password." in one toast titled "Check your details" for **3 seconds**, or until a field changes; the red borders go with it; focus goes to the first | kept |
-| Loading | spinner on the pad, "Signing in…" under it, button disabled; fields read only | kept |
+| Missing or malformed | "Enter an email like name@rmit.edu.vn." / "Enter your password." in one toast titled "Check your details" for **3 seconds**, or until a field changes. The red borders and the same words as screen reader descriptions stay until a field changes. Focus goes to the first field in error | kept |
+| Loading | spinner on the pad, "Signing in…" under it and announced politely, button disabled; fields read only | kept |
 | Wrong details (400, 401) | "Email or password is wrong." The same for an unknown email | email kept, password cleared and focused |
 | Too many attempts (429) | "Too many attempts. Try again in N minutes." from `Retry-After`; button disabled until then. Without the header: "…in a few minutes.", button usable | email kept, password cleared |
 | Deactivated (403) | "This account is no longer active. If you think this is a mistake, contact a club admin." in an information toast | email kept, password cleared |
 | Service down (anything else, or no answer) | "Sign-in isn't available right now. Try again in a minute." | both kept |
 
-**Clearing messages:** changing either field removes field messages and server messages at once. The one exception is a timed "too many attempts" lock, whose message stays while the button is disabled. Only the missing or malformed messages also disappear after 3 seconds.
+**Clearing messages:** changing either field removes field messages and server messages at once. The one exception is a timed "too many attempts" lock, whose message stays while the button is disabled. Only the missing or malformed toast also disappears after 3 seconds; the fields stay marked.
 
-**Open:** a message that disappears after 3 seconds can be missed, especially with a screen reader or zoom. Check it in the accessibility review (#127).
+**Checked in #127:** a toast that disappears after 3 seconds can be missed with a screen reader or zoom. The error toast is announced at once (`role="alert"`) and focus moves to the first field in error, so a screen reader reads its label, "invalid" and the message. To keep the message findable after the toast goes, the red border, `aria-invalid` and the description stay on the field until a field changes. The toast itself keeps its 3 seconds and pauses on hover and focus.
 
 Success: Member and EBMB go to `/chat`, Admin to `/admin`.
 
@@ -317,15 +317,16 @@ Source: #210 items 1 to 3 and the member part of item 4; #70, #71, #118. Wirefra
 
 | Width | History | Source panel |
 | --- | --- | --- |
-| from 1024 px | sidebar, 288 px | beside the chat, 352 px (416 px from 1280 px) |
+| from 1024 px | sidebar, 288 px; its right edge drags it wider, up to 448 px | beside the chat, 352 px (416 px from 1280 px) |
 | below 640 px | full-screen drawer from "History" | full screen |
 | 640 to 1023 px | 320 px drawer | 448 px sheet over the chat |
 
-This answers the #210 open point with its recommendation (overlay below 1024 px). It has **not** been checked at 768 px yet.
+This answers the #210 open point with its recommendation (overlay below 1024 px). **Checked (#118)** at 360 by 740, 768 by 1024 and 1280 by 800: no page scrolls sideways in any state (wide table, long words, source open, history drawer, delete question, profile menu, settings), and every action works. Focus never falls to the page: closing the drawer by choosing or deleting a conversation returns it to "Open sidebar"; Retry moves it to the conversation, not the question box, so a phone keyboard does not open; a rated answer keeps it on the thumb pressed, and "Delete" keeps it while the delete runs. The inline `[n]` markers are smaller than 44 px, as text links in a sentence may be; the chip below the answer is the full-size way to open the same source.
 
 - **Left sidebar, like Claude's web app (Frontend 3):** there is no header across the page.
   - **Open (from 1024 px, 288 px wide):** logo and "FinThropic" with a close button at the top; "New chat", search and history in the middle; the profile button at the bottom.
   - **Closed:** a 64 px strip with "Open sidebar", "New chat" and the avatar. **No logo.** It starts open, and the choice lasts until the page is reloaded.
+  - **Resizing (from 1024 px):** the right edge of the open sidebar is a handle ("Resize sidebar", a vertical separator) to show more of long titles: drag it, or focus it and use the arrow keys (16 px a step; Home and End for the narrowest and widest). 288 px to 448 px, so it never takes over the page. Dragged well past the narrowest (the edge left of 160 px), the sidebar fades to 40% as a warning, and letting go there closes it, as the close button does (the focus moves to "Open sidebar"; it reopens at 288 px). Dragging back before letting go cancels. The arrow keys never close it. A double click goes back to 288 px. The width lasts until the page is reloaded. Phones and tablets keep the drawer.
   - **Below 1024 px:** a slim top bar with "Open sidebar" and "New chat", without the logo. The sidebar opens as a drawer with the same content.
   - A failed sign-out keeps the person on the page and says so.
 - **Deleting from the drawer:** the question opens nested in it. Focus returns to the button that asked, or to "New chat" when its row is gone.
@@ -351,12 +352,13 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | Broken stream | the partial text, "The connection was interrupted. This answer is incomplete.", Retry. The wireframe says the partial answer is saved; it is not, so the screen does not say so |
 | Stopped | "You stopped this answer.", Retry |
 | Switched off (404) | a note, a gold line above the box, and the box disabled |
+| Copied | a copy button before the thumbs ("Copy answer") puts the answer's Markdown on the clipboard, with a "Sources:" list under it so the [n] markers still make sense when pasted; the icon becomes a tick for 2 seconds and a toast says "Answer copied." Without clipboard access, an error toast asks to select and copy the text instead |
 | Rated | thumbs up or down, then gold on the choice and "Feedback submitted" |
 | Session ended (401) | to `/sign-in` with "Your session has ended. Sign in again." |
 
 **Source panel:** gold card with the document name, file type and place; the cited passage below. PDF page, DOCX section, XLSX sheet and row, CSV row. Refused or deleted: only "Access unavailable". Every opening asks the server again. Escape closes it, and focus returns to the chip.
 
-**History:** navy "New chat", search by title, newest first, the open one gold. Delete asks first ("Delete conversation?", Cancel, red Delete). Empty: "No conversations yet", "Start a new chat to see it here."
+**History:** navy "New chat", search by title, newest first, the open one gold. Opening another conversation slides the gold to it, and while one is open the others are dimmed (values in THEME.md, "Chat"); the conversation fades in. "New chat" removes the gold and the dimming. Each row has an edit button (pencil, "Rename conversation: <title>") beside Delete: the row itself becomes the field, with no box of its own: the title stays in place at the same size and weight with the date under it, the row keeps its height and colour, and only a 2 px ink outline around the row shows it is being edited. The text starts selected; Enter or leaving the field saves, Escape cancels (in the phone drawer only the field closes, not the drawer), and an empty or unchanged title changes nothing. Enter and Escape give the focus back to the edit button. The result is a toast: "Conversation renamed." or "We could not rename the conversation. Try again." (the old title stays). The route is a proposal (`docs/ENDPOINTS.md`). Delete asks first ("Delete conversation?", Cancel, red Delete). Empty: "No conversations yet", "Start a new chat to see it here."
 
 **Not final:** only `POST /api/chat` exists, and it neither streams nor keeps history. Streaming, citation places other than PDF pages, history, sources and ratings run on the local mock with **proposed** contracts (see `docs/ENDPOINTS.md`). The Markdown renderer is a small stand-in until PBI-011 (#90). The dialogs use Base UI directly, not shadcn's dialog.
 
@@ -366,9 +368,9 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 
 **Open point of #211, tabs or routes. Proposal: separate routes with a side navigation.** Each screen has its own link to share, the back button returns to the last screen, and each route can be guarded and loaded on its own. `/admin` opens Documents. The Project Leader decides. (The two checks in "judge by" have not been tried in a browser yet.)
 
-**Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one gold with `aria-current`) and the profile button. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. No Chat link (open point). After signing in, and after accepting the notice, an Admin lands here.
+**Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one on a gold marker with `aria-current`) and the profile button. It behaves like the chat sidebar too: the gold slides to the page just opened and the other links fade back (full ink on hover or focus); its right edge drags from 256 px up to 384 px, and dragged far to the left it fades and closes when let go. The closed icon strip keeps a plain gold current icon. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. No Chat link (open point). After signing in, and after accepting the notice, an Admin lands here.
 
-**Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
+**Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button; the item reached with the arrow keys has a ring as well as a fill. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
 
 | Screen | Route | What it has |
 | --- | --- | --- |
@@ -392,54 +394,3 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 - The roster upload format is open; the mock reads CSV only, though PBI-031 also asks for .xlsx.
 - **Unanswered questions needs a decision:** no issue or route defines it, and `docs/MODELS.md` lets Admins see monitoring numbers, not question text. There is no contract, route or data until the Project Leader decides, including what the privacy notice must say.
 - Pages are guarded only by the local mock. The real check belongs in the `(admin)` layout (#126, #138).
-
-
-## Changes
-
-| Date | Change |
-| --- | --- |
-| 2026-12-01 | Version 1.0: access, page list, states, layout, components, writing, accessibility, welcome page |
-| 2026-12-01 | Version 1.1: welcome page rebuilt as a landing page with the club logo in the hero |
-| 2026-12-01 | Version 1.2: floating 3D FinThropic logo in the hero |
-| 2026-12-01 | Version 1.3: header tabs, extra sections and watermarks removed; About is the only section after the hero |
-| 2026-12-01 | Version 1.4: file types, status badge and footer removed; About sits on the gold block; "Scroll to explore" removed and "English and Vietnamese" moved to its place |
-| 2026-12-01 | Version 1.5: header Sign in button is navy |
-| 2026-12-01 | Version 1.6: Specular Button and Spotlight Card; header Sign in removed, date and time in its place; large three-colour club name |
-| 2026-12-01 | Version 1.7: club name replaces "FinThropic" in the header; hero introduction removed |
-| 2026-12-01 | Version 1.8: large club name removed from the hero; new headline |
-| 2026-12-01 | Version 1.9: gold header bar |
-| 2026-12-01 | Version 1.10: Masked Heading style for the headline |
-| 2026-12-01 | Version 1.11: header is transparent |
-| 2026-12-01 | Version 1.12: gold glass header |
-| 2026-12-01 | Version 1.13: yellow hero card removed; larger floating logo |
-| 2026-12-01 | Version 1.14: gold removed from the glass header |
-| 2026-12-01 | Version 1.15: the address is `/` only; in-page links and anchors removed |
-| 2026-12-01 | Version 1.16: sign-in page; brand pieces shared by the guest pages |
-| 2026-12-01 | Version 1.17: Sling Button on the sign-in page |
-| 2026-12-01 | Version 1.18: hint under the sign-in button removed; format messages last 3 seconds; edits clear messages |
-| 2026-12-01 | Version 1.19: the sign-in logo fills with colour as the fields are finished |
-| 2026-12-01 | Version 1.20: the colour rises from the bottom with a water-wave surface and flowing bands |
-| 2026-12-01 | Version 1.21: Swipe Toast for every message on the site |
-| 2026-12-01 | Version 1.22: privacy notice page; Decline returns to sign-in without letting the person in |
-| 2026-12-01 | Version 1.23: sign-in heading is "Use your group account" |
-| 2026-12-01 | Version 1.24: temporary local mock for clicking through sign-in and consent |
-| 2026-12-01 | Version 1.25: no header on the privacy notice; Accept always opens `/chat`; fresh page loads after sign-in and accept |
-| 2026-12-01 | Version 1.26: for now the mock shows the notice at every sign-in |
-| 2026-12-01 | Version 1.27: chat page with Prompt Bar, Thought Line, source panel, history and member header |
-| 2026-12-01 | Version 1.28: citation chips are navy with a document icon |
-| 2026-12-01 | Version 1.29: Prompt Bar in its original style; keyboard hint removed |
-| 2026-12-01 | Version 1.30: back to the white and navy Prompt Bar; the keyboard hint stays removed |
-| 2026-12-01 | Version 1.31: header button to show and hide the source panel |
-| 2026-12-01 | Version 1.32: header button to show and hide the chat history sidebar |
-| 2026-12-01 | Version 1.33: the show and hide sources button is removed; a source opens by its chip and closes with its close button |
-| 2026-12-01 | Version 1.34: left sidebar like Claude's web app, with the logo and sign-out inside it; no page header |
-| 2026-12-01 | Version 1.35: profile button and Settings dialog (Account and Appearance) |
-| 2026-12-01 | Version 1.36: admin area (six screens and shell); an Admin lands there after accepting the notice |
-| 2026-12-01 | Version 1.37: profile photo upload in the Account tab |
-| 2026-12-01 | Version 1.38: review fixes (upload recovery, list paging, unanswered screen shows no data) |
-| 2026-12-01 | Version 1.39: second review: "Try again" for upload recovery, no sending unless the conversation is open, PR #247 marked closed |
-| 2026-12-02 | Version 1.40: toasts at the top on phones and dark in both modes; the session message survives the reload; retry waits for the first upload |
-| 2026-12-02 | Version 1.41: the delete question is nested in the history drawer and returns the focus inside it |
-| 2026-12-04 | Version 1.42: the privacy notice has its draft text with a "Draft, waiting for approval" label; do not launch before the draft is approved |
-| 2026-12-04 | Version 1.43: "Copy as CSV" under each answer table (#94); copy as Markdown not added |
-| 2026-12-04 | Version 1.44: Copy as CSV puts a ' before a cell that could run as a formula (review of #325) |

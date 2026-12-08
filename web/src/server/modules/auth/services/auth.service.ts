@@ -1,9 +1,9 @@
 import "server-only";
 import type { ProfileRepository } from "@/server/modules/accounts";
 import { ROLES } from "../constants/auth.constants";
-import { AuthError } from "../errors";
 import type { AuthService, Role, Session, SessionRepository } from "../interfaces/auth.interface";
 import { readBearerToken } from "../validators/bearer.validator";
+import { readSessionCookie } from "../validators/sessionCookie.validator";
 
 function isRole(value: string): value is Role {
   return (ROLES as readonly string[]).includes(value);
@@ -17,7 +17,8 @@ export class DefaultAuthService implements AuthService {
   ) {}
 
   async getSession(request: Request): Promise<Session | null> {
-    const accessToken = readBearerToken(request);
+    // The browser sends the cookie; tests and scripts send a bearer token. Both are checked the same way.
+    const accessToken = readBearerToken(request) ?? (await readSessionCookie(request));
     if (!accessToken) return null;
 
     const userId = await this.sessions.verifyAccessToken(accessToken);
@@ -32,12 +33,5 @@ export class DefaultAuthService implements AuthService {
     if (!isRole(profile.role)) return null;
 
     return { userId, role: profile.role, accessToken };
-  }
-
-  async requireRole(request: Request, allowed: Role[]): Promise<Session> {
-    const session = await this.getSession(request);
-    if (!session) throw new AuthError(401);
-    if (!allowed.includes(session.role)) throw new AuthError(403);
-    return session;
   }
 }

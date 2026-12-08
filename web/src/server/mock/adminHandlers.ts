@@ -189,29 +189,24 @@ export const mockListUsers = adminOnly(async (request) => {
   return Response.json(userListDtoSchema.parse(paged(found, filter)));
 });
 
-const newUser = (name: string, email: string, role: UserDto["role"]): UserDto => ({
+const newUser = (
+  name: string,
+  email: string,
+  role: UserDto["role"],
+  semester: string,
+): UserDto => ({
   id: crypto.randomUUID(),
   name,
   email,
   role,
   status: "active",
+  semester,
   lastSignInAt: null,
+  createdAt: new Date().toISOString(),
 });
 
 const emailTaken = (email: string) =>
   adminState().users.some((user) => user.email.toLowerCase() === email.toLowerCase());
-
-export const mockCreateUser = adminOnly(async (request, { requestId, account }) => {
-  const input = createUserRequestDtoSchema.parse(await body(request));
-  if (emailTaken(input.email)) return fail(409, "conflict", requestId);
-  const user = newUser(input.name, input.email, input.role);
-  adminState().users.unshift(user);
-  record(nameOf(account), "create account", user.email);
-  return Response.json(userDtoSchema.parse(user), {
-    status: 201,
-    headers: { Location: `/api/users/${user.id}` },
-  });
-});
 
 export const mockUpdateUser = adminOnly(async (request, { requestId, account }) => {
   const change = updateUserRequestDtoSchema.parse(await body(request));
@@ -257,18 +252,19 @@ function cells(line: string): string[] {
 }
 
 /** The rows with what would happen to each, or null when the header lacks a column. */
-function readRoster(csv: string): RosterRowDto[] | null {
+// The semester is not in the row the screen shows, but the save needs it.
+function readRoster(csv: string): (RosterRowDto & { semester: string })[] | null {
   const lines = csv.replace(/^﻿/, "").split(/\r?\n/);
   const header = cells(lines[0] ?? "").map((name) => name.toLowerCase());
-  const at = ["name", "email", "role"].map((name) => header.indexOf(name));
+  const at = ["name", "email", "role", "semester"].map((name) => header.indexOf(name));
   if (at.includes(-1)) return null;
   const seen = new Set<string>();
   return lines.slice(1).flatMap((text, index) => {
     if (!text.trim()) return [];
     const values = cells(text);
-    const [name, email, role] = at.map((column) => values[column] ?? "");
+    const [name, email, role, semester] = at.map((column) => values[column] ?? "");
     const row = { line: index + 2, name, email, role: role.toLowerCase() };
-    const parsed = createUserRequestDtoSchema.safeParse(row);
+    const parsed = createUserRequestDtoSchema.safeParse({ ...row, semester });
     let state: RosterRowDto["state"] = "new";
     let reason: string | null = null;
     if (!parsed.success) {
@@ -276,10 +272,12 @@ function readRoster(csv: string): RosterRowDto[] | null {
       const field = parsed.error.issues[0]?.path[0];
       reason =
         field === "email"
-          ? "The email is not valid."
+          ? "The email must be an @rmit.edu.vn address."
           : field === "role"
             ? "The role must be member, ebmb or admin."
-            : "The name is missing or too long.";
+            : field === "semester"
+              ? "The semester must look like 2026C."
+              : "The name is missing or too long.";
     } else if (seen.has(parsed.data.email)) {
       state = "invalid";
       reason = "This email is on an earlier line.";
@@ -287,7 +285,7 @@ function readRoster(csv: string): RosterRowDto[] | null {
       seen.add(parsed.data.email);
       if (emailTaken(parsed.data.email)) state = "existing";
     }
-    return [{ ...row, state, reason }];
+    return [{ ...row, semester, state, reason }];
   });
 }
 
@@ -305,7 +303,7 @@ export const mockRosterSave = adminOnly(async (request, { requestId, account }) 
   const fresh = rows.filter((row) => row.state === "new");
   for (const row of fresh) {
     const input = createUserRequestDtoSchema.parse(row);
-    adminState().users.unshift(newUser(input.name, input.email, input.role));
+    adminState().users.unshift(newUser(input.name, input.email, input.role, input.semester));
     record(nameOf(account), "create account", input.email);
   }
   return Response.json(

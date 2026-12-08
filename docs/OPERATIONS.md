@@ -76,6 +76,29 @@ curl -s https://<deployment-url>/api/health
 ```
 Expected: the four app headers plus HSTS; `/api/health` returns 200 with `"status":"ok"`.
 
+## Database migrations on hosted projects
+
+Migrations reach the hosted Supabase projects only through the `db-deploy` workflow (`.github/workflows/db-deploy.yml`, #248). Nobody runs `supabase db push` against a hosted project from a laptop, and nobody changes tables in the dashboard.
+
+What happens when a pull request that adds a file to `supabase/migrations/` merges to `main`:
+1. The `test` job links the test project, prints what it would apply (`supabase db push --remote --include-all --dry-run`), applies it (`--yes`; `--include-all` is ADR 0033), then prints `supabase migration list --remote`.
+2. If that passes, the `production` job waits. A required reviewer of the `production` environment opens the run (Actions, db-deploy), reads the test job's log, and clicks **Review deployments**, **Approve and deploy**. The same steps then run against production.
+3. Check the last step of the production job: every file on `main` is in both the Local and the Remote column.
+
+A run can also be started by hand from `main` (Actions, db-deploy, **Run workflow**), for example after a secret changes. If a run fails, read its log and fix the cause with a new migration in a pull request (forward only).
+
+Setup, once, by a repository admin and a Supabase organisation owner:
+
+| What | Where | Value |
+| --- | --- | --- |
+| Production Supabase project | the club's Supabase organisation | separate from the test project (#104), region Singapore (`ap-southeast-1`), the closest to Vietnam; it starts empty and gets its schema only from this workflow |
+| Dashboard settings | each hosted project | sign-ups off, the club's SMTP, Site URL and redirect URLs (see #248) |
+| GitHub environment `test` | repository Settings, Environments | secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_ID` of the test project; no reviewer; deployment branches `main` only, so an unmerged migration never reaches it |
+| GitHub environment `production` | repository Settings, Environments | the same three secrets for the production project; required reviewers Backend 1 and Project Leader; deployment branches `main` only |
+| Vercel variables | project `finthropic`, Environment Variables | Production: the production URL, anon key and secret key. Preview keeps the test project |
+
+`SUPABASE_PROJECT_ID` is the project ref (Project Settings, General). `SUPABASE_DB_PASSWORD` is the database password set when the project was created. `SUPABASE_ACCESS_TOKEN` is a personal access token (Account, Access Tokens) of someone with production access: it can manage every project that account can reach, so rotate it when that person leaves the team. A leaked password or token is handled like any other secret (below), then replaced in the GitHub environment. No production key goes in the repository, in Preview or in a `.env.local`.
+
 ## Roll back production
 
 1. Vercel dashboard, project, Deployments: find the last good production deployment.
@@ -100,4 +123,5 @@ GitHub push protection blocks a push that contains a known secret format, and gi
 
 - Vercel: the club team owns the project. Members get access through the team, never through a shared password.
 - Supabase: production access for the Project Leader and Backend 1 only; everyone else works on the test project.
+- GitHub environment `production`: the Project Leader and Backend 1 are its required reviewers, so only they can let a migration reach production. Its secrets are readable only by a job that uses the environment.
 - Account passwords stay in the club's account document, never in the repository, issues or chat.

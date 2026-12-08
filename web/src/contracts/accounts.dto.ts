@@ -23,8 +23,19 @@ export type ConsentResponseDto = z.infer<typeof consentResponseDtoSchema>;
 // password only. The email (their sign-in), role and status belong to an Admin.
 
 export const ACCOUNT_NAME_MAX_LENGTH = 80;
-export const NEW_PASSWORD_MIN_LENGTH = 8;
+/**
+ * The one password rule (Project Leader, 8 Dec 2026). NIST SP 800-63B-4 asks for at least 15
+ * characters when the password is the only sign-in factor, as it is here. Supabase Auth applies the
+ * same number (`minimum_password_length` in supabase/config.toml); change both together.
+ */
+export const NEW_PASSWORD_MIN_LENGTH = 15;
 const PASSWORD_MAX_LENGTH = 200;
+
+/**
+ * A new password: on a password change, the reset page (#238) and the invitation's set-password
+ * page (#105). Sent exactly as typed: no trimming, and no rules such as "one digit, one capital".
+ */
+export const newPasswordSchema = z.string().min(NEW_PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
 
 /** The picture a person may choose from. It is made small in the browser before it is sent. */
 export const AVATAR_SOURCE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -64,7 +75,7 @@ export const updateAccountRequestDtoSchema = z.object({
 export const changePasswordRequestDtoSchema = z
   .object({
     currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
-    newPassword: z.string().min(NEW_PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
+    newPassword: newPasswordSchema,
   })
   .refine((value) => value.newPassword !== value.currentPassword, {
     message: "the new password must differ from the current one",

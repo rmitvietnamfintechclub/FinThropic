@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNT_NAME_MAX_LENGTH, createUserRequestDtoSchema, userDtoSchema } from "./accounts.dto";
+import {
+  ACCOUNT_NAME_MAX_LENGTH,
+  changePasswordRequestDtoSchema,
+  createUserRequestDtoSchema,
+  NEW_PASSWORD_MIN_LENGTH,
+  newPasswordSchema,
+  userDtoSchema,
+} from "./accounts.dto";
 
 const valid = {
   name: "Nguyen Van An",
@@ -110,5 +117,47 @@ describe("userDtoSchema", () => {
   it("rejects a wrong type", () => {
     expect(userDtoSchema.safeParse({ ...user, role: "owner" }).success).toBe(false);
     expect(userDtoSchema.safeParse({ ...user, createdAt: 123 }).success).toBe(false);
+  });
+});
+
+// The one password rule (#362): at least 15 characters, at most 200, nothing else.
+describe("newPasswordSchema", () => {
+  it("is 15 characters, the same number as minimum_password_length in supabase/config.toml", () => {
+    expect(NEW_PASSWORD_MIN_LENGTH).toBe(15);
+  });
+
+  it("refuses 14 characters and accepts 15", () => {
+    expect(newPasswordSchema.safeParse("a".repeat(14)).success).toBe(false);
+    expect(newPasswordSchema.safeParse("a".repeat(15)).success).toBe(true);
+  });
+
+  it("accepts 200 characters and refuses 201", () => {
+    expect(newPasswordSchema.safeParse("a".repeat(200)).success).toBe(true);
+    expect(newPasswordSchema.safeParse("a".repeat(201)).success).toBe(false);
+  });
+
+  it("asks for no digit, capital or symbol", () => {
+    expect(newPasswordSchema.safeParse("only lower words").success).toBe(true);
+  });
+
+  it("keeps the password exactly as typed: spaces are not trimmed and count", () => {
+    const typed = ` ${"a".repeat(13)} `;
+    expect(newPasswordSchema.parse(typed)).toBe(typed);
+  });
+});
+
+describe("changePasswordRequestDtoSchema", () => {
+  const currentPassword = "the-current-pass";
+
+  it("uses the same rule for the new password", () => {
+    const short = { currentPassword, newPassword: "a".repeat(14) };
+    expect(changePasswordRequestDtoSchema.safeParse(short).success).toBe(false);
+    const enough = { currentPassword, newPassword: "a".repeat(15) };
+    expect(changePasswordRequestDtoSchema.safeParse(enough).success).toBe(true);
+  });
+
+  it("still refuses a new password equal to the current one", () => {
+    const same = { currentPassword, newPassword: currentPassword };
+    expect(changePasswordRequestDtoSchema.safeParse(same).success).toBe(false);
   });
 });

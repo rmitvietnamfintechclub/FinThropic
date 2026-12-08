@@ -70,9 +70,10 @@ describe("ProfileMenu", () => {
     await openSettings();
     const type = (label: string, value: string) =>
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    type("Current password", "old-test-pass");
-    type("New password", "new-test-pass");
-    type("New password again", "different-pass");
+    // Both new passwords are long enough (15 or more), so only the mismatch stops the change.
+    type("Current password", "old-test-password");
+    type("New password", "new-test-password");
+    type("New password again", "different-password");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

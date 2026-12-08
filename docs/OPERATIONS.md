@@ -54,7 +54,7 @@ To point the app at the local database, copy `web/.env.example` to `web/.env.loc
 Rules:
 - Migrations are forward only: never edit or rename a merged migration; fix it with a new one.
 - New migrations are named by time with `supabase migration new` (ADR 0033). The numbered files `0001` to `0015` keep their names.
-- Apply migrations to the hosted Supabase project with `supabase db push --include-all`, so a file that merged late still runs (ADR 0033).
+- The hosted Supabase projects get migrations only from the `db-deploy` workflow, which runs `supabase db push --include-all`, so a file that merged late still runs (ADR 0033).
 - `supabase/seed.sql` holds synthetic data only: no real emails, names or club documents.
 
 ## Test project and intern accounts
@@ -62,7 +62,7 @@ Rules:
 The test project is a Supabase project separate from production, with synthetic data only: the files in `fixtures/public/` and test accounts (PBI-014.2). Interns (Design System and usability tests) use it at Member level, so they read ready member documents and nothing at EBMB level.
 
 - Local: `supabase db reset` adds two intern accounts from `supabase/seed.sql`, `intern1@example.test` and `intern2@example.test`, Member, consent pending. Their password is in `seed.sql` and works on local databases only.
-- Hosted (with #248): apply the migrations with `supabase db push` and without `--include-seed`, because the seed password is public in this repository. Interns are RMIT students, so an Admin invites each one with their `@rmit.edu.vn` email at Member level, from the accounts screen once #358 adds the semester field (until then, `POST /api/users` with `{name, email, role: "member", semester}`). The intern sets a password from the invitation email; no password is written down. Then upload the files in `fixtures/public/`.
+- Hosted (with #248): the `db-deploy` workflow applies the migrations (see Database migrations on hosted projects). It never passes `--include-seed`, because the seed password is public in this repository. Interns are RMIT students, so an Admin invites each one with their `@rmit.edu.vn` email at Member level, from the accounts screen once #358 adds the semester field (until then, `POST /api/users` with `{name, email, role: "member", semester}`). The intern sets a password from the invitation email; no password is written down. Then upload the files in `fixtures/public/`.
 - Check (TC2): signed in as an intern, only the ready member files from `fixtures/public/` are listed and cited.
 
 ## Vercel project settings
@@ -104,11 +104,11 @@ Expected: the four app headers plus HSTS; `/api/health` returns 200 with `"statu
 Migrations reach the hosted Supabase projects only through the `db-deploy` workflow (`.github/workflows/db-deploy.yml`, #248). Nobody runs `supabase db push` against a hosted project from a laptop, and nobody changes tables in the dashboard.
 
 What happens when a pull request that adds a file to `supabase/migrations/` merges to `main`:
-1. The `test` job links the test project, prints what it would apply (`supabase db push --remote --include-all --dry-run`), applies it (`--yes`; `--include-all` is ADR 0033), then prints `supabase migration list --remote`.
-2. If that passes, the `production` job waits. A required reviewer of the `production` environment opens the run (Actions, db-deploy), reads the test job's log, and clicks **Review deployments**, **Approve and deploy**. The same steps then run against production.
+1. The `test` job links the test project, prints what it would apply (`supabase db push --remote --include-all --dry-run`), applies it (`--yes`; `--include-all` is ADR 0033), then prints `supabase migration list --remote`. It never seeds: `supabase/seed.sql` is for local databases only.
+2. If that passes, the `production` job waits. One of the `production` environment's required reviewers, Dang Khoa (Backend 1) or Quoc Khanh (Project Leader), opens the run (Actions, db-deploy), reads the test job's log, and clicks **Review deployments**, **Approve and deploy**. The same steps then run against production.
 3. Check the last step of the production job: every file on `main` is in both the Local and the Remote column.
 
-A run can also be started by hand from `main` (Actions, db-deploy, **Run workflow**), for example after a secret changes. If a run fails, read its log and fix the cause with a new migration in a pull request (forward only).
+A run can also be started by hand from `main` (Actions, db-deploy, **Run workflow**): the first time, once the environments are set up, so each project gets every migration on `main`, and again after a secret changes. If a run fails, read its log and fix the cause with a new migration in a pull request (forward only).
 
 Setup, once, by a repository admin and a Supabase organisation owner:
 
@@ -117,7 +117,7 @@ Setup, once, by a repository admin and a Supabase organisation owner:
 | Production Supabase project | the club's Supabase organisation | separate from the test project (#104), region Singapore (`ap-southeast-1`), the closest to Vietnam; it starts empty and gets its schema only from this workflow |
 | Dashboard settings | each hosted project | sign-ups off, the club's SMTP, Site URL and redirect URLs (see #248) |
 | GitHub environment `test` | repository Settings, Environments | secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_ID` of the test project; no reviewer; deployment branches `main` only, so an unmerged migration never reaches it |
-| GitHub environment `production` | repository Settings, Environments | the same three secrets for the production project; required reviewers Backend 1 and Project Leader; deployment branches `main` only |
+| GitHub environment `production` | repository Settings, Environments | the same three secrets for the production project; required reviewers Backend 1 and Project Leader, where one approval is enough; deployment branches `main` only |
 | Vercel variables | project `finthropic`, Environment Variables | Production: the production URL, anon key and secret key. Preview keeps the test project |
 
 `SUPABASE_PROJECT_ID` is the project ref (Project Settings, General). `SUPABASE_DB_PASSWORD` is the database password set when the project was created. `SUPABASE_ACCESS_TOKEN` is a personal access token (Account, Access Tokens) of someone with production access: it can manage every project that account can reach, so rotate it when that person leaves the team. A leaked password or token is handled like any other secret (below), then replaced in the GitHub environment. No production key goes in the repository, in Preview or in a `.env.local`.
@@ -166,5 +166,5 @@ What one chunk costs in the database: the vector is 4 x 768 + 8 = 3,080 bytes; w
 
 - Vercel: the club team owns the project. Members get access through the team, never through a shared password.
 - Supabase: production access for the Project Leader and Backend 1 only; everyone else works on the test project.
-- GitHub environment `production`: the Project Leader and Backend 1 are its required reviewers, so only they can let a migration reach production. Its secrets are readable only by a job that uses the environment.
+- GitHub environment `production`: the Project Leader and Backend 1 are its required reviewers, so only they can let a migration reach production; either one can approve a run. Its secrets are readable only by a job that uses the environment.
 - Account passwords stay in the club's account document, never in the repository, issues or chat.

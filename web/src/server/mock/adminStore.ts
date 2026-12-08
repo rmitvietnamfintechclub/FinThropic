@@ -91,7 +91,16 @@ function seed(): AdminState {
     role: UserDto["role"],
     lastSignInAt: string | null,
     status: UserDto["status"] = "active",
-  ): UserDto => ({ id: crypto.randomUUID(), name, email, role, status, lastSignInAt });
+  ): UserDto => ({
+    id: crypto.randomUUID(),
+    name,
+    email,
+    role,
+    status,
+    semester: "2026C",
+    lastSignInAt,
+    createdAt: ago(120),
+  });
 
   const users = [
     ...mockAccounts().map((account) =>

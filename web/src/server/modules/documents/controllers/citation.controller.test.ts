@@ -196,7 +196,7 @@ describe("GET /api/citations/:id permissions", () => {
 
     expect(response.status).toBe(401);
     expect(response.headers.get("x-request-id")).toBe("req-401");
-    expect(await response.json()).toEqual({ error: "unauthorized", requestId: "req-401" });
+    expect(await response.json()).toEqual({ error: "unauthenticated", requestId: "req-401" });
     expect(service.open).not.toHaveBeenCalled();
   });
 

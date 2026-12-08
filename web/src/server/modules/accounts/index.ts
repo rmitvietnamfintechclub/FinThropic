@@ -1,8 +1,23 @@
 import "server-only";
+import { auditService } from "@/server/modules/audit";
+import { createUsersController } from "./controllers/users.controller";
+import { SupabaseAuthUserRepository } from "./repositories/authUser.repository";
 import { SupabaseProfileRepository } from "./repositories/profile.repository";
+import { SupabaseProfileWriter } from "./repositories/profileWriter.repository";
+import { DefaultAccountsService } from "./services/accounts.service";
 
 // The only door into the accounts module. Other modules import from here, never from inner folders.
 export type * from "./interfaces/accounts.interface";
 
 // The caller's own profile, read with their token (Row Level Security applies). The auth module uses it.
 export const profileReader = new SupabaseProfileRepository();
+
+// POST /api/users. The repositories build their admin client on each call, so importing this door
+// never needs the environment.
+export const usersController = createUsersController(
+  new DefaultAccountsService(
+    new SupabaseAuthUserRepository(),
+    new SupabaseProfileWriter(),
+    auditService,
+  ),
+);

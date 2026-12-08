@@ -7,6 +7,8 @@ import { useAuditLog } from "./hooks/useAuditLog.hook";
 import { AuditLineList } from "./sub-components/AuditLineList";
 import { ACTION_OPTIONS, ROLE_OPTIONS, TagFilter } from "./sub-components/AuditTags";
 
+const BAD_RANGE = "“To” is before “From”, so it is not applied.";
+
 // Package entry: view only. Owner: Frontend 1 in the README; #138 gives the screen to Frontend 3.
 // PBI-023.3, wireframe screen 10 (#211). Read only: nothing here changes the log. The events are a
 // line list grouped by day (React Bits Line Sidebar style), not a table.
@@ -34,7 +36,7 @@ export function AuditLog() {
         <TextField
           label="To"
           type="date"
-          invalid={screen.badRange}
+          error={screen.badRange ? BAD_RANGE : undefined}
           value={screen.filters.to}
           onChange={(event) => screen.filter({ to: event.target.value })}
         />
@@ -55,7 +57,7 @@ export function AuditLog() {
       </div>
       {screen.badRange ? (
         <p role="alert" className="text-sm text-danger">
-          “To” is before “From”, so it is not applied.
+          {BAD_RANGE}
         </p>
       ) : null}
       {screen.filtered ? (

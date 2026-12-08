@@ -345,6 +345,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | Waiting | Thought Line; the send button stops the request |
 | Cited answer | `[n]` markers in the text and navy chips with a document icon, `[n] document name, page` (or section, sheet and row, row) |
 | Markdown, wide table | the table scrolls inside its own box |
+| Code block | scrolls sideways in its own box; a copy icon ("Copy code") in its top-right corner copies only that code, with a tick for 2 seconds and the toast "Code copied."; without clipboard access an error toast asks to select and copy instead; a long line ends before the icon |
 | Not available | grey note with the reply and "Try rephrasing your question or contact a club administrator."; no chips |
 | Service error | red-bordered note, "The assistant cannot answer right now. Try again.", request id, Retry; never the not-found wording |
 | Too many questions | the wait time if known, Retry |

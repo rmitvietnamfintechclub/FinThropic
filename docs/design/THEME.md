@@ -335,6 +335,7 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 - **Gold, with ink text:** the question bubble, the open conversation, the source card, the "switched off" line and the chosen rating.
 - **Navy, buttons only:** send and stop, "New chat", and the citation chips. Chips have white text and a gold document icon, so they look pressable and differ from the gold question; a gold ring marks the open one.
 - **Red:** the border and icon of an error note, and the Delete button in its dialog. Words and an icon go with it.
+- **Code blocks:** neutral fill, 12 px radius. A quiet copy icon sits in the top-right corner, outside the scrolling part: muted ink, 44 px target, neutral hover, ink focus outline; a tick for 2 seconds after copying.
 - **Prompt Bar** (React Bits, adapted): round white box, control border, ink outline when focused.
 - **Thought Line** (React Bits, adapted): ink, no gold on white; with reduced motion nothing moves.
 - **Admin menu:** the same marker, fading and resize handle as the chat history (shared code in `common/ui/sidebar`); the admin sidebar is 256 px to 384 px.

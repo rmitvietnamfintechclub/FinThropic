@@ -72,6 +72,8 @@ def measure_file(path: Path) -> FileResult:
         chunks = chunk(path.stem, parse_any(str(path)))
     except ParserError as exc:
         return FileResult(path.name, file_type, size, 0, 0, f"failed: {exc}")
+    except Exception:  # noqa: BLE001 - the worker also marks any other failure as failed (pipeline.py)
+        return FileResult(path.name, file_type, size, 0, 0, "failed: the file could not be read")
     if not chunks:
         return FileResult(path.name, file_type, size, 0, 0, "failed: no chunk")
     text_bytes = sum(len(item.text.encode("utf-8")) for item in chunks)

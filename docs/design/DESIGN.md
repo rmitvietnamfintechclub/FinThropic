@@ -344,7 +344,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | New chat | "Ask a question about your club documents.", that answers come only from them, and a Vietnamese line |
 | Waiting | Thought Line; the send button stops the request |
 | Cited answer | `[n]` markers in the text and navy chips with a document icon, `[n] document name, page` (or section, sheet and row, row) |
-| Markdown, wide table | the table scrolls inside its own box |
+| Markdown, wide table | the table scrolls inside its own box, never the page; under it a quiet "Copy as CSV" button copies the cells as shown (header row first, markers as `[n]`), with a success or error toast. A cell that starts with `=`, `+`, `-` or `@` (and is not a plain number) gets a `'` in front in the copied CSV, so a spreadsheet does not run it as a formula |
 | Code block | scrolls sideways in its own box; a copy icon ("Copy code") in its top-right corner copies only that code, with a tick for 2 seconds and the toast "Code copied."; without clipboard access an error toast asks to select and copy instead; a long line ends before the icon |
 | Not available | grey note with the reply and "Try rephrasing your question or contact a club administrator."; no chips |
 | Service error | red-bordered note, "The assistant cannot answer right now. Try again.", request id, Retry; never the not-found wording |

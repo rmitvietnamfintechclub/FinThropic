@@ -32,7 +32,7 @@ export const ROLE_NAMES: Record<UserRoleDto, string> = {
 };
 
 const NO_FILTERS: UserFilters = { search: "", role: "", status: "", page: 1 };
-const EMPTY_FORM: CreateUserRequestDto = { name: "", email: "", role: "member" };
+const EMPTY_FORM: CreateUserRequestDto = { name: "", email: "", role: "member", semester: "" };
 
 const say = (tone: "success" | "error", title: string) =>
   toast.show({ id: "accounts", tone, title, duration: tone === "success" ? 4000 : 6000 });
@@ -53,7 +53,9 @@ export function useAccountManager() {
 
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [invalid, setInvalid] = useState<"name" | "email" | null>(null);
+  /** The field in error and what is wrong with it: shown in a toast, read out on the field. */
+  const [invalid, setInvalid] = useState<{ field: "name" | "email"; message: string } | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [saving, setSaving] = useState(false);
   const sending = useRef(false);
   /** The person chosen for a role change. */
@@ -75,14 +77,26 @@ export function useAccountManager() {
     [],
   );
 
+  function markInvalid(field: "name" | "email", message: string) {
+    setInvalid({ field, message });
+    say("error", message);
+  }
+
+  // The field in error takes the focus, so a keyboard or screen reader user lands on it.
+  useEffect(() => {
+    if (invalid) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [invalid]);
+
   async function create(event: FormEvent) {
     event.preventDefault();
     if (sending.current) return;
     const input = createUserRequestDtoSchema.safeParse(form);
     if (!input.success) {
       const field = input.error.issues[0]?.path[0] === "email" ? "email" : "name";
-      setInvalid(field);
-      return say("error", field === "email" ? "Enter a valid email address." : "Enter a name.");
+      return markInvalid(
+        field,
+        field === "email" ? "Enter a valid email address." : "Enter a name.",
+      );
     }
     sending.current = true;
     setSaving(true);
@@ -94,8 +108,7 @@ export function useAccountManager() {
     } catch (error) {
       if (leaveIfSignedOut(error)) return;
       if (error instanceof HttpError && error.status === 409) {
-        setInvalid("email");
-        say("error", "An account with this email already exists.");
+        markInvalid("email", "An account with this email already exists.");
       } else {
         say("error", "We could not create the account. Try again.");
       }
@@ -137,7 +150,9 @@ export function useAccountManager() {
       setForm((all) => ({ ...all, ...change }));
       setInvalid(null);
     },
-    invalid,
+    /** What is wrong with a field, or undefined. */
+    errorOf: (field: "name" | "email") => (invalid?.field === field ? invalid.message : undefined),
+    formRef,
     saving,
     create: (event: FormEvent) => void create(event),
 

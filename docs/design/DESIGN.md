@@ -86,13 +86,13 @@ Also design loading, empty and error states wherever a page fetches data.
 | Width | Role | Behaviour |
 | --- | --- | --- |
 | 360 px | required | One column. No horizontal page scroll. Panels become full screen. |
-| 768 px | required for chat (#118) | The answer and cited passage stay readable. |
+| 768 px | required for chat (#118) | The answer and cited passage stay readable. Chat checked on 4 December 2026. |
 | 1280 px | required | Side-by-side layouts. Content stays within a maximum width. |
 
 - **Welcome:** a short scrolling page: hero, then About (see its specification).
 - **Other guest pages:** one focused column or split, no navigation menu.
 - **Member shell:** header with the name FinThropic, history and sign-out. Chat is the main area.
-- **Citation panel:** beside the chat on desktop, full screen on phone. **Default:** side panel from 1024 px, overlay below (#210 recommends it; not yet verified at 768 px).
+- **Citation panel:** beside the chat on desktop, full screen on phone. **Default:** side panel from 1024 px, overlay below (#210 recommends it; checked at 768 px in #118).
 - **Admin shell:** side navigation from 1024 px, a menu below. **Default:** separate routes, with `/admin` opening Documents (the Project Leader decides).
 - **Admin tables on phones:** rows become stacked cards. A wide table that must stay a table scrolls inside its own box, never the page.
 
@@ -115,7 +115,7 @@ Use shadcn/ui (`base-nova`) from `web/src/common/ui/` (ADR 0006). To change one 
 | Status badge | Icon and word together: Uploading, Processing, Ready, Failed; Active, Deactivated |
 | Access level badge | Word: Member or EBMB |
 | Message after an action | **Swipe Toast** (every page): see "Toasts" below |
-| Field in error | Red border, with a description for screen readers; the words are in a toast |
+| Field in error | Red border, with a description for screen readers, and the focus moves to it; the words are in a toast |
 | Lasting page state | In the page, where it belongs: empty lists, "not available" answers, refused sources, loading |
 | Dialog and sheet | White, with shadow; focus stays inside and returns on close |
 
@@ -250,16 +250,16 @@ All messages below are toasts; there is no message box in the card.
 | State | What the person sees | Fields |
 | --- | --- | --- |
 | Empty | the form | empty |
-| Missing or malformed | "Enter an email like name@rmit.edu.vn." / "Enter your password." in one toast titled "Check your details" for **3 seconds**, or until a field changes; the red borders go with it; focus goes to the first | kept |
-| Loading | spinner on the pad, "Signing in…" under it, button disabled; fields read only | kept |
+| Missing or malformed | "Enter an email like name@rmit.edu.vn." / "Enter your password." in one toast titled "Check your details" for **3 seconds**, or until a field changes. The red borders and the same words as screen reader descriptions stay until a field changes. Focus goes to the first field in error | kept |
+| Loading | spinner on the pad, "Signing in…" under it and announced politely, button disabled; fields read only | kept |
 | Wrong details (400, 401) | "Email or password is wrong." The same for an unknown email | email kept, password cleared and focused |
 | Too many attempts (429) | "Too many attempts. Try again in N minutes." from `Retry-After`; button disabled until then. Without the header: "…in a few minutes.", button usable | email kept, password cleared |
 | Deactivated (403) | "This account is no longer active. If you think this is a mistake, contact a club admin." in an information toast | email kept, password cleared |
 | Service down (anything else, or no answer) | "Sign-in isn't available right now. Try again in a minute." | both kept |
 
-**Clearing messages:** changing either field removes field messages and server messages at once. The one exception is a timed "too many attempts" lock, whose message stays while the button is disabled. Only the missing or malformed messages also disappear after 3 seconds.
+**Clearing messages:** changing either field removes field messages and server messages at once. The one exception is a timed "too many attempts" lock, whose message stays while the button is disabled. Only the missing or malformed toast also disappears after 3 seconds; the fields stay marked.
 
-**Open:** a message that disappears after 3 seconds can be missed, especially with a screen reader or zoom. Check it in the accessibility review (#127).
+**Checked in #127:** a toast that disappears after 3 seconds can be missed with a screen reader or zoom. The error toast is announced at once (`role="alert"`) and focus moves to the first field in error, so a screen reader reads its label, "invalid" and the message. To keep the message findable after the toast goes, the red border, `aria-invalid` and the description stay on the field until a field changes. The toast itself keeps its 3 seconds and pauses on hover and focus.
 
 Success: Member and EBMB go to `/chat`, Admin to `/admin`.
 
@@ -321,7 +321,7 @@ Source: #210 items 1 to 3 and the member part of item 4; #70, #71, #118. Wirefra
 | below 640 px | full-screen drawer from "History" | full screen |
 | 640 to 1023 px | 320 px drawer | 448 px sheet over the chat |
 
-This answers the #210 open point with its recommendation (overlay below 1024 px). It has **not** been checked at 768 px yet.
+This answers the #210 open point with its recommendation (overlay below 1024 px). **Checked (#118)** at 360 by 740, 768 by 1024 and 1280 by 800: no page scrolls sideways in any state (wide table, long words, source open, history drawer, delete question, profile menu, settings), and every action works. Focus never falls to the page: closing the drawer by choosing or deleting a conversation returns it to "Open sidebar"; Retry moves it to the conversation, not the question box, so a phone keyboard does not open; a rated answer keeps it on the thumb pressed, and "Delete" keeps it while the delete runs. The inline `[n]` markers are smaller than 44 px, as text links in a sentence may be; the chip below the answer is the full-size way to open the same source.
 
 - **Left sidebar, like Claude's web app (Frontend 3):** there is no header across the page.
   - **Open (from 1024 px, 288 px wide):** logo and "FinThropic" with a close button at the top; "New chat", search and history in the middle; the profile button at the bottom.
@@ -352,6 +352,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | Broken stream | the partial text, "The connection was interrupted. This answer is incomplete.", Retry. The wireframe says the partial answer is saved; it is not, so the screen does not say so |
 | Stopped | "You stopped this answer.", Retry |
 | Switched off (404) | a note, a gold line above the box, and the box disabled |
+| Copied | a copy button before the thumbs ("Copy answer") puts the answer's Markdown on the clipboard, with a "Sources:" list under it so the [n] markers still make sense when pasted; the icon becomes a tick for 2 seconds and a toast says "Answer copied." Without clipboard access, an error toast asks to select and copy the text instead |
 | Rated | thumbs up or down, then gold on the choice and "Feedback submitted" |
 | Session ended (401) | to `/sign-in` with "Your session has ended. Sign in again." |
 
@@ -369,7 +370,7 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 
 **Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one on a gold marker with `aria-current`) and the profile button. It behaves like the chat sidebar too: the gold slides to the page just opened and the other links fade back (full ink on hover or focus); its right edge drags from 256 px up to 384 px, and dragged far to the left it fades and closes when let go. The closed icon strip keeps a plain gold current icon. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. No Chat link (open point). After signing in, and after accepting the notice, an Admin lands here.
 
-**Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
+**Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button; the item reached with the arrow keys has a ring as well as a fill. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
 
 | Screen | Route | What it has |
 | --- | --- | --- |

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Toaster } from "@/common/ui/toast/Toaster";
 import { toast, TOAST_EXIT_MS } from "@/common/ui/toast/toastStore";
@@ -59,29 +59,80 @@ describe("SignIn", () => {
     const fetchMock = answer(200, { role: "member" });
     renderSignIn();
     submit("not-an-email", "");
-    expect(screen.getByText("Enter an email like name@rmit.edu.vn.")).toBeInTheDocument();
-    expect(screen.getByText("Enter your password.")).toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(within(alert).getByText("Enter an email like name@rmit.edu.vn.")).toBeInTheDocument();
+    expect(within(alert).getByText("Enter your password.")).toBeInTheDocument();
     expect(emailField()).toHaveAttribute("aria-invalid", "true");
     expect(emailField()).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("removes the format messages after 3 seconds", () => {
+  it("removes the format toast after 3 seconds but keeps the fields marked until edited", () => {
     vi.useFakeTimers();
     try {
       renderSignIn();
       submit("not-an-email", "");
       act(() => vi.advanceTimersByTime(2999));
-      expect(screen.getByText("Enter your password.")).toBeInTheDocument();
-      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByText("Check your details")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1 + TOAST_EXIT_MS));
+      expect(screen.queryByText("Check your details")).toBeNull();
+      // A message missed in 3 seconds can still be found on the field (#127).
+      expect(emailField()).toHaveAttribute("aria-invalid", "true");
+      expect(emailField()).toHaveAccessibleDescription("Enter an email like name@rmit.edu.vn.");
+      expect(passwordField()).toHaveAttribute("aria-invalid", "true");
+      fireEvent.change(passwordField(), { target: { value: "x" } });
       expect(emailField()).not.toHaveAttribute("aria-invalid");
-      act(() => vi.advanceTimersByTime(TOAST_EXIT_MS));
-      expect(screen.queryByText("Enter your password.")).toBeNull();
-      expect(screen.queryByText("Enter an email like name@rmit.edu.vn.")).toBeNull();
-      expect(emailField()).not.toHaveAttribute("aria-invalid");
+      expect(passwordField()).not.toHaveAttribute("aria-invalid");
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("describes each field in error with the words of the toast", () => {
+    renderSignIn();
+    submit("not-an-email", "");
+    expect(emailField()).toHaveAccessibleDescription("Enter an email like name@rmit.edu.vn.");
+    expect(passwordField()).toHaveAccessibleDescription("Enter your password.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Check your details");
+  });
+
+  it("focuses the password when it is the only field in error", () => {
+    renderSignIn();
+    submit("name@example.com", "");
+    expect(emailField()).not.toHaveAttribute("aria-invalid");
+    expect(emailField()).not.toHaveAttribute("aria-describedby");
+    expect(passwordField()).toHaveAttribute("aria-invalid", "true");
+    expect(passwordField()).toHaveFocus();
+  });
+
+  it("announces the loading state and makes the fields read only", async () => {
+    let finish: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockReturnValue(new Promise<Response>((resolve) => (finish = resolve))),
+    );
+    renderSignIn();
+    submit();
+    expect(await screen.findByText("Signing in…", { selector: "[role=status]" })).toBeVisible();
+    expect(emailField()).toHaveAttribute("readonly");
+    expect(passwordField()).toHaveAttribute("readonly");
+    expect(screen.getByRole("button", { name: "Signing in" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await act(async () =>
+      finish(new Response(JSON.stringify({ role: "member" }), { status: 200 })),
+    );
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/chat"));
+  });
+
+  it("puts focus on the password after wrong details", async () => {
+    answer(401, { error: "unauthenticated" });
+    renderSignIn();
+    submit();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Email or password is wrong.");
+    expect(passwordField()).toHaveFocus();
+    expect(emailField()).not.toHaveAttribute("readonly");
   });
 
   it("removes the format messages as soon as a field changes", async () => {

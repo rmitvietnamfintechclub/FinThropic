@@ -20,6 +20,6 @@ Option 1, preset `base-nova` (Base UI primitives, neutral palette), chosen by `s
 
 ## Consequences
 - Pages and packages import UI from `@/common/ui/...`. A feature that needs a variant wraps the shared component inside its own package instead of editing `common/ui` for one screen.
-- Theme tokens are CSS variables in `src/app/globals.css`. Dark mode follows a `.dark` class. Light is the default; a signed-in person may choose dark mode and a theme colour on the chat and admin screens (ADR 0021, decided 2026-12-02).
+- Theme tokens are CSS variables in `src/app/globals.css`. Dark mode follows a `.dark` class. Light is the default; on `/chat` and `/admin` a signed-in person may choose Dark or System mode and one of four theme colours, and welcome, sign-in and consent stay light (ADR 0021, decided 2026-12-02).
 - Animated components are allowed, including on the chat screens. Each new animated block is judged on Lighthouse performance and accessibility at 360 px, bundle size and `prefers-reduced-motion` support, and the numbers go in the pull request (ADR 0021).
 - A component used by only one page lives in that page's package; `common/ui` keeps what two or more pages use (ADR 0021).

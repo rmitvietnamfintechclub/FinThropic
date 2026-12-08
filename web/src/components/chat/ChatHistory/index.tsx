@@ -39,6 +39,7 @@ export function ChatHistory({
   const toggle = useChatStore((state) => state.toggleSidebar);
   const openRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLDivElement>(null);
+  const barOpenRef = useRef<HTMLButtonElement>(null);
   const pressed = useRef(false);
 
   // The pressed button disappears, so focus moves to the one that undoes it.
@@ -57,7 +58,12 @@ export function ChatHistory({
       deleting={history.deleting}
       onCancel={history.cancelDelete}
       onConfirm={() => void history.confirmDelete()}
-      finalFocus={history.focusAfterDelete}
+      // Deleting the open conversation also closes the drawer, so its "New chat" is going too.
+      finalFocus={() =>
+        !wide && !useChatStore.getState().historyOpen
+          ? (barOpenRef.current ?? true)
+          : history.focusAfterDelete()
+      }
     />
   );
 
@@ -73,7 +79,12 @@ export function ChatHistory({
     <>
       {/* Phones and tablets. CSS decides what shows, so nothing jumps before the script runs. */}
       <header className="flex flex-none items-center justify-between border-b border-neutral-200 px-2 py-1 lg:hidden">
-        <IconButton label="Open sidebar" icon={PanelLeftOpen} onClick={() => setOpen(true)} />
+        <IconButton
+          ref={barOpenRef}
+          label="Open sidebar"
+          icon={PanelLeftOpen}
+          onClick={() => setOpen(true)}
+        />
         <IconButton label="New chat" icon={SquarePen} onClick={newChat} />
       </header>
 
@@ -111,10 +122,23 @@ export function ChatHistory({
         <ResizeHandle sidebar={sidebar} />
       </div>
 
-      <Dialog.Root open={drawerOpen} onOpenChange={setOpen}>
+      <Dialog.Root
+        open={drawerOpen}
+        onOpenChange={setOpen}
+        // A nested delete question that closes with the drawer can leave the focus on the page.
+        onOpenChangeComplete={(next) => {
+          const active = document.activeElement;
+          if (!next && (!active || active === document.body)) barOpenRef.current?.focus();
+        }}
+      >
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-          <Dialog.Popup className="fixed inset-y-0 left-0 z-40 flex w-full flex-col bg-surface text-ink shadow-2xl sm:w-80">
+          <Dialog.Popup
+            // Choosing a conversation closes the drawer from inside, so there is no trigger to
+            // return to: without this the focus falls back to the page.
+            finalFocus={barOpenRef}
+            className="fixed inset-y-0 left-0 z-40 flex w-full flex-col bg-surface text-ink shadow-2xl sm:w-80"
+          >
             <Dialog.Title className="sr-only">Chat history</Dialog.Title>
             <div className={HEAD}>
               <Brand />

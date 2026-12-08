@@ -7,6 +7,10 @@ export interface Citation {
   chunkId: string;
   documentName: string;
   page: number | null;
+  label?: string;
+  section?: string | null;
+  sheet?: string | null;
+  row?: number | null;
 }
 
 export interface ChatService {

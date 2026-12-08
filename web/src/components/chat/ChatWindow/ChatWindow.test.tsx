@@ -80,6 +80,17 @@ describe("ChatWindow", () => {
     expect(useChatStore.getState().citation).toMatchObject({ number: 1 });
   });
 
+  it("shows an answer that arrives whole at once, with its sources and no fade", async () => {
+    reply(() => json({ ...ANSWER, text: "First paragraph.\n\nLast paragraph [1]." }));
+    const { container } = render(<ChatWindow />);
+    ask("What does the team do?");
+    // The sources appear with the answer; no timer is advanced, so nothing is revealed later.
+    await screen.findByRole("list", { name: "Sources" });
+    expect(container.querySelectorAll(".chat-markdown p")[1]).toHaveTextContent("Last paragraph");
+    expect(screen.getByRole("button", { name: "Helpful answer" })).toBeInTheDocument();
+    expect(container.querySelector("[data-streaming]")).toBeNull();
+  });
+
   it("never reads the answer as HTML", async () => {
     reply(() => json({ ...ANSWER, text: '<img src=x onerror="alert(1)">' }));
     const { container } = render(<ChatWindow />);
@@ -158,6 +169,35 @@ describe("ChatWindow", () => {
     fireEvent.click(helpful);
     await screen.findByText("Feedback submitted");
     expect(helpful).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps the focus on the rating button that was pressed", async () => {
+    reply(() => json(ANSWER));
+    render(<ChatWindow />);
+    ask("Hi");
+    const helpful = await screen.findByRole("button", { name: "Helpful answer" });
+    const fetchMock = reply(() => new Response(null, { status: 204 }));
+    helpful.focus();
+    fireEvent.click(helpful);
+    await screen.findByText("Feedback submitted");
+    // A disabled button drops the focus to the page; this one only says it is done.
+    expect(helpful).not.toBeDisabled();
+    expect(helpful).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Unhelpful answer" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves the focus to the conversation when Retry is pressed", async () => {
+    reply(() => stream({ type: "delta", text: "Half an answer" }));
+    render(<ChatWindow />);
+    ask("Hi");
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    reply(() => stream({ type: "done", answer: ANSWER }));
+    retry.focus();
+    fireEvent.click(retry);
+    // The button goes away; the focus must not fall back to the page.
+    expect(screen.getByRole("list", { name: "Conversation" })).toHaveFocus();
+    await screen.findByRole("list", { name: "Sources" });
   });
 
   it("sends nothing while a saved conversation is still opening", async () => {

@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 
 const BUTTON =
-  "min-h-11 cursor-pointer rounded-full px-5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-60";
+  "min-h-11 cursor-pointer rounded-full px-5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-60 aria-disabled:cursor-default aria-disabled:opacity-60";
 
 /** A destructive action is always confirmed. Focus stays inside, and returns on closing. */
 export function DeleteDialog({
@@ -36,10 +36,13 @@ export function DeleteDialog({
             <Dialog.Close disabled={deleting} className={`${BUTTON} border border-neutral-500`}>
               Cancel
             </Dialog.Close>
+            {/* Not `disabled`: the pressed button keeps the focus while the delete runs. */}
             <button
               type="button"
-              disabled={deleting}
-              onClick={onConfirm}
+              aria-disabled={deleting}
+              onClick={() => {
+                if (!deleting) onConfirm();
+              }}
               className={`${BUTTON} bg-red-700 text-white`}
             >
               {deleting ? "Deleting…" : "Delete"}

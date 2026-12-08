@@ -37,7 +37,7 @@ Page, Component package, Hook, Service, HTTP helper, backend Route. A package ne
 
 | Layer | Folder | Rule |
 | --- | --- | --- |
-| Page | `app/(guest)`, `(member)`, `(admin)` | route groups by role; the layout checks the role on the server; the page only composes packages and shared UI |
+| Page | `app/(guest)`, `(member)`, `(admin)` | route groups by role; `proxy.ts` sends a request with no session cookie to `/sign-in` with a 307 (it only checks that the cookie is there), and the layout does the real check on the server (session, deactivated account, role); the page only composes packages and shared UI |
 | Component package | `components/<group>/<Package>/` | `index.tsx` view only, `sub-components/`, `hooks/`, `services/` (ADR 0023). The group is a business area with the same name as the backend module: `chat`, `documents`, `accounts`, `auth`, `audit` (plus `admin` for the admin shell and screens with no module yet, and `health` for the example) |
 | Hook | `hooks/use<Name>.hook.ts` | state and handlers, no JSX |
 | Service | `services/<name>.service.ts` | knows the routes, calls `utils/http.ts` with the contract schema; the response is parsed, unknown fields are dropped, a wrong type is an error |
@@ -50,7 +50,7 @@ TypeScript types are erased at build time, so a cast such as `data as Health` ch
 
 ## Local mock (temporary, ADR 0020)
 
-Until the real routes exist, `web/src/server/mock/` answers them on a developer's machine, `web/src/proxy.ts` stands in for the page guards, and the mocked route files under `app/api/` call a mock handler instead of a module controller. It is off unless `MOCK_AUTH_ENABLED=true`, and always off in production, where the mocked routes answer 404. Each real route replaces its mock; the last one removes `server/mock/`, `proxy.ts`, the `MOCK_*` settings and this section. None may remain when the pilot starts. `docs/ENDPOINTS.md` lists what is mocked.
+Until the real routes exist, `web/src/server/mock/` answers them on a developer's machine, the mock block of `web/src/proxy.ts` guards the pages in place of the route-group layouts (#126), which step aside while the mock is on, and the mocked route files under `app/api/` call a mock handler instead of a module controller. It is off unless `MOCK_AUTH_ENABLED=true`, and always off in production, where the mocked routes answer 404. Each real route replaces its mock; the last one removes `server/mock/`, the mock block of `proxy.ts`, the `MOCK_*` settings and this section. None may remain when the pilot starts. `docs/ENDPOINTS.md` lists what is mocked.
 
 ## Backend: six modules, five layers each
 

@@ -3,6 +3,12 @@ import type { CookieOptions } from "@supabase/ssr";
 
 export type Role = "member" | "ebmb" | "admin";
 
+/**
+ * The route group a page belongs to (#126): `guest` is `/sign-in`, `member` is `/chat` and
+ * `/consent`, `admin` is `/admin/*`.
+ */
+export type PageArea = "guest" | "member" | "admin";
+
 export interface Session {
   userId: string;
   role: Role;
@@ -10,13 +16,19 @@ export interface Session {
   accessToken: string;
 }
 
+/**
+ * Where a session is read from: only the headers are used. An API route passes its `Request`; a page
+ * or layout, which has no `Request`, passes `{ headers: await headers() }` (#126).
+ */
+export type SessionSource = Pick<Request, "headers">;
+
 /** The only door into the auth module. */
 export interface AuthService {
   /**
    * The caller's session, or null when the token is missing or invalid, or the account has no active profile.
    * The token comes from an `Authorization: Bearer` header if there is one, otherwise from the session cookie.
    */
-  getSession(request: Request): Promise<Session | null>;
+  getSession(request: SessionSource): Promise<Session | null>;
 }
 // The role check lives in one place, the withRole middleware, which every route uses.
 

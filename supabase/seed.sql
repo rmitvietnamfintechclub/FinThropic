@@ -33,6 +33,6 @@ select
 from auth.users as users
 where users.email in ('intern1@example.test', 'intern2@example.test');
 
-insert into public.profiles (user_id, name, email, role, status) values
-  ('10000000-0000-4000-8000-000000000001', 'Test Intern 1', 'intern1@example.test', 'member', 'active'),
-  ('10000000-0000-4000-8000-000000000002', 'Test Intern 2', 'intern2@example.test', 'member', 'active');
+insert into public.profiles (user_id, name, email, role, status, semester) values
+  ('10000000-0000-4000-8000-000000000001', 'Test Intern 1', 'intern1@example.test', 'member', 'active', '2026C'),
+  ('10000000-0000-4000-8000-000000000002', 'Test Intern 2', 'intern2@example.test', 'member', 'active', '2026C');

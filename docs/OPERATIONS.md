@@ -62,7 +62,7 @@ Rules:
 The test project is a Supabase project separate from production, with synthetic data only: the files in `fixtures/public/` and test accounts (PBI-014.2). Interns (Design System and usability tests) use it at Member level, so they read ready member documents and nothing at EBMB level.
 
 - Local: `supabase db reset` adds two intern accounts from `supabase/seed.sql`, `intern1@example.test` and `intern2@example.test`, Member, consent pending. Their password is in `seed.sql` and works on local databases only.
-- Hosted: the test project does not exist yet (dashboard settings in #248). When it does, apply the migrations with `supabase db push` and without `--include-seed`, because the seed password is public in this repository. An Admin then creates each intern's account at Member level and uploads the files in `fixtures/public/`; the passwords go in the club's account document (Access, below).
+- Hosted (with #248): apply the migrations with `supabase db push` and without `--include-seed`, because the seed password is public in this repository. Interns are RMIT students, so an Admin invites each one with their `@rmit.edu.vn` email at Member level, from the accounts screen once #358 adds the semester field (until then, `POST /api/users` with `{name, email, role: "member", semester}`). The intern sets a password from the invitation email; no password is written down. Then upload the files in `fixtures/public/`.
 - Check (TC2): signed in as an intern, only the ready member files from `fixtures/public/` are listed and cited.
 
 ## Vercel project settings

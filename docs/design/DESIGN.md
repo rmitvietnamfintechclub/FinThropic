@@ -291,12 +291,13 @@ Sources: #238 (PBI-042.4). The wireframe for these two pages was not verified (s
 | Too many requests (429) | "Too many requests. Try again in N minutes." from `Retry-After` |
 | Service down | "Password reset isn't available right now. Try again in a minute." |
 
-**Set password:** opened from the reset email (`supabase/templates/recovery.html`); built for the invitation link too. "Set a new password" for a reset link, "Set your password" for an invitation. New password with the rule under it ("At least 15 characters. A few words you will remember make a good one."), the same again, one show and hide control for both, then "Set password". Opening the page checks nothing: the server checks the link only when the password is sent, so an email scanner that opens links cannot use it up.
+**Set password:** opened from the reset email (`supabase/templates/recovery.html`); built for the invitation link too. "Set a new password" for a reset link, "Set your password" for an invitation. New password with the rule under it ("At least 15 characters. A few words you will remember make a good one."), the same again, one show and hide control for both, then "Set password". Opening the page checks nothing: the server checks the link only when the password is sent, so an email scanner that opens links cannot use it up. The page is not in the `(guest)` route group: someone signed in to another account in the same browser can still use the link.
 
 | State | What the person sees |
 | --- | --- |
 | Link missing or malformed, or refused by the server (401) | "This link doesn't work": "This link has expired or was already used. A link works once, for one hour." Then "Ask for a new link" (to `/forgot-password`); for an invitation, "Ask a club admin to send you a new invitation." instead |
-| Under 15 characters, or the two are not the same | "Use at least 15 characters." or "The two passwords are not the same." for 3 seconds; focus on that field; nothing is sent |
+| Under 15 characters, over 72 bytes, or the two are not the same | "Use at least 15 characters.", "Use a shorter password. The limit is 72 letters without marks; a letter with a mark counts as 2 or 3." or "The two passwords are not the same." for 3 seconds; focus on that field; nothing is sent |
+| Password refused by Supabase Auth (400), after the link was used | "Password refused": "This password was refused, and the link has now been used. Choose another password." Then the same "Ask for a new link" (or, for an invitation, the admin line) as above |
 | Setting | "Setting…" in the button, announced politely; the fields read only |
 | Too many attempts (429) | "Too many attempts. Try again in N minutes." |
 | Service down | "Setting a password isn't available right now. Try again in a minute." |

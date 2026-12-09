@@ -1,8 +1,13 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNT_NAME_MAX_LENGTH,
   changePasswordRequestDtoSchema,
+  countPasswordBytes,
+  countPasswordCharacters,
   createUserRequestDtoSchema,
+  NEW_PASSWORD_MAX_BYTES,
   NEW_PASSWORD_MIN_LENGTH,
   newPasswordSchema,
   userDtoSchema,
@@ -120,10 +125,17 @@ describe("userDtoSchema", () => {
   });
 });
 
-// The one password rule (#362): at least 15 characters, at most 200, nothing else.
+// The one password rule (#362): at least 15 characters and at most 72 bytes, nothing else. Both are
+// counted the way Supabase Auth counts them, so the contract never accepts a password Auth refuses.
 describe("newPasswordSchema", () => {
-  it("is 15 characters, the same number as minimum_password_length in supabase/config.toml", () => {
-    expect(NEW_PASSWORD_MIN_LENGTH).toBe(15);
+  it("uses the same minimum as minimum_password_length in supabase/config.toml", () => {
+    const config = readFileSync(
+      path.resolve(import.meta.dirname, "../../../supabase/config.toml"),
+      "utf8",
+    );
+    const fromConfig = Number(/^minimum_password_length = (\d+)$/m.exec(config)?.[1]);
+    expect(fromConfig).toBe(15);
+    expect(NEW_PASSWORD_MIN_LENGTH).toBe(fromConfig);
   });
 
   it("refuses 14 characters and accepts 15", () => {
@@ -131,9 +143,31 @@ describe("newPasswordSchema", () => {
     expect(newPasswordSchema.safeParse("a".repeat(15)).success).toBe(true);
   });
 
-  it("accepts 200 characters and refuses 201", () => {
-    expect(newPasswordSchema.safeParse("a".repeat(200)).success).toBe(true);
-    expect(newPasswordSchema.safeParse("a".repeat(201)).success).toBe(false);
+  it("counts an emoji as one character, as Supabase Auth does", () => {
+    // 8 emoji are 16 UTF-16 units but 8 characters to Auth.
+    expect(newPasswordSchema.safeParse("\u{1F600}".repeat(8)).success).toBe(false);
+    expect(newPasswordSchema.safeParse("\u{1F600}".repeat(15)).success).toBe(true);
+  });
+
+  it("accepts 72 bytes and refuses 73, because bcrypt reads only 72", () => {
+    expect(NEW_PASSWORD_MAX_BYTES).toBe(72);
+    expect(newPasswordSchema.safeParse("a".repeat(72)).success).toBe(true);
+    expect(newPasswordSchema.safeParse("a".repeat(73)).success).toBe(false);
+  });
+
+  it("refuses a Vietnamese password under 72 characters but over 72 bytes", () => {
+    const vietnamese = "Những người bạn đồng hành của câu lạc bộ thường xuyên học tập";
+    expect(countPasswordCharacters(vietnamese)).toBe(61);
+    expect(countPasswordBytes(vietnamese)).toBe(87);
+    expect(newPasswordSchema.safeParse(vietnamese).success).toBe(false);
+    const shorter = "Mùa thu Hà Nội, những con đường rợp bóng lá vàng";
+    expect(countPasswordBytes(shorter)).toBe(63);
+    expect(newPasswordSchema.safeParse(shorter).success).toBe(true);
+  });
+
+  it("refuses a long passphrase that is under 200 characters", () => {
+    const passphrase = "correct horse battery staple ".repeat(3);
+    expect(newPasswordSchema.safeParse(passphrase).success).toBe(false);
   });
 
   it("asks for no digit, capital or symbol", () => {

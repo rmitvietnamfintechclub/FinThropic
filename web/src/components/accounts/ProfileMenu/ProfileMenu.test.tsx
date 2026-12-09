@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APPEARANCE_KEY, appearanceStore } from "@/common/ui/appearance/appearanceStore";
+import { toastList } from "@/common/ui/toast/toastStore";
 import { ProfileMenu } from "./index";
 import { useProfileStore } from "./profile.store";
 
@@ -76,6 +77,21 @@ describe("ProfileMenu", () => {
     type("New password again", "different-password");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a new password is too long when it is over 72 bytes, and sends nothing", async () => {
+    await openSettings();
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    // 87 characters: the contract's 200 allows it, but Supabase Auth refuses more than 72 bytes.
+    const passphrase = "correct horse battery staple ".repeat(3);
+    type("Current password", "old-test-password");
+    type("New password", passphrase);
+    type("New password again", passphrase);
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("New password")).toHaveAttribute("aria-invalid", "true");
+    expect(toastList.get().at(-1)?.title).toMatch(/^Use a shorter password\./);
   });
 
   it("saves the chosen mode from the Appearance tab", async () => {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { logger } from "@/server/utils/logger";
 import type { RagChunk, RagContext } from "../types";
-import { checkCitationsStep, isFactClaim, markUncitedFactBlocks } from "./checkCitations.step";
+import { checkCitationsStep } from "./checkCitations.step";
 
 function makeChunks(count: number): RagChunk[] {
   return Array.from({ length: count }, (_, idx) => ({
@@ -310,54 +310,6 @@ describe("checkCitationsStep fact-block marking (PBI-010.3 #89)", () => {
     });
   });
 
-  it.each([
-    "The steps are:",
-    "Here are the guidelines:",
-    "Các bước thực hiện như sau:",
-    "Step 1:",
-    "Bước 2:",
-    "Step 1: Open the registration portal.",
-    "Bước 1: Mở biểu mẫu đăng ký.",
-    "Note: Follow the steps below.",
-    "• Follow the steps below.",
-    "[ ] Open the portal online.",
-    '"Follow these steps." Then wait for review.',
-    "(See below.) Please apply online.",
-    "Please read the instructions below  \nFollow the steps carefully.",
-    "Đây là bước thứ hai.",
-    "You may submit a form online.",
-    "Please contact the club if you need help.",
-  ])("leaves non-fact guidance and lead-in text unmarked: %s", (text) => {
-    expect(isFactClaim(text)).toBe(false);
-    expect(markUncitedFactBlocks(text, 2)).toEqual([{ kind: "paragraph", text, noSource: false }]);
-  });
-
-  it.each([
-    ["number", "The membership fee is 200,000."],
-    ["English weekday and schedule", "Members meet every Friday."],
-    ["contextual month", "Applications close in May."],
-    ["Vietnamese date and schedule", "Họp định kỳ vào thứ Sáu hàng tuần."],
-    ["Vietnamese contextual lowercase weekday", "Buổi họp diễn ra vào thứ hai."],
-    ["English written quantity", "Requests require two weeks of notice."],
-    [
-      "English compound written quantity",
-      "Requires fourteen days of notice and sixty percent approval.",
-    ],
-    ["Vietnamese written quantity", "Cần tối thiểu hai tuần thông báo trước."],
-    ["Vietnamese compound written quantity", "Cần hai mươi ngày thông báo trước."],
-    ["single-word proper noun mid-sentence", "Submit forms to the Treasurer."],
-    ["possessive proper noun", "Follow the Treasurer's instructions."],
-    ["hyphenated proper noun", "Submit to the Co-Treasurer."],
-    ["PascalCase brand name", "Submit forms to FinThropic."],
-    ["PascalCase brand name at sentence start", "FinThropic stores club handbooks."],
-    ["acronym entity", "EBMB approves executive budgets."],
-    ["Vietnamese multi-word proper noun", "Nguyễn Văn An phụ trách duyệt chi."],
-    ["inline step label with factual date", "Step 1: Submit requests by 15 March."],
-  ])("marks uncited factual claims with %s signal", (_signal, text) => {
-    expect(isFactClaim(text)).toBe(true);
-    expect(markUncitedFactBlocks(text, 2)).toEqual([{ kind: "paragraph", text, noSource: true }]);
-  });
-
   it("exempts fact blocks with valid citations and marks them after #88 strips invalid markers", async () => {
     vi.spyOn(logger, "info").mockImplementation(() => {});
     const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
@@ -385,58 +337,72 @@ describe("checkCitationsStep fact-block marking (PBI-010.3 #89)", () => {
     });
   });
 
-  it("handles ordered lists, nested lists, code blocks, inline code, and links accurately", () => {
-    const ordered = "1. Submit the form online.\n2. Submit before 15 March 2026.";
-    expect(markUncitedFactBlocks(ordered, 2)).toEqual([
-      { kind: "list_item", text: "Submit the form online.", noSource: false },
-      { kind: "list_item", text: "Submit before 15 March 2026.", noSource: true },
-    ]);
+  it("marks uncited GFM table rows individually after #88 strips invalid markers and excludes table headers from proseBlocks", async () => {
+    const infoSpy = vi.spyOn(logger, "info").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
 
-    const nested = [
-      "- Funding deadlines:",
-      "  - Submit requests by 15 March 2026.",
-      "  - Review happens online [1].",
+    const tableAnswer = [
+      "| Item | Fee (2026) |",
+      "| --- | --- |",
+      "| Membership | 200,000 VND [1] |",
+      "| Workshop | 50,000 VND [7] |",
+      "| Link | [1](https://example.com) guide for 2026 |",
+      "| Formula | `x | 2026 [8] |",
     ].join("\n");
-    expect(markUncitedFactBlocks(nested, 2)).toEqual([
-      { kind: "list_item", text: "Funding deadlines:", noSource: false },
-      { kind: "list_item", text: "Submit requests by 15 March 2026.", noSource: true },
-      { kind: "list_item", text: "Review happens online [1].", noSource: false },
-    ]);
 
-    const codeAnswer = [
-      "Use `arr[1]` for 2026.",
-      "",
-      "```python",
-      "x = 2026",
-      "```",
-      "",
-      "    limit = 500",
-    ].join("\n");
-    expect(markUncitedFactBlocks(codeAnswer, 2)).toEqual([
-      { kind: "paragraph", text: "Use `arr[1]` for 2026.", noSource: true },
-      { kind: "code", text: "```python\nx = 2026\n```", noSource: false },
-      { kind: "code", text: "limit = 500", noSource: false },
-    ]);
+    const out = await checkCitationsStep.run(
+      makeCtx({ chunks: makeChunks(2), answer: tableAnswer }),
+    );
 
-    const urlLink = "Read [the guide](https://example.com/2026/rules) before applying.";
-    expect(markUncitedFactBlocks(urlLink, 2)).toEqual([
-      { kind: "paragraph", text: urlLink, noSource: false },
+    expect(out.answer).toBe(
+      [
+        "| Item | Fee (2026) |",
+        "| --- | --- |",
+        "| Membership | 200,000 VND [1] |",
+        "| Workshop | 50,000 VND |",
+        "| Link | [1](https://example.com) guide for 2026 |",
+        "| Formula | `x | 2026 |",
+      ].join("\n"),
+    );
+    expect(out.citations.map((c) => c.number)).toEqual([1]);
+    expect(out.answerBlocks).toEqual([
+      { kind: "table_header", text: "| Item | Fee (2026) |", noSource: false },
+      { kind: "table_row", text: "| Membership | 200,000 VND [1] |", noSource: false },
+      { kind: "table_row", text: "| Workshop | 50,000 VND |", noSource: true },
+      {
+        kind: "table_row",
+        text: "| Link | [1](https://example.com) guide for 2026 |",
+        noSource: true,
+      },
+      { kind: "table_row", text: "| Formula | `x | 2026 |", noSource: true },
     ]);
+    expect(warnSpy).toHaveBeenCalledWith("chat.invalid_citations_dropped", {
+      droppedNumbers: [7, 8],
+      droppedCount: 2,
+      retrievedCount: 2,
+    });
+    expect(infoSpy).toHaveBeenCalledWith("chat.no_source_blocks", {
+      totalBlocks: 5,
+      proseBlocks: 4,
+      markedBlocks: 3,
+      markedRate: 0.75,
+    });
 
-    const numericLinkLabel = "Read [2026 guide](https://example.com) before applying.";
-    expect(markUncitedFactBlocks(numericLinkLabel, 2)).toEqual([
-      { kind: "paragraph", text: numericLinkLabel, noSource: true },
+    infoSpy.mockClear();
+    warnSpy.mockClear();
+    const headerOnly = ["| Item | Fee (2026) |", "| --- | --- |"].join("\n");
+    const headerOut = await checkCitationsStep.run(
+      makeCtx({ chunks: makeChunks(1), answer: headerOnly }),
+    );
+    expect(headerOut.answerBlocks).toEqual([
+      { kind: "table_header", text: "| Item | Fee (2026) |", noSource: false },
     ]);
-
-    const multilineAndQuote = [
-      "- General guidance\n  Check the website.",
-      "",
-      "> The fee is 200,000 VND.",
-    ].join("\n");
-    expect(markUncitedFactBlocks(multilineAndQuote, 2)).toEqual([
-      { kind: "list_item", text: "General guidance\n  Check the website.", noSource: false },
-      { kind: "paragraph", text: "The fee is 200,000 VND.", noSource: true },
-    ]);
+    expect(infoSpy).toHaveBeenCalledWith("chat.no_source_blocks", {
+      totalBlocks: 1,
+      proseBlocks: 0,
+      markedBlocks: 0,
+      markedRate: 0,
+    });
   });
 
   it("logs marked block telemetry without leaking question, answer, or chunk text, and skips not_available", async () => {

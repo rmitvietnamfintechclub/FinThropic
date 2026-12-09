@@ -154,4 +154,14 @@ describe("buildCitation (PBI-010.1 #87)", () => {
     ].join("\n");
     expect(extractCitationNumbers(text)).toEqual([3, 5]);
   });
+
+  it("aligns inline code boundaries inside GFM tables with remarkGfm", () => {
+    const table = [
+      "| Formula | Note |",
+      "| --- | --- |",
+      "| `a[5] | 200k |",
+      "| `b[4] \\| c` | Real [1] |",
+    ].join("\n");
+    expect(extractCitationNumbers(table)).toEqual([5, 1]);
+  });
 });

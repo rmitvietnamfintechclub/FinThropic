@@ -35,12 +35,13 @@ export interface RagCitation {
   row?: number | null;
 }
 
-export type AnswerBlockKind = "paragraph" | "list_item" | "heading" | "code";
+export type AnswerBlockKind =
+  "paragraph" | "list_item" | "table_header" | "table_row" | "heading" | "code";
 
 /**
  * One Markdown-aware block checked by `checkCitationsStep` (#89).
- * Fact-bearing paragraphs and list items without a valid citation carry `noSource: true`
- * and remain in the answer text (never removed).
+ * Fact-bearing paragraphs, list items, and table body rows without a valid citation carry
+ * `noSource: true` and remain in the answer text (never removed).
  */
 export interface AnswerBlock {
   kind: AnswerBlockKind;

@@ -23,7 +23,7 @@ Automatic judge resource usage across `30` answers (`94` calls, `0` parse failur
 ## Options
 
 1. **Existence check only:** keep `#88` and `#89` with zero attribution measurement in `PBI-013.2`. Avoids all judge calls, but leaves prompt changes and cross-lingual citation fidelity unmonitored.
-2. **Offline citation-support measurement + rule-based live checks only (chosen):** integrate `supportedShare` into `web/src/server/eval/` (`metrics.ts`, `rescore.ts --support-labels`, and `run.ts --judge-support`), audit representative runs offline (`~$0.02` per `30` answers), and keep `checkCitationsStep` (`#88` + `#89`) strictly rule-based on live member traffic.
+2. **Offline citation-support measurement + rule-based live checks only (chosen):** integrate `supportedShare` into `web/src/server/eval/` (`metrics.ts`, validated `rescore.ts --support-labels`, and isolated `citationSupportJudge` telemetry via `run.ts --judge-support` without mixing into hand-labelled `metrics.faithfulness`), audit representative runs offline (`~$0.02` per `30` answers), and keep `checkCitationsStep` (`#88` + `#89`) strictly rule-based on live member traffic.
 3. **Live per-sentence check in `checkCitationsStep`:** invoke an LLM judge on every cited sentence before responding to a member. Catches minor translation or scope drift (`100%` recall on `3` `partly_supported` cases), but adds `+2.0 s` mean (`+6.6 s` p95) end-to-end delay, `+$7.19` per `9,000` queries, and falsely flags `12.1%` of accurate supported sentences (`11` false positives out of `14` flags, largely isolated bullet fragments and pronoun references lacking surrounding answer context).
 
 ## Decision
@@ -33,5 +33,5 @@ Choose **Option 2 (offline measurement only)**. Do **not** add a live per-senten
 ## Consequences
 
 - **Zero live latency and cost penalty:** saves `~2.0 s` mean (`~6.6 s` p95) latency and `~$7.19` per `9,000` answered queries compared with live per-sentence checking, while avoiding false warnings on valid list-style answers.
-- **High-recall offline triage:** reviewers can run `bun run eval --judge-support` after major prompt or model updates to surface suspect sentences (`100%` recall observed in this benchmark) before manual confirmation into `support-labels.jsonl`.
+- **High-recall offline triage:** reviewers can run `bun run eval --judge-support` (stored separately in `citationSupportJudge`) after major prompt or model updates to surface suspect sentences (`100%` recall observed in this benchmark) before manual confirmation into `support-labels.jsonl`.
 - **Re-evaluation trigger:** revisit a live verification step or stricter cross-lingual generation prompt if strict unsupported share (`partly_supported + not_supported`) exceeds `10%` or outright `not_supported` citations exceed `2%` on the upcoming `70`-question EBMB evaluation set or after changing `AI_CHAT_MODEL` / `PROMPT_VERSION`.

@@ -6,11 +6,7 @@ import { parseArgs } from "node:util";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
 import { getEnv, type Env } from "@/server/config/env";
 import { PROMPT_VERSION } from "@/server/modules/chat";
-import {
-  evaluateCitationSupport,
-  extractCitedSentences,
-  type JudgeSentenceInput,
-} from "./citationSupport";
+import { evaluateCitationSupport, type JudgeSentenceInput } from "./citationSupport";
 import {
   InputError,
   checkEvalInputs,
@@ -19,9 +15,9 @@ import {
   parseJsonl,
   type EvalQuestionRow,
 } from "./inputs";
-import { computeEvalMetrics } from "./metrics";
 import { EmbeddingCache, cachedEmbedder } from "./retrieval/embeddingCache";
 import { extractiveFakeLanguageModel, runEvaluation, type EvalRunSummary } from "./runner";
+import { extractCitedSentences } from "./sentenceSplit";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const PRIVATE_DIR = resolve(REPO_ROOT, "fixtures/private/eval");
@@ -130,7 +126,7 @@ export function formatEvalTerminalReport(summary: EvalRunSummary, header: string
     `  MRR                ${metrics.ranking.mrr.toFixed(3)}`,
     `  KW zero-result     ${metrics.keywordZeroResultRate.zeroCount}/${metrics.keywordZeroResultRate.total} (${pct(metrics.keywordZeroResultRate.rate)})`,
     `  Rewrite            ${summary.rewriteEnabled ? "on" : "off"} (${summary.rewriteStats.rewrittenCount}/${summary.questionCount} rewritten, ${summary.rewriteStats.totalModelCalls} model calls: ${summary.rewriteStats.rewriteModelCalls} rewrite + ${summary.rewriteStats.generateModelCalls} generate, avg rewrite ${summary.rewriteStats.avgRewriteMs} ms, avg total ${summary.rewriteStats.avgDurationMs} ms)`,
-    `  Supported share    ${metrics.faithfulness.supportedShare === null ? "pending review (--support-labels or --judge-support)" : `${metrics.faithfulness.supportedSentences}/${metrics.faithfulness.totalCitedSentences} (${pct(metrics.faithfulness.supportedShare)})`}`,
+    `  Supported share    ${metrics.faithfulness.supportedShare === null ? "pending review (eval:rescore --support-labels)" : `${metrics.faithfulness.supportedSentences}/${metrics.faithfulness.totalCitedSentences} (${pct(metrics.faithfulness.supportedShare)})`}`,
     "",
     "Per question (IDs and numbers only)",
     `  ${"id".padEnd(14)} ${"outcome".padEnd(14)} ${"hit".padStart(4)} ${"ans".padStart(4)} ${"cite".padStart(4)} ${"fb".padStart(4)} ${"rw".padStart(3)} ${"mc".padStart(3)} ${"rwms".padStart(5)} ${"vec1".padStart(6)} ${"kw".padStart(3)}`,
@@ -206,23 +202,43 @@ async function main(): Promise<number> {
   const embedder = cachedEmbedder(adapters.embedder, adapters.embeddingModel, cache);
 
   const rewriteEnabled = !values["no-rewrite"];
-  let summary = await runEvaluation(chunks, questions, {
+  const summary = await runEvaluation(chunks, questions, {
     embedder,
     languageModel: adapters.languageModel,
     rewrite: rewriteEnabled,
   });
 
-  let citationSupportJudge: Record<string, unknown> | undefined;
+  // Judge results stay isolated in `citationSupportJudge` so automatic verdicts never overwrite
+  // hand-labelled `metrics.faithfulness.supportedShare` during `eval:compare`.
+  let citationSupportJudge:
+    | {
+        model: string;
+        answeredCount: number;
+        totalSentences: number;
+        supportedCount: number;
+        notSupportedCount: number;
+        parseFailureCount: number;
+        supportedShare: number | null;
+        totalTokens: number;
+        estimatedInputTokens: number;
+        estimatedOutputTokens: number;
+        costAtFlashLitePricesUsd: number;
+        avgTokensPerSentence: number;
+        avgTokensPerAnswer: number;
+        meanLatencyMs: number;
+        p50LatencyMs: number;
+        p95LatencyMs: number;
+        meanAnswerLatencyMs: number;
+        p95AnswerLatencyMs: number;
+      }
+    | undefined;
   if (values["judge-support"]) {
     const chunkTextById = new Map(chunks.map((chunk) => [chunk.chunkId, chunk.text]));
     const judgeInputs: JudgeSentenceInput[] = [];
-    const citedCountByQuestion = new Map<string, number>();
 
     for (const q of summary.questions) {
       if (q.outcome !== "answered") continue;
-      const extracted = extractCitedSentences(q.answer, q.retrievedChunks);
-      citedCountByQuestion.set(q.id, extracted.length);
-      for (const item of extracted) {
+      for (const item of extractCitedSentences(q.answer, q.retrievedChunks)) {
         judgeInputs.push({
           questionId: q.id,
           sentenceIndex: item.sentenceIndex,
@@ -233,33 +249,6 @@ async function main(): Promise<number> {
     }
 
     const judgeRun = await evaluateCitationSupport(adapters.languageModel, judgeInputs);
-    const byQuestion = new Map<string, { supported: number; notSupported: number }>();
-    for (const r of judgeRun.results) {
-      const counts = byQuestion.get(r.questionId) ?? { supported: 0, notSupported: 0 };
-      if (r.verdict === "supported") counts.supported += 1;
-      else counts.notSupported += 1;
-      byQuestion.set(r.questionId, counts);
-    }
-
-    const updatedQuestions = summary.questions.map((q) => {
-      const counts = byQuestion.get(q.id);
-      const cited = citedCountByQuestion.get(q.id);
-      if (!counts || cited === undefined || cited === 0) return q;
-      return {
-        ...q,
-        faithfulnessReview: {
-          citedSentences: cited,
-          supportedSentences: counts.supported,
-          partlySupportedSentences: 0,
-          notSupportedSentences: counts.notSupported,
-        },
-      };
-    });
-    summary = {
-      ...summary,
-      questions: updatedQuestions,
-      metrics: computeEvalMetrics(updatedQuestions),
-    };
     citationSupportJudge = {
       model: adapters.chatModel,
       answeredCount: judgeRun.answeredCount,
@@ -271,7 +260,7 @@ async function main(): Promise<number> {
       totalTokens: judgeRun.totalTokens,
       estimatedInputTokens: judgeRun.estimatedInputTokens,
       estimatedOutputTokens: judgeRun.estimatedOutputTokens,
-      estimatedCostUsd: judgeRun.estimatedCostUsd,
+      costAtFlashLitePricesUsd: judgeRun.costAtFlashLitePricesUsd,
       avgTokensPerSentence: judgeRun.avgTokensPerSentence,
       avgTokensPerAnswer: judgeRun.avgTokensPerAnswer,
       meanLatencyMs: judgeRun.meanLatencyMs,
@@ -308,6 +297,15 @@ async function main(): Promise<number> {
 
   const header = `Pipeline eval, mode=${values.mode} (${adapters.embeddingModel} + ${adapters.chatModel}), commit ${commit.slice(0, 12)}${dirty ? " +local changes" : ""}`;
   process.stdout.write(`${formatEvalTerminalReport(summary, header)}\n\n`);
+  if (citationSupportJudge) {
+    const judgeShare =
+      citationSupportJudge.supportedShare === null
+        ? "n/a"
+        : `${(citationSupportJudge.supportedShare * 100).toFixed(1)}%`;
+    process.stdout.write(
+      `Judge support (auto): ${citationSupportJudge.supportedCount}/${citationSupportJudge.totalSentences} (${judgeShare}; est. Flash-Lite cost $${citationSupportJudge.costAtFlashLitePricesUsd.toFixed(4)}; p95 ${citationSupportJudge.p95LatencyMs}ms)\n`,
+    );
+  }
   process.stdout.write(
     `Embeddings: ${embedder.stats.fromCache} from cache, ${embedder.stats.embedded} new\n`,
   );

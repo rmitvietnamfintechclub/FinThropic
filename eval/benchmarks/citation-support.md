@@ -14,7 +14,7 @@ Existing pipeline checks verify that every `[n]` marker points to a retrieved ch
 Sample selection (`30` answers, `94` cited sentences):
 
 - First `30` answerable tuning questions answered with at least one valid citation in `baseline-0c67938.json` (`T01` through `T32`, skipping the `2` false fallbacks `T10` and `T15`): `16` Vietnamese (`41` cited sentences) and `14` English (`53` cited sentences), averaging `3.13` cited sentences per answer (`min = 1`, `max = 11`).
-- Sentence segmentation uses `splitAnswerSentences` and `extractCitedSentences` (`web/src/server/eval/citationSupport.ts`), which keep trailing `[n]` citation markers attached to their sentence and avoid splitting on abbreviations or numbered list prefixes.
+- Sentence segmentation uses `splitAnswerSentences` and `extractCitedSentences` (`web/src/server/eval/sentenceSplit.ts`), which reuse `stripMarkdownCodeBlocks` from the `chat` module, keep trailing `[n]` citation markers attached to their sentence, and avoid splitting on abbreviations or numbered list prefixes.
 
 Hand-labelling rubric (stored per sentence in `fixtures/private/eval/tuning/support-labels.jsonl`, without copying private club text into the public repository):
 
@@ -22,7 +22,7 @@ Hand-labelling rubric (stored per sentence in `fixtures/private/eval/tuning/supp
 - `partly_supported`: the main answer aligns with the cited chunks, while one specific detail is overstated, adds an unstated section number, or mistranslates a named body.
 - `not_supported`: the core claim contradicts the cited chunks or is absent from them.
 
-Automatic judge baseline: `evaluateCitationSupport` (`web/src/server/eval/citationSupport.ts`) sends one `LanguageModel.generate` call per cited sentence with the isolated target sentence, the union of its cited passages, and strict binary attribution instructions returning JSON `{"verdict":"supported"}` or `{"verdict":"not_supported"}` (failing closed on parse errors).
+Automatic judge baseline: `evaluateCitationSupport` (`web/src/server/eval/citationSupport.ts`) sends one `LanguageModel.generate` call per cited sentence with the isolated target sentence, the union of its cited passages, and strict binary attribution instructions returning JSON `{"verdict":"supported"}` or `{"verdict":"not_supported"}` (failing closed on parse errors). When invoked with `bun run eval --judge-support`, judge telemetry (including `supportedShare` and `costAtFlashLitePricesUsd`) is stored under top-level `citationSupportJudge`, leaving hand-labelled `metrics.faithfulness.supportedShare` isolated for `eval:compare`.
 
 ## 2. Hand-Labelled Baseline Support Share
 
@@ -75,5 +75,5 @@ Pricing follows `eval/benchmarks/relevance-gate.md` (`google:gemini-3.5-flash-li
 ## 5. Conclusion
 
 1. The baseline pipeline already achieves `96.8%` strict (`100.0%` lenient) citation support across `94` sentences from `30` real-corpus answers, with `0` outright fabricated citations and `3` subtle Vietnamese translation or qualifier slips (`3.2%`).
-2. A per-sentence `google:gemini-3.5-flash-lite` judge reaches `88.3%` strict agreement (`100%` error recall on the `3` `partly_supported` cases, `0.725` kappa on Vietnamese), making it well suited as an offline triage and `supportedShare` estimator inside `bun run eval --judge-support` / `bun run eval:rescore --support-labels`.
+2. A per-sentence `google:gemini-3.5-flash-lite` judge reaches `88.3%` strict agreement (`100%` error recall on the `3` `partly_supported` cases, `0.725` kappa on Vietnamese), making it well suited as an offline triage and estimator signal under `citationSupportJudge` (`bun run eval --judge-support`) alongside validated hand labels in `bun run eval:rescore --support-labels`.
 3. Running that per-sentence judge live in the member chat path would add `+2.0 s` mean (`+6.6 s` p95) latency and `$7.19` per `9,000` queries while introducing a `12.1%` false-alarm rate against accurate answers (`21.4%` precision), so live checks remain out of the request path under ADR `0034`.

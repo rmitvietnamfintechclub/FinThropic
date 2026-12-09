@@ -5,7 +5,7 @@ import {
   MERGED_CONTEXT_LIMIT,
   extractCitationNumbers,
 } from "@/server/modules/chat";
-import { splitAnswerSentences } from "./citationSupport";
+import { splitAnswerSentences } from "./sentenceSplit";
 import { rankingMetrics, type RankingMetrics } from "./retrieval/metrics";
 import { foldDiacritics } from "./text";
 
@@ -28,7 +28,7 @@ export { extractCitationNumbers };
 export interface FaithfulnessReview {
   /** Number of `[n]`-cited sentences/claims emitted in `answer`. */
   citedSentences: number;
-  /** Manually or judge-verified count of cited sentences fully supported by their cited chunk(s). */
+  /** Manually verified count of cited sentences fully supported by their cited chunk(s). */
   supportedSentences: number | null;
   partlySupportedSentences?: number;
   notSupportedSentences?: number;

@@ -3,8 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { parseSupportLabels, type SupportLabelRow } from "./citationSupport";
 import { rescoreEvalPayload, type EvalMetricsReport, type RescorableQuestion } from "./metrics";
+import { extractCitedSentences } from "./sentenceSplit";
+import { parseSupportLabels, type SupportLabelRow } from "./supportLabels";
 
 const rescorableQuestionSchema = z.looseObject({
   id: z.string(),
@@ -62,16 +63,57 @@ function applySupportLabels(
     else byQuestion.set(row.questionId, [row]);
   }
 
+  const questionIds = new Set(questions.map((question) => question.id));
+  for (const questionId of byQuestion.keys()) {
+    if (!questionIds.has(questionId)) {
+      throw new Error(
+        `Support labels reference unknown questionId "${questionId}" not found in eval result`,
+      );
+    }
+  }
+
   return questions.map((question) => {
     const qLabels = byQuestion.get(question.id);
     if (!qLabels || qLabels.length === 0) return question;
-    const supported = qLabels.filter((r) => r.label === "supported").length;
-    const partlySupported = qLabels.filter((r) => r.label === "partly_supported").length;
-    const notSupported = qLabels.filter((r) => r.label === "not_supported").length;
+
+    const extracted =
+      question.outcome === "answered"
+        ? extractCitedSentences(question.answer, question.retrievedChunks)
+        : [];
+    const sortedLabels = [...qLabels].sort((a, b) => a.sentenceIndex - b.sentenceIndex);
+    if (sortedLabels.length !== extracted.length) {
+      throw new Error(
+        `Support label count mismatch for ${question.id}: expected ${extracted.length} cited sentences, found ${sortedLabels.length}`,
+      );
+    }
+    for (let i = 0; i < extracted.length; i++) {
+      const label = sortedLabels[i];
+      const expected = extracted[i];
+      if (label.sentenceIndex !== i) {
+        throw new Error(
+          `Support label sentenceIndex mismatch for ${question.id}: expected ${i}, found ${label.sentenceIndex}`,
+        );
+      }
+      if (label.sentence.trim() !== expected.sentence.trim()) {
+        throw new Error(`Support label sentence text mismatch for ${question.id}#${i}`);
+      }
+      if (
+        label.citationNumbers.length !== expected.citationNumbers.length ||
+        label.citationNumbers.some((n, idx) => n !== expected.citationNumbers[idx]) ||
+        label.chunkIds.length !== expected.chunkIds.length ||
+        label.chunkIds.some((id, idx) => id !== expected.chunkIds[idx])
+      ) {
+        throw new Error(`Support label cited chunk mismatch for ${question.id}#${i}`);
+      }
+    }
+
+    const supported = sortedLabels.filter((r) => r.label === "supported").length;
+    const partlySupported = sortedLabels.filter((r) => r.label === "partly_supported").length;
+    const notSupported = sortedLabels.filter((r) => r.label === "not_supported").length;
     return {
       ...question,
       faithfulnessReview: {
-        citedSentences: qLabels.length,
+        citedSentences: extracted.length,
         supportedSentences: supported,
         partlySupportedSentences: partlySupported,
         notSupportedSentences: notSupported,

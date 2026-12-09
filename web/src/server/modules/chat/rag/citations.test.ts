@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCitation, extractCitationNumbers } from "./citations";
+import { buildCitation, extractCitationNumbers, stripMarkdownCodeBlocks } from "./citations";
 
 describe("buildCitation (PBI-010.1 #87)", () => {
   it("AC1 TC1: builds a PDF citation with page and label", () => {
@@ -153,5 +153,21 @@ describe("buildCitation (PBI-010.1 #87)", () => {
       "See [5].",
     ].join("\n");
     expect(extractCitationNumbers(text)).toEqual([3, 5]);
+  });
+
+  it("stripMarkdownCodeBlocks removes fenced and indented code blocks while keeping inline code", () => {
+    const text = [
+      "Use `values[1]` in the sheet [3].",
+      "```python",
+      "x = arr[4]",
+      "```",
+      "",
+      "    total = cells[6]",
+      "",
+      "See [5].",
+    ].join("\n");
+    expect(stripMarkdownCodeBlocks(text)).toBe(
+      "Use `values[1]` in the sheet [3].\n\n\n\n\n\n\nSee [5].",
+    );
   });
 });

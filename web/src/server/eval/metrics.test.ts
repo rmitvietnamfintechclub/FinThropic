@@ -600,6 +600,100 @@ describe("eval metrics (PBI-013.2)", () => {
         "Test header",
       );
       expect(report).toContain("Supported share    1/2 (50.0%)");
+
+      const writeBadLabelsAndRescore = (labelRows: unknown[]) => {
+        writeFileSync(labelsFile, labelRows.map((row) => JSON.stringify(row)).join("\n"));
+        return rescoreResultFile(resultFile, undefined, { supportLabelsPath: labelsFile });
+      };
+
+      expect(() =>
+        writeBadLabelsAndRescore([
+          {
+            questionId: "q-missing",
+            sentenceIndex: 0,
+            sentence: "Fee is 50,000 VND [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+        ]),
+      ).toThrow('unknown questionId "q-missing"');
+
+      expect(() =>
+        writeBadLabelsAndRescore([
+          {
+            questionId: "q-1",
+            sentenceIndex: 0,
+            sentence: "Fee is 50,000 VND [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+        ]),
+      ).toThrow("count mismatch for q-1: expected 2 cited sentences, found 1");
+
+      expect(() =>
+        writeBadLabelsAndRescore([
+          {
+            questionId: "q-1",
+            sentenceIndex: 0,
+            sentence: "Fee is 50,000 VND [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+          {
+            questionId: "q-1",
+            sentenceIndex: 2,
+            sentence: "Refunds take 5 days [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+        ]),
+      ).toThrow("sentenceIndex mismatch for q-1: expected 1, found 2");
+
+      expect(() =>
+        writeBadLabelsAndRescore([
+          {
+            questionId: "q-1",
+            sentenceIndex: 0,
+            sentence: "Edited sentence text [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+          {
+            questionId: "q-1",
+            sentenceIndex: 1,
+            sentence: "Refunds take 5 days [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+        ]),
+      ).toThrow("sentence text mismatch for q-1#0");
+
+      expect(() =>
+        writeBadLabelsAndRescore([
+          {
+            questionId: "q-1",
+            sentenceIndex: 0,
+            sentence: "Fee is 50,000 VND [1].",
+            citationNumbers: [1],
+            chunkIds: ["stale-chunk"],
+            label: "supported",
+          },
+          {
+            questionId: "q-1",
+            sentenceIndex: 1,
+            sentence: "Refunds take 5 days [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+        ]),
+      ).toThrow("cited chunk mismatch for q-1#0");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

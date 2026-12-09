@@ -7,7 +7,9 @@ export const metadata: Metadata = { title: "Set password | FinThropic" };
 /** The first value of a query parameter, if any. */
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-// Guest area: no session needed (#238). Opened from the link in a reset email
+// No session needed, and none checked (#238): this page is outside the (guest) route group on
+// purpose, so a browser signed in to another account can still use a link meant for this one. The
+// proxy does not guard it either. Opened from the link in a reset email
 // (supabase/templates/recovery.html) or an invitation. The page passes the link's `token_hash` and
 // `type` on as they are; the package checks them, and the server checks the token with Supabase
 // Auth only when the new password is sent.

@@ -1,5 +1,7 @@
 import "server-only";
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
+import { gfmTable } from "micromark-extension-gfm-table";
 import type { RagChunk, RagCitation } from "./types";
 
 /**
@@ -34,8 +36,19 @@ interface MdastNodeLike {
   children?: unknown[];
 }
 
+/**
+ * Parse Markdown using CommonMark plus GFM tables so code-span boundaries and GFM table cells match
+ * `react-markdown` with `remarkGfm` across `#88` and `#89`.
+ */
+export function parseGfmMarkdown(text: string) {
+  return fromMarkdown(text, {
+    extensions: [gfmTable()],
+    mdastExtensions: [gfmTableFromMarkdown()],
+  });
+}
+
 function collectCodeRanges(text: string): { start: number; end: number }[] {
-  const tree = fromMarkdown(text);
+  const tree = parseGfmMarkdown(text);
   const ranges: { start: number; end: number }[] = [];
 
   const visit = (node: MdastNodeLike) => {

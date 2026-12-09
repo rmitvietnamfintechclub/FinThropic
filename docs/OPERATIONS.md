@@ -25,7 +25,6 @@ Set by hand in the dashboard of each hosted project (test and production). `supa
 | Setting | Dashboard | Value | Why |
 | --- | --- | --- | --- |
 | Allow new users to sign up | Authentication, Sign In / Providers | **Off** | Accounts are created by an Admin only (PBI-015). With it on, anyone with the public anon key could create an auth user; such a user has no profile and gets 401, but should not exist. Admin invitations still work. |
-| Minimum password length and password requirements | Authentication, Sign In / Providers, Email | **15**; requirements: none | The one password rule (#362, NIST SP 800-63B-4): the same number as `minimum_password_length` in `supabase/config.toml` and `NEW_PASSWORD_MIN_LENGTH` in `web/src/contracts/accounts.dto.ts`, so a page never accepts a password that Auth then refuses. Length is the only rule: no "one digit, one capital". |
 | SMTP | Authentication, Emails, SMTP Settings | the club's email provider | Each account an Admin creates sends an invitation email (`POST /api/users`). The built-in email service sends only a few emails an hour, so account creation fails (500, and the account is undone) after the first few. |
 | Site URL and redirect URLs | Authentication, URL Configuration | the deployment's URL | The invitation link leads there. The page where an invited person sets a password is #107 and #238. |
 

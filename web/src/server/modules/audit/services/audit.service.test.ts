@@ -80,13 +80,25 @@ describe("DefaultAuditService.list", () => {
     expect(filters[0]?.actorName).toBe("An");
   });
 
-  it("covers whole days in UTC, the to day included", async () => {
+  it("covers whole days in Vietnam time (UTC+7), the to day included", async () => {
     const { repository, filters } = fakeRepository();
     await new DefaultAuditService(repository).list(query({ from: "2026-12-01", to: "2026-12-31" }));
     expect(filters[0]).toMatchObject({
-      since: "2026-12-01T00:00:00.000Z",
-      before: "2027-01-01T00:00:00.000Z",
+      since: "2026-11-30T17:00:00.000Z",
+      before: "2026-12-31T17:00:00.000Z",
     });
+  });
+
+  it("puts an event at 03:00 on 8 Dec in Vietnam under 8 Dec, as the screen shows it", async () => {
+    const { repository, filters } = fakeRepository();
+    await new DefaultAuditService(repository).list(query({ from: "2026-12-08", to: "2026-12-08" }));
+    // Stored as 20:00 UTC on 7 Dec.
+    const event = "2026-12-07T20:00:00.000Z";
+    const { since, before } = filters[0] ?? {};
+    expect(since! <= event && event < before!).toBe(true);
+    // 23:59 on 7 Dec in Vietnam is the day before, and 00:00 on 9 Dec the day after.
+    expect("2026-12-07T16:59:00.000Z" < since!).toBe(true);
+    expect("2026-12-08T17:00:00.000Z" >= before!).toBe(true);
   });
 
   it("returns the page it was asked for with the repository's total", async () => {

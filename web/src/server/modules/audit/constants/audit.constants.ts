@@ -32,5 +32,11 @@ export const AUDIT_ACTION_NAMES_BY_KEY = {
 /** Actions on an account store the account's user id as their target. */
 export const ACCOUNT_ACTION_PREFIX = "account.";
 
+/**
+ * The club's time zone as an offset: Vietnam, UTC+7, with no daylight saving. The audit screen groups
+ * events by the viewer's local day, so the date filter's days start at midnight here, not in UTC.
+ */
+export const CLUB_UTC_OFFSET = "+07:00";
+
 /** The metadata key that lists every file of a batch upload. */
 export const AUDIT_FILES_KEY = "files";

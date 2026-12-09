@@ -1,6 +1,6 @@
 import "server-only";
 import type { AuditQueryDto } from "@/contracts/audit.dto";
-import { AUDIT_ACTION_NAMES_BY_KEY } from "../constants/audit.constants";
+import { AUDIT_ACTION_NAMES_BY_KEY, CLUB_UTC_OFFSET } from "../constants/audit.constants";
 import type {
   AuditEvent,
   AuditLogReader,
@@ -14,13 +14,14 @@ const KEY_BY_NAME = new Map<string, string>(
   Object.entries(AUDIT_ACTION_NAMES_BY_KEY).map(([key, name]) => [name, key]),
 );
 
-/** Midnight UTC of a "2026-12-08" day; the screen's date filter covers whole days in UTC. */
-const startOf = (day: string) => new Date(`${day}T00:00:00.000Z`);
+/** The instant a "2026-12-08" day starts in Vietnam, as ISO 8601 in UTC ("2026-12-07T17:00:00.000Z"). */
+const startOf = (day: string) => new Date(`${day}T00:00:00.000${CLUB_UTC_OFFSET}`).toISOString();
 
-function dayAfter(day: string): string {
-  const next = startOf(day);
-  next.setUTCDate(next.getUTCDate() + 1);
-  return next.toISOString();
+/** The day after a "2026-12-08" day, in the same form ("2026-12-09"). Counted on the calendar only. */
+function nextDay(day: string): string {
+  const date = new Date(`${day}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
 }
 
 // Service: writes one event per sensitive action, and reads the log for the Admin screen.
@@ -38,9 +39,10 @@ export class DefaultAuditService implements AuditService, AuditLogReader {
       // A name the log does not know is looked up as typed, so it simply finds nothing.
       action: query.action ? (KEY_BY_NAME.get(query.action) ?? query.action) : null,
       role: query.role || null,
-      since: query.from ? startOf(query.from).toISOString() : null,
+      // Whole days in Vietnam, as the screen shows them.
+      since: query.from ? startOf(query.from) : null,
       // "to" is inclusive: every event before the next day starts.
-      before: query.to ? dayAfter(query.to) : null,
+      before: query.to ? startOf(nextDay(query.to)) : null,
       page: query.page,
       pageSize: query.pageSize,
     });

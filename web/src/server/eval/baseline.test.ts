@@ -209,4 +209,33 @@ describe("eval baseline (#120)", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("preserves extended faithfulness breakdown fields including supportedShare", () => {
+    const base = makePipelineResult();
+    const raw = makePipelineResult({
+      metrics: {
+        ...base.metrics,
+        faithfulness: {
+          reviewedAnswers: 2,
+          totalCitedSentences: 5,
+          supportedSentences: 4,
+          partlySupportedSentences: 1,
+          notSupportedSentences: 0,
+          supportedShare: 0.8,
+          score: 0.8,
+        },
+      },
+    });
+
+    const baseline = buildBaseline(raw);
+    expect(baseline.metrics.faithfulness).toEqual({
+      reviewedAnswers: 2,
+      totalCitedSentences: 5,
+      supportedSentences: 4,
+      partlySupportedSentences: 1,
+      notSupportedSentences: 0,
+      supportedShare: 0.8,
+      score: 0.8,
+    });
+  });
 });

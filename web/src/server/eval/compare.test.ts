@@ -109,6 +109,7 @@ describe("eval compare (#102)", () => {
           reviewedAnswers: 2,
           totalCitedSentences: 5,
           supportedSentences: 4,
+          supportedShare: 0.8,
           score: 0.8,
         },
       },

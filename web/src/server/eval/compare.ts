@@ -617,8 +617,10 @@ export function compareRuns(
     ),
   ];
 
-  const baseFaith = base.metrics.faithfulness?.score ?? null;
-  const candFaith = candidate.metrics.faithfulness?.score ?? null;
+  const baseFaith =
+    base.metrics.faithfulness?.supportedShare ?? base.metrics.faithfulness?.score ?? null;
+  const candFaith =
+    candidate.metrics.faithfulness?.supportedShare ?? candidate.metrics.faithfulness?.score ?? null;
   if (baseFaith !== null || candFaith !== null) {
     rows.push(
       proportionRow(

@@ -12,6 +12,7 @@ import {
   type MetricInputs,
 } from "./metrics";
 import { rescoreResultFile } from "./rescore";
+import { formatEvalTerminalReport } from "./run";
 
 function makeItem(overrides: Partial<MetricInputs> = {}): MetricInputs {
   return {
@@ -465,6 +466,7 @@ describe("eval metrics (PBI-013.2)", () => {
         reviewedAnswers: 2,
         totalCitedSentences: 5,
         supportedSentences: 3,
+        supportedShare: 0.6,
         score: 0.6,
       });
     } finally {
@@ -496,6 +498,7 @@ describe("eval metrics (PBI-013.2)", () => {
       reviewedAnswers: 0,
       totalCitedSentences: 0,
       supportedSentences: 0,
+      supportedShare: null,
       score: null,
     });
 
@@ -507,7 +510,98 @@ describe("eval metrics (PBI-013.2)", () => {
       reviewedAnswers: 2,
       totalCitedSentences: 5,
       supportedSentences: 4,
+      supportedShare: 0.8,
       score: 0.8,
     });
+  });
+
+  it("rescores from a support-labels.jsonl file and prints Supported share in eval report output", () => {
+    const dir = mkdtempSync(join(tmpdir(), "eval-support-labels-"));
+    try {
+      const resultFile = join(dir, "run.json");
+      const labelsFile = join(dir, "support-labels.jsonl");
+      const q1 = makeItem({
+        id: "q-1",
+        answer: "Fee is 50,000 VND [1]. Refunds take 5 days [1].",
+        faithfulnessReview: { citedSentences: 2, supportedSentences: null },
+      });
+      const initial = {
+        kind: "pipeline-eval",
+        commit: "abc123",
+        dirty: false,
+        promptVersion: "answer-v1",
+        metrics: computeEvalMetrics([q1]),
+        questions: [
+          {
+            ...q1,
+            scores: {
+              answerCorrect: true,
+              citationValid: true,
+              citesGold: true,
+              fallbackCorrect: null,
+            },
+          },
+        ],
+      };
+      writeFileSync(resultFile, JSON.stringify(initial, null, 2));
+      writeFileSync(
+        labelsFile,
+        [
+          JSON.stringify({
+            questionId: "q-1",
+            sentenceIndex: 0,
+            sentence: "Fee is 50,000 VND [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          }),
+          JSON.stringify({
+            questionId: "q-1",
+            sentenceIndex: 1,
+            sentence: "Refunds take 5 days [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "partly_supported",
+          }),
+        ].join("\n"),
+      );
+
+      const updated = rescoreResultFile(resultFile, undefined, { supportLabelsPath: labelsFile });
+      expect(updated.metrics.faithfulness).toEqual({
+        reviewedAnswers: 1,
+        totalCitedSentences: 2,
+        supportedSentences: 1,
+        partlySupportedSentences: 1,
+        notSupportedSentences: 0,
+        supportedShare: 0.5,
+        score: 0.5,
+      });
+
+      const report = formatEvalTerminalReport(
+        {
+          chunkCount: 1,
+          questionCount: 1,
+          answerableCount: 1,
+          noAnswerCount: 0,
+          rewriteEnabled: true,
+          rewriteStats: {
+            rewrittenCount: 0,
+            totalModelCalls: 1,
+            rewriteModelCalls: 0,
+            generateModelCalls: 1,
+            totalRewriteMs: 0,
+            avgRewriteMs: 0,
+            totalDurationMs: 10,
+            avgDurationMs: 10,
+          },
+          metrics: updated.metrics,
+          questions: [],
+        },
+        "Test header",
+      );
+      expect(report).toContain("Supported share    1/2 (50.0%)");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

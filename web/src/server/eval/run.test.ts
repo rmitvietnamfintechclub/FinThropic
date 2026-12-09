@@ -116,4 +116,51 @@ describe("eval CLI config checks", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 20_000);
+
+  it("supports --judge-support to populate supportedShare and aggregate judge telemetry", () => {
+    const dir = mkdtempSync(join(tmpdir(), "eval-cli-judge-support-"));
+    try {
+      const outPath = join(dir, "out.json");
+      const result = spawnSync(
+        "bun",
+        [
+          "--no-env-file",
+          "--conditions=react-server",
+          "src/server/eval/run.ts",
+          "--chunks",
+          "src/server/eval/example/chunks.jsonl",
+          "--questions",
+          "src/server/eval/example/questions.jsonl",
+          "--mode",
+          "fake",
+          "--no-cache",
+          "--judge-support",
+          "--out",
+          outPath,
+        ],
+        {
+          cwd: WEB_DIR,
+          encoding: "utf8",
+          env: {
+            PATH: process.env.PATH ?? "",
+            HOME: process.env.HOME ?? "",
+            NODE_ENV: "test",
+          },
+        },
+      );
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("Supported share");
+      const saved = JSON.parse(readFileSync(outPath, "utf8")) as {
+        metrics: { faithfulness: { supportedShare: number | null; reviewedAnswers: number } };
+        citationSupportJudge?: { totalSentences: number };
+      };
+      expect(saved.citationSupportJudge).toBeDefined();
+      expect(saved.citationSupportJudge?.totalSentences).toBeGreaterThanOrEqual(1);
+      expect(saved.metrics.faithfulness.reviewedAnswers).toBeGreaterThanOrEqual(1);
+      expect(saved.metrics.faithfulness.supportedShare).not.toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20_000);
 });

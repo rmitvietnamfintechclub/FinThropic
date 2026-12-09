@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 import type { AuditQueryDto } from "@/contracts/audit.dto";
 import type { AuthedContext } from "@/server/middlewares/withAuth";
+import { withErrorHandler } from "@/server/middlewares/withErrorHandler";
 import { REMOVED_ACCOUNT } from "../dtos/audit.dto";
 import type { AuditLogReader, StoredAuditEvent } from "../interfaces/audit.interface";
 import { createAuditController } from "./audit.controller";
@@ -153,5 +154,24 @@ describe("audit controller: the page", () => {
   it("shows an action it does not know by its key", async () => {
     const { body } = await list([stored({ action: "document.rename" })]);
     expect(body.items[0].action).toBe("document.rename");
+  });
+
+  it("answers 500 and logs the field, never the value, when a stored event breaks the contract", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { reader } = fakeReader([
+      stored({ actorRole: "owner" as StoredAuditEvent["actorRole"] }),
+    ]);
+    // The route's outer wrapper; withAuth and withRole are left out, as the session is given.
+    const route = withErrorHandler((request, { requestId }) =>
+      createAuditController(reader).list(request, { ...context, requestId }),
+    );
+    const response = await route(new Request("http://localhost/api/audit"));
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({ error: "internal_error" });
+    const line = JSON.stringify(logged.mock.calls);
+    expect(line).toContain("audit event breaks the contract at: actorRole");
+    expect(line).not.toContain("owner");
+    expect(line).not.toContain("Sample Admin");
+    logged.mockRestore();
   });
 });

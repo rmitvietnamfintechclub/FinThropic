@@ -9,6 +9,8 @@ interface Options {
   /** False: Auth refuses the link. */
   linkValid?: boolean;
   setError?: Error;
+  /** True: Auth will not take the password. */
+  refused?: boolean;
   endError?: Error;
 }
 
@@ -27,6 +29,7 @@ function setup(options: Options = {}) {
         setPassword: async (password) => {
           calls.push(`set ${password}`);
           if (options.setError) throw options.setError;
+          return options.refused ? "refused" : "set";
         },
         endAllSessions: async () => {
           calls.push("end all sessions");
@@ -80,6 +83,14 @@ describe("DefaultPasswordService.setPassword", () => {
     const { service, calls } = setup({ linkValid: false });
     await expect(service.setPassword(link, "a new password of 15+")).resolves.toBe("invalid_link");
     expect(calls).toEqual(["open recovery hash-1"]);
+  });
+
+  it("is password_refused, and ends no sessions, when Auth will not take the password", async () => {
+    const { service, calls } = setup({ refused: true });
+    await expect(service.setPassword(link, "a new password of 15+")).resolves.toBe(
+      "password_refused",
+    );
+    expect(calls).toEqual(["open recovery hash-1", "set a new password of 15+"]);
   });
 
   it("fails, and ends no sessions, when the password cannot be set", async () => {

@@ -2,7 +2,11 @@
 // Server code: the default browser-like environment hides some headers, as a browser does.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { withErrorHandler } from "@/server/middlewares/withErrorHandler";
-import type { PasswordRepository, PasswordService } from "../interfaces/auth.interface";
+import type {
+  PasswordRepository,
+  PasswordService,
+  SetPasswordResult,
+} from "../interfaces/auth.interface";
 import { DefaultPasswordService } from "../services/password.service";
 import { createPasswordController } from "./password.controller";
 
@@ -90,7 +94,7 @@ describe("POST /api/auth/forgot-password controller", () => {
 });
 
 describe("POST /api/auth/set-password controller", () => {
-  function handlerWith(result: "set" | "invalid_link") {
+  function handlerWith(result: SetPasswordResult) {
     const service: PasswordService = {
       requestReset: vi.fn(),
       setPassword: vi.fn(async () => result),
@@ -122,8 +126,16 @@ describe("POST /api/auth/set-password controller", () => {
     await expect(response.json()).resolves.toEqual({ error: "unauthenticated", requestId: "r1" });
   });
 
+  it("answers 400 password_refused when Auth will not take the password", async () => {
+    const { setPassword } = handlerWith("password_refused");
+    const response = await setPassword(post("/api/auth/set-password", body));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "password_refused", requestId: "r1" });
+  });
+
   it.each([
     ["a password of 14 characters", { ...body, password: "x".repeat(14) }],
+    ["a password over 72 bytes", { ...body, password: "x".repeat(73) }],
     ["a link type that is not reset or invitation", { ...body, type: "magiclink" }],
     ["no token", { type: "recovery", password: PASSWORD }],
   ])("answers 400 invalid_request for %s, and never checks the link", async (_case, sent) => {

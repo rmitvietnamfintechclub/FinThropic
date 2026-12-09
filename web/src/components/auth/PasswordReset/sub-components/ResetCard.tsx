@@ -21,6 +21,7 @@ export const TITLES = {
   setNew: title("Set a new", "password"),
   setFirst: title("Set your", "password"),
   link: title("This link", "doesn't work"),
+  refused: title("Password", "refused"),
   done: title("Password", "set"),
 };
 

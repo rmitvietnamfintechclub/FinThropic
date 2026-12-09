@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { toast } from "@/common/ui/toast/toastStore";
-import { newPasswordSchema, NEW_PASSWORD_MIN_LENGTH } from "@/contracts/accounts.dto";
+import {
+  countPasswordCharacters,
+  newPasswordSchema,
+  NEW_PASSWORD_MIN_LENGTH,
+} from "@/contracts/accounts.dto";
 import { setPasswordRequestDtoSchema, type SetPasswordRequestDto } from "@/contracts/auth.dto";
 import { FIELD_MESSAGES, setProblemFrom } from "../passwordReset.messages";
 import { setPassword } from "../services/passwordReset.service";
@@ -26,9 +30,10 @@ function readLink(tokenHash: string | undefined, type: string | undefined): Link
 
 /**
  * `form`: choosing a password. `link`: the link cannot be used (missing, malformed, expired or used).
+ * `refused`: Supabase Auth would not take the password, and the link is used up.
  * `done`: the password is set and every session has ended.
  */
-export type SetPasswordStage = "form" | "link" | "done";
+export type SetPasswordStage = "form" | "link" | "refused" | "done";
 
 export function useSetPassword({ tokenHash, type }: { tokenHash?: string; type?: string }) {
   const [link] = useState(() => readLink(tokenHash, type));
@@ -56,7 +61,7 @@ export function useSetPassword({ tokenHash, type }: { tokenHash?: string; type?:
     if (!newPasswordSchema.safeParse(password).success) {
       return {
         password:
-          password.length < NEW_PASSWORD_MIN_LENGTH
+          countPasswordCharacters(password) < NEW_PASSWORD_MIN_LENGTH
             ? FIELD_MESSAGES.passwordLength
             : FIELD_MESSAGES.passwordTooLong,
       };
@@ -92,8 +97,10 @@ export function useSetPassword({ tokenHash, type }: { tokenHash?: string; type?:
       setStage("done");
     } catch (error) {
       const problem = setProblemFrom(error);
-      if (problem.kind === "link") {
-        setStage("link");
+      if (problem.kind === "link" || problem.kind === "refused") {
+        setPasswordValue("");
+        setAgain("");
+        setStage(problem.kind);
       } else {
         toast.show({ id: TOAST_ID, tone: "error", title: problem.message, duration: 0 });
       }

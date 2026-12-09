@@ -15,6 +15,12 @@ function isRefusal(error: { status?: number }): boolean {
   return status >= 400 && status < 500 && status !== 429;
 }
 
+/**
+ * Auth's answers when it will not take a new password: `weak_password` (under its minimum length or
+ * requirements, or a leaked password on plans that check) and `validation_failed` (over 72 bytes).
+ */
+const PASSWORD_REFUSALS = new Set(["weak_password", "validation_failed"]);
+
 function errorText(error: { status?: number; code?: string; message: string }): string {
   return `${error.status ?? "no status"} ${error.code ?? error.message}`;
 }
@@ -55,9 +61,10 @@ export class SupabasePasswordRepository implements PasswordRepository {
       setPassword: async (password) => {
         const { error: updateError } = await client.auth.updateUser({ password });
         // "same_password": the account already has this password, which is the result asked for.
-        if (updateError && updateError.code !== "same_password") {
-          throw new Error(`password update failed: ${errorText(updateError)}`);
-        }
+        if (!updateError || updateError.code === "same_password") return "set";
+        // A refusal is an answer about the password, not a failure: the person can choose another.
+        if (updateError.code && PASSWORD_REFUSALS.has(updateError.code)) return "refused";
+        throw new Error(`password update failed: ${errorText(updateError)}`);
       },
       endAllSessions: async () => {
         // "global" ends every session of the account at Auth, the link's own one too.

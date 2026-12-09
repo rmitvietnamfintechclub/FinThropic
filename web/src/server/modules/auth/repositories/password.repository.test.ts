@@ -135,7 +135,7 @@ describe("the session a link opens", () => {
 
   it("sets the password with the link's own session", async () => {
     const { session, calls } = await opened(() => Response.json(linkSession.user));
-    await session.setPassword("a new password of 15+");
+    await expect(session.setPassword("a new password of 15+")).resolves.toBe("set");
     expect(calls[1]).toEqual({
       method: "PUT",
       path: "/auth/v1/user",
@@ -146,13 +146,27 @@ describe("the session a link opens", () => {
 
   it("counts a password the account already has as set", async () => {
     const { session } = await opened(() => authError(422, "same_password"));
-    await expect(session.setPassword("the old password!")).resolves.toBeUndefined();
+    await expect(session.setPassword("the old password!")).resolves.toBe("set");
   });
 
-  it("throws when Auth refuses the password for another reason", async () => {
-    const { session } = await opened(() => authError(422, "weak_password"));
-    await expect(session.setPassword("too weak for Auth")).rejects.toThrow(
-      "password update failed: 422 weak_password",
+  it.each([
+    ["too weak or too short for Auth", 422, "weak_password", "too weak for Auth"],
+    // Auth's own answer to a password over 72 bytes.
+    ["over 72 bytes", 400, "validation_failed", "correct horse battery staple ".repeat(3)],
+  ])("is refused, not an error, when the password is %s", async (_case, status, code, password) => {
+    const { session } = await opened(() =>
+      authError(status, code, "Password cannot be longer than 72 characters"),
+    );
+    await expect(session.setPassword(password)).resolves.toBe("refused");
+  });
+
+  it.each([
+    ["Auth fails", 500, "unexpected_failure"],
+    ["Auth throttles us", 429, "over_request_rate_limit"],
+  ])("throws when %s", async (_case, status, code) => {
+    const { session } = await opened(() => authError(status, code));
+    await expect(session.setPassword("a new password of 15+")).rejects.toThrow(
+      `password update failed: ${status} ${code}`,
     );
   });
 

@@ -28,6 +28,11 @@ export function createPasswordController(service: PasswordService) {
       // The link is the credential here: expired, used or never sent, it signs nobody in.
       return Response.json({ error: "unauthenticated", requestId }, { status: 401 });
     }
+    if (result === "password_refused") {
+      // The contract counts as Auth does, so this is rare: Auth's own rules changed, for example a
+      // hosted project with a stricter setting. The page asks for a new link and another password.
+      return Response.json({ error: "password_refused", requestId }, { status: 400 });
+    }
     return new Response(null, { status: 204 });
   };
 

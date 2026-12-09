@@ -157,6 +157,16 @@ describe("SetPassword", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("refuses a password over 72 bytes and says what the limit means", () => {
+    const fetchMock = answer(204);
+    renderForm();
+    // 61 characters, but 87 bytes: most letters with a mark take 2 or 3.
+    choose("Những người bạn đồng hành của câu lạc bộ thường xuyên học tập");
+    expect(screen.getByLabelText("New password")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Use a shorter password\./);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("refuses two different passwords and sends nothing", () => {
     const fetchMock = answer(204);
     renderForm();
@@ -190,6 +200,17 @@ describe("SetPassword", () => {
       await screen.findByText(/This link has expired or was already used/),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ask for a new link" })).toBeInTheDocument();
+  });
+
+  it("says the password was refused and offers a new link when the server refuses it", async () => {
+    answer(400);
+    renderForm();
+    choose(PASSWORD);
+    expect(await screen.findByText(/This password was refused/)).toBeInTheDocument();
+    expect(heading()).toContain("Password refused");
+    expect(screen.getByText("Ask for a new link and use the latest email.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ask for a new link" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("New password")).toBeNull();
   });
 
   it("sends an invited person to an admin for a new invitation", async () => {

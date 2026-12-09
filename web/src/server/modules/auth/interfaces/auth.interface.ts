@@ -121,8 +121,11 @@ export type ResetLinkResult =
 
 /** The session a checked link opens. Used once, then dropped: it never becomes a cookie. */
 export interface LinkSession {
-  /** Sets the account's password. Throws when Auth refuses it or cannot answer. */
-  setPassword(password: string): Promise<void>;
+  /**
+   * Sets the account's password. "refused" when Auth will not take this password (too short, too
+   * long or too weak by its own count); the link is used up by then. Throws when Auth cannot answer.
+   */
+  setPassword(password: string): Promise<"set" | "refused">;
   /** Ends every session of the account, this one too. Throws when Auth cannot answer. */
   endAllSessions(): Promise<void>;
 }
@@ -140,8 +143,11 @@ export interface PasswordRepository {
   openLink(link: PasswordLink): Promise<LinkSession | null>;
 }
 
-/** What setting a password from a link ended with. */
-export type SetPasswordResult = "set" | "invalid_link";
+/**
+ * What setting a password from a link ended with. `password_refused`: the link was good, but Auth
+ * would not take the password, and the link cannot be used again.
+ */
+export type SetPasswordResult = "set" | "invalid_link" | "password_refused";
 
 /** Forgot password and set password, for the routes under /api/auth (#238). */
 export interface PasswordService {

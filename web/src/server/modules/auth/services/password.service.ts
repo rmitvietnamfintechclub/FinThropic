@@ -25,7 +25,8 @@ export class DefaultPasswordService implements PasswordService {
   async setPassword(link: PasswordLink, password: string): Promise<SetPasswordResult> {
     const session = await this.passwords.openLink(link);
     if (!session) return "invalid_link";
-    await session.setPassword(password);
+    // Nothing changed, so no session is ended. The link is used up, so the person needs a new one.
+    if ((await session.setPassword(password)) === "refused") return "password_refused";
     try {
       await session.endAllSessions();
     } catch (error) {

@@ -110,10 +110,14 @@ export function SetPassword({ tokenHash, type }: { tokenHash?: string; type?: st
     );
   }
 
-  if (form.stage === "link") {
+  if (form.stage === "link" || form.stage === "refused") {
     return (
-      <ResetCard heading={TITLES.link}>
-        <p>This link has expired or was already used. A link works once, for one hour.</p>
+      <ResetCard heading={form.stage === "refused" ? TITLES.refused : TITLES.link}>
+        {form.stage === "refused" ? (
+          <p>This password was refused, and the link has now been used. Choose another password.</p>
+        ) : (
+          <p>This link has expired or was already used. A link works once, for one hour.</p>
+        )}
         {form.type === "invite" ? (
           <p className="text-sm text-ink-muted">Ask a club admin to send you a new invitation.</p>
         ) : (

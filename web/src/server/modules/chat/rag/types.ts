@@ -35,6 +35,19 @@ export interface RagCitation {
   row?: number | null;
 }
 
+export type AnswerBlockKind = "paragraph" | "list_item" | "heading" | "code";
+
+/**
+ * One Markdown-aware block checked by `checkCitationsStep` (#89).
+ * Fact-bearing paragraphs and list items without a valid citation carry `noSource: true`
+ * and remain in the answer text (never removed).
+ */
+export interface AnswerBlock {
+  kind: AnswerBlockKind;
+  text: string;
+  noSource: boolean;
+}
+
 /** What flows through the answering pipeline. Each step reads it and returns it with fields added. */
 export interface RagContext {
   question: string;
@@ -57,6 +70,8 @@ export interface RagContext {
   answer?: string;
   /** `number` is the `[n]` marker in the answer; the passage it names is `chunks[number - 1]`. */
   citations: RagCitation[];
+  /** Markdown-aware blocks checked for uncited factual claims by `checkCitationsStep` (#89). */
+  answerBlocks?: AnswerBlock[];
   outcome?: "answered" | "not_available";
   timings: Record<string, number>;
 }

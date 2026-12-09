@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { logger } from "@/server/utils/logger";
 import type { RagChunk, RagContext } from "../types";
-import { checkCitationsStep } from "./checkCitations.step";
+import { checkCitationsStep, isFactClaim, markUncitedFactBlocks } from "./checkCitations.step";
 
 function makeChunks(count: number): RagChunk[] {
   return Array.from({ length: count }, (_, idx) => ({
@@ -270,5 +270,235 @@ describe("checkCitationsStep (PBI-010.2 #88)", () => {
 
     expect(out).toBe(ctx);
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkCitationsStep fact-block marking (PBI-010.3 #89)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("AC3 & Do #3: marks an uncited bullet with a date as noSource without removing it, and skips headings", async () => {
+    const infoSpy = vi.spyOn(logger, "info").mockImplementation(() => {});
+    const answer = [
+      "## 2026 Budget Rules",
+      "",
+      "The steps are:",
+      "",
+      "- Submit budget requests by 15 March 2026.",
+      "- Forms are reviewed online [1].",
+    ].join("\n");
+
+    const out = await checkCitationsStep.run(makeCtx({ chunks: makeChunks(2), answer }));
+
+    expect(out.answer).toBe(answer);
+    expect(out.answerBlocks).toEqual([
+      { kind: "heading", text: "## 2026 Budget Rules", noSource: false },
+      { kind: "paragraph", text: "The steps are:", noSource: false },
+      {
+        kind: "list_item",
+        text: "Submit budget requests by 15 March 2026.",
+        noSource: true,
+      },
+      { kind: "list_item", text: "Forms are reviewed online [1].", noSource: false },
+    ]);
+    expect(infoSpy).toHaveBeenCalledWith("chat.no_source_blocks", {
+      totalBlocks: 4,
+      proseBlocks: 3,
+      markedBlocks: 1,
+      markedRate: 0.3333,
+    });
+  });
+
+  it.each([
+    "The steps are:",
+    "Here are the guidelines:",
+    "Các bước thực hiện như sau:",
+    "Step 1:",
+    "Bước 2:",
+    "Step 1: Open the registration portal.",
+    "Bước 1: Mở biểu mẫu đăng ký.",
+    "Note: Follow the steps below.",
+    "• Follow the steps below.",
+    "[ ] Open the portal online.",
+    '"Follow these steps." Then wait for review.',
+    "(See below.) Please apply online.",
+    "Please read the instructions below  \nFollow the steps carefully.",
+    "Đây là bước thứ hai.",
+    "You may submit a form online.",
+    "Please contact the club if you need help.",
+  ])("leaves non-fact guidance and lead-in text unmarked: %s", (text) => {
+    expect(isFactClaim(text)).toBe(false);
+    expect(markUncitedFactBlocks(text, 2)).toEqual([{ kind: "paragraph", text, noSource: false }]);
+  });
+
+  it.each([
+    ["number", "The membership fee is 200,000."],
+    ["English weekday and schedule", "Members meet every Friday."],
+    ["contextual month", "Applications close in May."],
+    ["Vietnamese date and schedule", "Họp định kỳ vào thứ Sáu hàng tuần."],
+    ["Vietnamese contextual lowercase weekday", "Buổi họp diễn ra vào thứ hai."],
+    ["English written quantity", "Requests require two weeks of notice."],
+    [
+      "English compound written quantity",
+      "Requires fourteen days of notice and sixty percent approval.",
+    ],
+    ["Vietnamese written quantity", "Cần tối thiểu hai tuần thông báo trước."],
+    ["Vietnamese compound written quantity", "Cần hai mươi ngày thông báo trước."],
+    ["single-word proper noun mid-sentence", "Submit forms to the Treasurer."],
+    ["possessive proper noun", "Follow the Treasurer's instructions."],
+    ["hyphenated proper noun", "Submit to the Co-Treasurer."],
+    ["PascalCase brand name", "Submit forms to FinThropic."],
+    ["PascalCase brand name at sentence start", "FinThropic stores club handbooks."],
+    ["acronym entity", "EBMB approves executive budgets."],
+    ["Vietnamese multi-word proper noun", "Nguyễn Văn An phụ trách duyệt chi."],
+    ["inline step label with factual date", "Step 1: Submit requests by 15 March."],
+  ])("marks uncited factual claims with %s signal", (_signal, text) => {
+    expect(isFactClaim(text)).toBe(true);
+    expect(markUncitedFactBlocks(text, 2)).toEqual([{ kind: "paragraph", text, noSource: true }]);
+  });
+
+  it("exempts fact blocks with valid citations and marks them after #88 strips invalid markers", async () => {
+    vi.spyOn(logger, "info").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+    const validOut = await checkCitationsStep.run(
+      makeCtx({ chunks: makeChunks(2), answer: "The fee is 200,000 VND [1]." }),
+    );
+    expect(validOut.answerBlocks).toEqual([
+      { kind: "paragraph", text: "The fee is 200,000 VND [1].", noSource: false },
+    ]);
+    expect(warnSpy).not.toHaveBeenCalled();
+
+    const invalidOut = await checkCitationsStep.run(
+      makeCtx({ chunks: makeChunks(2), answer: "The fee is 200,000 VND [7]." }),
+    );
+    expect(invalidOut.answer).toBe("The fee is 200,000 VND.");
+    expect(invalidOut.citations).toEqual([]);
+    expect(invalidOut.answerBlocks).toEqual([
+      { kind: "paragraph", text: "The fee is 200,000 VND.", noSource: true },
+    ]);
+    expect(warnSpy).toHaveBeenCalledWith("chat.invalid_citations_dropped", {
+      droppedNumbers: [7],
+      droppedCount: 1,
+      retrievedCount: 2,
+    });
+  });
+
+  it("handles ordered lists, nested lists, code blocks, inline code, and links accurately", () => {
+    const ordered = "1. Submit the form online.\n2. Submit before 15 March 2026.";
+    expect(markUncitedFactBlocks(ordered, 2)).toEqual([
+      { kind: "list_item", text: "Submit the form online.", noSource: false },
+      { kind: "list_item", text: "Submit before 15 March 2026.", noSource: true },
+    ]);
+
+    const nested = [
+      "- Funding deadlines:",
+      "  - Submit requests by 15 March 2026.",
+      "  - Review happens online [1].",
+    ].join("\n");
+    expect(markUncitedFactBlocks(nested, 2)).toEqual([
+      { kind: "list_item", text: "Funding deadlines:", noSource: false },
+      { kind: "list_item", text: "Submit requests by 15 March 2026.", noSource: true },
+      { kind: "list_item", text: "Review happens online [1].", noSource: false },
+    ]);
+
+    const codeAnswer = [
+      "Use `arr[1]` for 2026.",
+      "",
+      "```python",
+      "x = 2026",
+      "```",
+      "",
+      "    limit = 500",
+    ].join("\n");
+    expect(markUncitedFactBlocks(codeAnswer, 2)).toEqual([
+      { kind: "paragraph", text: "Use `arr[1]` for 2026.", noSource: true },
+      { kind: "code", text: "```python\nx = 2026\n```", noSource: false },
+      { kind: "code", text: "limit = 500", noSource: false },
+    ]);
+
+    const urlLink = "Read [the guide](https://example.com/2026/rules) before applying.";
+    expect(markUncitedFactBlocks(urlLink, 2)).toEqual([
+      { kind: "paragraph", text: urlLink, noSource: false },
+    ]);
+
+    const numericLinkLabel = "Read [2026 guide](https://example.com) before applying.";
+    expect(markUncitedFactBlocks(numericLinkLabel, 2)).toEqual([
+      { kind: "paragraph", text: numericLinkLabel, noSource: true },
+    ]);
+
+    const multilineAndQuote = [
+      "- General guidance\n  Check the website.",
+      "",
+      "> The fee is 200,000 VND.",
+    ].join("\n");
+    expect(markUncitedFactBlocks(multilineAndQuote, 2)).toEqual([
+      { kind: "list_item", text: "General guidance\n  Check the website.", noSource: false },
+      { kind: "paragraph", text: "The fee is 200,000 VND.", noSource: true },
+    ]);
+  });
+
+  it("logs marked block telemetry without leaking question, answer, or chunk text, and skips not_available", async () => {
+    const infoSpy = vi.spyOn(logger, "info").mockImplementation(() => {});
+
+    const answeredOut = await checkCitationsStep.run(
+      makeCtx({
+        chunks: makeChunks(2),
+        answer: "The budget is 500,000 VND.",
+      }),
+    );
+    expect(answeredOut.answerBlocks?.[0]?.noSource).toBe(true);
+    expect(infoSpy).toHaveBeenCalledTimes(1);
+    expect(infoSpy).toHaveBeenCalledWith("chat.no_source_blocks", {
+      totalBlocks: 1,
+      proseBlocks: 1,
+      markedBlocks: 1,
+      markedRate: 1,
+    });
+    const serializedLog = JSON.stringify(infoSpy.mock.calls);
+    expect(serializedLog).not.toContain("Confidential member question");
+    expect(serializedLog).not.toContain("500,000");
+    expect(serializedLog).not.toContain("Secret body text");
+
+    infoSpy.mockClear();
+    const headingOnlyOut = await checkCitationsStep.run(
+      makeCtx({
+        chunks: makeChunks(1),
+        answer: "## Summary\n\n```ts\nconst x = 1;\n```",
+      }),
+    );
+    expect(headingOnlyOut.answerBlocks).toEqual([
+      { kind: "heading", text: "## Summary", noSource: false },
+      { kind: "code", text: "```ts\nconst x = 1;\n```", noSource: false },
+    ]);
+    expect(infoSpy).toHaveBeenCalledWith("chat.no_source_blocks", {
+      totalBlocks: 2,
+      proseBlocks: 0,
+      markedBlocks: 0,
+      markedRate: 0,
+    });
+
+    infoSpy.mockClear();
+    const emptyOut = await checkCitationsStep.run(
+      makeCtx({ chunks: [], answer: "", citations: [] }),
+    );
+    expect(emptyOut.answerBlocks).toEqual([]);
+    expect(infoSpy).toHaveBeenCalledWith("chat.no_source_blocks", {
+      totalBlocks: 0,
+      proseBlocks: 0,
+      markedBlocks: 0,
+      markedRate: 0,
+    });
+
+    infoSpy.mockClear();
+    const fallbackCtx = makeCtx({
+      outcome: "not_available",
+      answer: "I could not find this in the club documents.",
+      citations: [],
+    });
+    const fallbackOut = await checkCitationsStep.run(fallbackCtx);
+    expect(fallbackOut.answerBlocks).toBeUndefined();
+    expect(infoSpy).not.toHaveBeenCalled();
   });
 });

@@ -285,7 +285,7 @@ def test_retry_429_counts_attempt_in_window_but_only_success_toward_daily_limit(
 
 
 def test_build_embedder_reads_rate_limit_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_PAID_API_KEY", "k")
     monkeypatch.setenv("EMBEDDING_TOKENS_PER_MINUTE", "120000")
     monkeypatch.setenv("EMBEDDING_TEXTS_PER_MINUTE", "250")
     monkeypatch.setenv("EMBEDDING_TEXTS_PER_DAY", "5000")
@@ -308,7 +308,7 @@ def test_build_embedder_reads_rate_limit_env_overrides(monkeypatch: pytest.Monke
 def test_build_embedder_rejects_invalid_rate_limit_env(
     monkeypatch: pytest.MonkeyPatch, var_name: str, bad_value: str
 ) -> None:
-    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_PAID_API_KEY", "k")
     monkeypatch.setenv(var_name, bad_value)
     with pytest.raises(EmbeddingError, match=var_name):
         build_embedder()
@@ -411,19 +411,19 @@ def test_a_400_reports_the_attempt_that_failed() -> None:
 
 def test_build_embedder_keeps_the_web_model_id(monkeypatch: pytest.MonkeyPatch) -> None:
     # chunks.embedding_model must hold the same 'provider:model' string as the web gateway.
-    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_PAID_API_KEY", "k")
     monkeypatch.setenv("AI_EMBEDDING_MODEL", "google:gemini-embedding-2")
     assert build_embedder().model == "google:gemini-embedding-2"
 
 
 def test_build_embedder_defaults_to_the_web_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_PAID_API_KEY", "k")
     monkeypatch.delenv("AI_EMBEDDING_MODEL", raising=False)
     assert build_embedder().model == "google:gemini-embedding-001"
 
 
 def test_build_embedder_accepts_a_bare_model_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_PAID_API_KEY", "k")
     monkeypatch.setenv("AI_EMBEDDING_MODEL", "gemini-embedding-001")
     assert build_embedder().model == "google:gemini-embedding-001"
 
@@ -494,7 +494,7 @@ def test_httpx_transport_raises_transient_on_a_timeout(monkeypatch: pytest.Monke
 
 
 def test_build_embedder_rejects_a_non_google_provider(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_PAID_API_KEY", "k")
     monkeypatch.setenv("AI_EMBEDDING_MODEL", "openai:text-embedding-3-large")
     with pytest.raises(EmbeddingError, match="google provider"):
         build_embedder()
@@ -534,24 +534,24 @@ def test_step_fills_embedding_model_and_pipeline_version() -> None:
 
 
 def test_step_without_chunks_needs_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_PAID_API_KEY", raising=False)
     ctx = Context(document_id="doc-1", path="x.pdf")
     out = EmbedStep().run(ctx)
     assert out.chunks == []
 
 
 def test_step_without_a_key_names_the_variable(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_PAID_API_KEY", raising=False)
     ctx = Context(document_id="doc-1", path="x.pdf")
     ctx.chunks = [Chunk(document_id="doc-1", page=1, chunk_index=0, text="one")]
-    with pytest.raises(EmbeddingError, match="GEMINI_API_KEY"):
+    with pytest.raises(EmbeddingError, match="GEMINI_PAID_API_KEY"):
         EmbedStep().run(ctx)
 
 
 def test_default_pipeline_still_constructs_without_a_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_PAID_API_KEY", raising=False)
     assert [step.name for step in default_steps()] == [
         "parse",
         "chunk",
@@ -561,7 +561,7 @@ def test_default_pipeline_still_constructs_without_a_key(
     ]
 
 
-@pytest.mark.skipif(not os.environ.get("GEMINI_API_KEY"), reason="needs GEMINI_API_KEY")
+@pytest.mark.skipif(not os.environ.get("GEMINI_PAID_API_KEY"), reason="needs GEMINI_PAID_API_KEY")
 def test_live_gemini_embedder_returns_unit_vectors() -> None:
     vectors = build_embedder().embed(["budget rules", "travel policy"], TASK_DOCUMENT)
     assert all(len(vector) == EMBEDDING_DIMENSIONS for vector in vectors)

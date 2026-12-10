@@ -7,7 +7,7 @@ import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from ai.embedder import Embedder, EmbeddingError, configured_embedding_model
+from ai.embedder import Embedder, EmbeddingError, configured_embedding_model, paid_api_key
 from config import PIPELINE_VERSION, processing_lock_timeout_seconds
 from models.chunk import Context
 from repositories.documents import DocumentWriter, RepositoryError, SupabaseDocumentWriter
@@ -130,6 +130,9 @@ def run_batch(
     """Run every job; one bad file becomes failed and the next one still runs."""
     # Validate lock timeout upfront so a misconfigured worker fails loudly before touching any job.
     processing_lock_timeout_seconds()
+    # Stop before any file is read when the worker would embed without the paid key (#141).
+    if embedder is None:
+        paid_api_key()
     active_writer = writer or SupabaseDocumentWriter()
     # Share one EmbedStep across the indexing batch so pacing and daily quota span every file.
     shared_embed: Step = EmbedStep(embedder) if embedder is not None else EmbedStep()

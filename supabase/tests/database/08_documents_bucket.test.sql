@@ -1,7 +1,8 @@
 -- 08_documents_bucket.test.sql
--- PBI-021.1 (#128), step 1: the documents bucket is private, takes only the
--- four file types the worker reads, caps a file at 20 MiB, and no policy lets
--- a user token touch its objects. Runs in a transaction that is rolled back.
+-- PBI-021.1 (#128), step 1: the documents bucket is private, caps a file at
+-- 20 MiB, leaves the type check to the app (no MIME list), and storage.objects
+-- has no policy at all, so no user token can touch its objects. Runs in a
+-- transaction that is rolled back.
 
 begin;
 
@@ -19,21 +20,13 @@ select is((select file_size_limit from storage.buckets where id = 'documents'),
   20::bigint * 1024 * 1024,
   'a file is at most 20 MiB, like MAX_FILE_BYTES');
 
-select set_eq(
-  $$ select unnest(allowed_mime_types) from storage.buckets where id = 'documents' $$,
-  array[
-    'application/pdf',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'text/csv'
-  ],
-  'only PDF, DOCX, XLSX and CSV are accepted');
+select ok((select allowed_mime_types is null from storage.buckets where id = 'documents'),
+  'no MIME list: the app checks the type by the file name');
 
 select is_empty(
   $$ select policyname from pg_policies
-     where schemaname = 'storage' and tablename = 'objects'
-       and (coalesce(qual, '') || coalesce(with_check, '')) like '%documents%' $$,
-  'no policy on storage.objects opens the documents bucket to a user token');
+     where schemaname = 'storage' and tablename = 'objects' $$,
+  'storage.objects has no policy, so no user token reaches the documents bucket');
 
 select * from finish();
 rollback;

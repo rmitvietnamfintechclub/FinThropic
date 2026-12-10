@@ -211,14 +211,19 @@ def read_tab(path: Path) -> list[Row]:
         ]
 
 
-def index_tree(root: Path) -> dict[str, list[tuple[str, ...]]]:
-    """File name -> the relative paths (as parts) of every file with that name."""
+def index_tree(
+    root: Path,
+) -> tuple[dict[str, list[tuple[str, ...]]], dict[tuple[str, ...], Path]]:
+    """File name -> the relative paths (as composed parts) of every file with that name, and
+    each composed path -> the path on disk, which Linux keeps in its own normal form."""
     index: dict[str, list[tuple[str, ...]]] = {}
+    on_disk: dict[tuple[str, ...], Path] = {}
     for path in root.rglob("*"):
         if path.is_file() and not path.name.startswith("."):
             parts = tuple(_norm(part) for part in path.relative_to(root).parts)
             index.setdefault(parts[-1], []).append(parts)
-    return index
+            on_disk[parts] = path
+    return index, on_disk
 
 
 def access_level(raw: str) -> str | None:
@@ -245,7 +250,7 @@ def find_file(
 
 
 def plan(rows: Sequence[Row], root: Path) -> Plan:
-    index = index_tree(root)
+    index, on_disk = index_tree(root)
     result = Plan()
     claimed: set[tuple[str, ...]] = set()
     for row in rows:
@@ -282,7 +287,7 @@ def plan(rows: Sequence[Row], root: Path) -> Plan:
         upload_name = row.name
         if not upload_name.lower().endswith(f".{file_type}"):
             upload_name = f"{upload_name}.{file_type}"
-        result.loadable.append(Planned(row, level, file_type, root.joinpath(*parts), upload_name))
+        result.loadable.append(Planned(row, level, file_type, on_disk[parts], upload_name))
     return result
 
 

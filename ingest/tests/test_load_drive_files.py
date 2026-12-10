@@ -362,6 +362,33 @@ def test_second_run_skips_files_already_loaded(
     assert "Skipped, already loaded: 2" in capsys.readouterr().out
 
 
+def test_same_folder_and_name_in_two_years_are_two_manifest_entries(
+    tmp_path: Path, drive: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The real sheet has 27 such pairs; keyed by folder and name only, the second year overwrote
+    # the first, so a re-run called the file "changed" and --undo would have missed it.
+    tab = _tab(
+        tmp_path / "Files.csv",
+        [
+            _row("Executive Board / Plans", "plan.docx", "DOCX", "EBMB", year="2025.0"),
+            _row("Executive Board / Plans", "plan.docx", "DOCX", "EBMB", year="2026.0"),
+        ],
+    )
+    args = _args(tmp_path, drive, tab, "--owner", OWNER)
+    first = FakeTransport()
+    assert loader.run(args, env=ENV, transport=first) == 0
+    assert len(first.inserts()) == 2
+    capsys.readouterr()
+
+    second = FakeTransport()
+    assert loader.run(args, env=ENV, transport=second) == 0
+
+    assert second.inserts() == []
+    out = capsys.readouterr().out
+    assert "Skipped, already loaded: 2" in out
+    assert "Problems: 0" in out
+
+
 def test_changed_file_or_level_is_not_loaded_twice(tmp_path: Path, drive: Path) -> None:
     rows = [
         _row("Executive Board / Budget", "budget.xlsx", "XLSX", "EBMB"),

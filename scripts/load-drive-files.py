@@ -535,23 +535,27 @@ class HttpxTransport:
 
 
 class Manifest:
-    """What this machine already loaded into one Supabase project: (folder, name) -> sha256, id."""
+    """What this machine loaded into one Supabase project: (year, folder, name) -> sha256, id.
+
+    The year is part of the key: the sheet lists a 2025 and a 2026 file under the same folder path
+    and name, and without it the second one overwrote the first's entry."""
 
     def __init__(self, path: Path, supabase_url: str | None) -> None:
         self.path = path
         self.supabase_url = supabase_url
-        self.files: dict[tuple[str, str], dict[str, str]] = {}
+        self.files: dict[tuple[str, str, str], dict[str, str]] = {}
         self._lock = threading.Lock()
         if path.is_file():
             data = json.loads(path.read_text(encoding="utf-8"))
             if supabase_url and data.get("supabase_url") != supabase_url:
                 raise LoadError(f"{path} belongs to {data.get('supabase_url')}, not {supabase_url}")
             for entry in data.get("files", []):
-                self.files[(entry["folder"], entry["name"])] = entry
+                self.files[_entry_key(entry)] = entry
 
     def add(self, planned: Planned, sha256: str, document_id: str, storage_path: str) -> None:
         with self._lock:
-            self.files[(planned.row.folder, planned.row.name)] = {
+            self.files[_row_key(planned.row)] = {
+                "year": planned.row.year,
                 "folder": planned.row.folder,
                 "name": planned.row.name,
                 "sha256": sha256,
@@ -564,7 +568,7 @@ class Manifest:
     def remove(self, entries: Sequence[dict[str, str]]) -> None:
         with self._lock:
             for entry in entries:
-                self.files.pop((entry["folder"], entry["name"]), None)
+                self.files.pop(_entry_key(entry), None)
             self._save()
 
     def _save(self) -> None:
@@ -576,10 +580,18 @@ class Manifest:
         temporary.replace(self.path)
 
 
+def _row_key(row: Row) -> tuple[str, str, str]:
+    return (row.year, row.folder, row.name)
+
+
+def _entry_key(entry: Mapping[str, str]) -> tuple[str, str, str]:
+    return (entry.get("year", ""), entry["folder"], entry["name"])
+
+
 def already_loaded(candidate: Candidate, manifest: Manifest) -> Outcome | None:
     """Skipped when loaded before unchanged; a problem when its content or level changed since."""
     planned = candidate.planned
-    entry = manifest.files.get((planned.row.folder, planned.row.name))
+    entry = manifest.files.get(_row_key(planned.row))
     if entry is None:
         return None
     if entry["access_level"] != planned.access_level:

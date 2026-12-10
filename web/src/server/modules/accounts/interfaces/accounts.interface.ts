@@ -1,5 +1,5 @@
 import "server-only";
-import type { CreateUserRequestDto } from "@/contracts/accounts.dto";
+import type { CreateUserRequestDto, UserQueryDto } from "@/contracts/accounts.dto";
 
 /** A profile as stored: role and status are still plain text until the service checks them. */
 export interface StoredProfile {
@@ -32,6 +32,38 @@ export interface Account extends StoredAccount {
   lastSignInAt: string | null;
 }
 
+/**
+ * The account list as an Admin filters it (#246), in stored values: the service has already trimmed
+ * the search and turned the page number into an offset.
+ */
+export interface AccountListFilter {
+  /** Part of the name or email, any case, matched as plain text. Empty: everyone. */
+  search: string;
+  /** Null: every role. */
+  role: string | null;
+  /** Null: every status. */
+  status: string | null;
+  /** The accounts to skip, then the most to return: one page. */
+  offset: number;
+  limit: number;
+}
+
+/** One page of the account list, newest first, with how many accounts match in all. */
+export interface AccountPage {
+  accounts: Account[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface AccountListReader {
+  /**
+   * One page of accounts that match, newest first (`createdAt`, then `id`), each with when the person
+   * last signed in, and the number that match in all. Past the last page: no accounts, the real total.
+   */
+  list(filter: AccountListFilter): Promise<{ accounts: Account[]; total: number }>;
+}
+
 export interface ProfileWriter {
   /** Inserts the profile of a new auth user. Throws EmailTakenError when a profile has this email. */
   insert(userId: string, account: NewAccount): Promise<StoredAccount>;
@@ -49,6 +81,8 @@ export interface AuthUserRepository {
 export interface AccountsService {
   /** Creates the account as the given Admin, invites the person and writes the audit event. */
   createAccount(actorId: string, input: NewAccount): Promise<Account>;
+  /** One page of the account list for the Admin screen (#246). */
+  listAccounts(query: UserQueryDto): Promise<AccountPage>;
   deactivateAccount(id: string): Promise<void>;
   recordConsent(userId: string): Promise<void>;
 }

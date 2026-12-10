@@ -96,6 +96,7 @@ UPLOAD_RETRY_SECONDS = 5.0
 # ASCII copy of the name; documents.name keeps the real one.
 _UNSAFE_KEY_CHARS = re.compile(r"[^\w!\-.*'() &$@=;:+,?]", re.ASCII)
 _YEAR = re.compile(r"(\d{4})(?:\.0)?")
+_PYMUPDF_LOCK = threading.Lock()
 
 Transport = Callable[[str, str, dict[str, str], bytes | None], tuple[int, Any]]
 
@@ -188,7 +189,8 @@ def _norm(text: str) -> str:
 
 def read_tab(path: Path) -> list[Row]:
     tab = path.stem
-    if tab.casefold() in NEVER_LOADED_TABS:
+    # Google Sheets names a downloaded tab "<sheet title> - <tab>.csv".
+    if tab.rsplit(" - ", 1)[-1].casefold() in NEVER_LOADED_TABS:
         raise LoadError(f"{path.name}: the {tab} tab is never loaded")
     with path.open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -244,6 +246,12 @@ def find_file(
         if len(parts) > len(folder) and parts[-1 - len(folder) : -1] == folder
     ]
     year = _YEAR.fullmatch(row.year)
+    if year:  # never another year's file, even when the row's own year was not downloaded
+        found = [
+            parts
+            for parts in found
+            if all(not _YEAR.fullmatch(part) or part == year.group(1) for part in parts[:-1])
+        ]
     if len(found) > 1 and year:
         found = [parts for parts in found if year.group(1) in parts[:-1]]
     return found
@@ -359,14 +367,16 @@ def storage_name(name: str) -> str:
 
 
 def page_texts(path: Path) -> list[str]:
-    """Each page's text with every whitespace removed: Ghostscript may move spaces, never words.
+    """Each page's text with each run of whitespace made one space: Ghostscript may change the
+    spacing, but a copy that joins or splits words reads differently.
 
     Read with pymupdf, the worker's PDF reader, so the check sees what the index will see.
     """
     import pymupdf
 
-    with pymupdf.open(path) as document:  # type: ignore[no-untyped-call]
-        return ["".join(page.get_text().split()) for page in document]
+    # pymupdf does not support threads, and uploads run in a thread pool.
+    with _PYMUPDF_LOCK, pymupdf.open(path) as document:  # type: ignore[no-untyped-call]
+        return [" ".join(page.get_text().split()) for page in document]
 
 
 def compress_pdf(source: Path, target: Path, ghostscript: str) -> None:
@@ -821,28 +831,32 @@ def run(
     metrics = Metrics()
     try:
         if args.undo is not None:
+            if not args.undo.is_file():
+                raise LoadError(f"{args.undo}: no such manifest, nothing to undo")
             listed = Manifest(args.undo, url or None)
             client = None if args.dry_run else _connect(url, key, transport, metrics)
             return undo(listed, client)
         rows = [row for tab in args.tabs for row in read_tab(tab)]
         found = plan(rows, args.drive)
         outcomes = list(found.not_loaded)
-        unique, copies = dedupe([measure(p) for p in found.loadable])
-        if args.sample is not None:
-            unique = choose_sample(unique, args.sample)
-            copies = [(copy, first) for copy, first in copies if first in unique]
-        outcomes += [duplicate_outcome(copy, first, args.drive) for copy, first in copies]
         manifest: Manifest | None = None
         if not args.dry_run or url:
             manifest = Manifest(args.manifest or _manifest_path(args.out_dir, url), url)
-        client = None if args.dry_run else _start(args, found, url, key, transport, metrics)
-        to_load: list[Candidate] = []
-        for candidate in unique:
+        # Check every file against the manifest before dedupe, so a loaded file whose level
+        # changed is reported even when it now matches a copy.
+        fresh: list[Candidate] = []
+        for candidate in (measure(p) for p in found.loadable):
             previous = already_loaded(candidate, manifest) if manifest else None
             if previous is None:
-                to_load.append(candidate)
+                fresh.append(candidate)
             else:
                 outcomes.append(previous)
+        to_load, copies = dedupe(fresh)
+        if args.sample is not None:
+            to_load = choose_sample(to_load, args.sample)
+            copies = [(copy, first) for copy, first in copies if first in to_load]
+        outcomes += [duplicate_outcome(copy, first, args.drive) for copy, first in copies]
+        client = None if args.dry_run else _start(args, found, url, key, transport, metrics)
         with tempfile.TemporaryDirectory() as temp_dir:
             job = Job(
                 client=client,

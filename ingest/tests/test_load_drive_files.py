@@ -156,6 +156,17 @@ def test_missing_file_and_ambiguous_match_are_listed_not_loaded(
     ]
 
 
+def test_row_never_takes_the_file_of_another_year(tmp_path: Path, drive: Path) -> None:
+    (drive / "Document - FinThropic/2025/Executive Board/Plans/plan.docx").unlink()
+
+    found = _plan(
+        tmp_path, drive, [_row("Executive Board / Plans", "plan.docx", "DOCX", "Member", "2025.0")]
+    )
+
+    assert found.loadable == []
+    assert [item.outcome for item in found.not_loaded] == ["not found"]
+
+
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [("EBMB", "ebmb"), ("Member", "member"), ("member", "member"), ("", None), ("Admin", None)],
@@ -205,6 +216,12 @@ def test_unreadable_and_require_access_tabs_are_refused(tmp_path: Path) -> None:
         path = _tab(tmp_path / f"{tab}.csv", [])
         with pytest.raises(loader.LoadError, match="never loaded"):
             loader.read_tab(path)
+
+
+def test_refused_tabs_are_found_under_the_sheet_export_name(tmp_path: Path) -> None:
+    path = _tab(tmp_path / "Club file list - Require access.csv", [])
+    with pytest.raises(loader.LoadError, match="never loaded"):
+        loader.read_tab(path)
 
 
 def test_storage_key_is_ascii_and_keeps_the_readable_name() -> None:
@@ -409,6 +426,29 @@ def test_changed_file_or_level_is_not_loaded_twice(tmp_path: Path, drive: Path) 
     assert "loaded as ebmb, now member" in results
 
 
+def test_level_change_is_reported_even_when_the_file_now_matches_a_copy(
+    tmp_path: Path, drive: Path
+) -> None:
+    for name in ("a.pdf", "b.pdf"):
+        _file(drive, f"Member Assets 2026/Resources/{name}", b"same bytes")
+    a = _row("Member Assets 2026 / Resources", "a.pdf", "PDF", "Member")
+    b = _row("Member Assets 2026 / Resources", "b.pdf", "PDF", "EBMB")
+    options = ["--drive", str(drive), "--out-dir", str(tmp_path / "out"), "--owner", OWNER]
+    first, second = tmp_path / "Member.csv", tmp_path / "Files.csv"
+    _tab(first, [a])
+    _tab(second, [b])
+    assert loader.run([str(first), str(second), *options], env=ENV, transport=FakeTransport()) == 0
+
+    a["Level"] = "EBMB"
+    _tab(first, [a])
+    rerun = FakeTransport()
+    assert loader.run([str(second), str(first), *options], env=ENV, transport=rerun) == 0
+
+    assert rerun.inserts() == []
+    results = sorted((tmp_path / "out").glob("results-*.csv"))[-1].read_text(encoding="utf-8")
+    assert "loaded as member, now ebmb" in results
+
+
 def test_failed_upload_removes_the_row_and_is_retried_next_run(tmp_path: Path, drive: Path) -> None:
     tab = _tab(
         tmp_path / "Files.csv", [_row("Executive Board / Budget", "budget.xlsx", "XLSX", "EBMB")]
@@ -491,6 +531,20 @@ def test_compressed_pdf_is_used_only_when_smaller_with_the_same_text(
         assert size < candidate.size
     else:
         assert (path, size) == (candidate.planned.path, candidate.size)
+
+
+def test_text_check_keeps_word_boundaries(tmp_path: Path) -> None:
+    import pymupdf
+
+    def one_page(name: str, text: str) -> Path:
+        doc = pymupdf.open()  # type: ignore[no-untyped-call]
+        doc.new_page().insert_text((72, 90), text)
+        doc.save(str(tmp_path / name))  # type: ignore[no-untyped-call]
+        return tmp_path / name
+
+    original = loader.page_texts(one_page("a.pdf", "net income"))
+    assert loader.page_texts(one_page("b.pdf", "net   income")) == original
+    assert loader.page_texts(one_page("c.pdf", "netincome")) != original
 
 
 def test_small_pdf_and_missing_ghostscript_keep_the_original(tmp_path: Path) -> None:
@@ -676,6 +730,11 @@ def test_undo_deletes_the_objects_and_rows_a_run_created(tmp_path: Path, drive: 
     [rows_url] = [c[1] for c in undo.calls if c[0] == "DELETE" and "/rest/v1/documents" in c[1]]
     assert sorted(rows_url.split("id=in.(")[1].rstrip(")").split(",")) == ids
     assert json.loads(manifest.read_text())["files"] == []
+
+
+def test_undo_of_a_missing_manifest_fails(tmp_path: Path) -> None:
+    missing = str(tmp_path / "typo.json")
+    assert loader.run(["--undo", missing], env=ENV, transport=NoNetwork()) == 2
 
 
 class FlakyUploads:

@@ -90,6 +90,8 @@ GHOSTSCRIPT_ARGS = [
     "-dCompatibilityLevel=1.6",
 ]
 UNDO_BATCH = 100  # objects or rows per delete request
+UPLOAD_ATTEMPTS = 3  # a dropped connection or a 5xx is tried again, waiting 5 s, then 10 s
+UPLOAD_RETRY_SECONDS = 5.0
 # Supabase Storage refuses object keys outside this set (accents, brackets), so the key uses an
 # ASCII copy of the name; documents.name keeps the real one.
 _UNSAFE_KEY_CHARS = re.compile(r"[^\w!\-.*'() &$@=;:+,?]", re.ASCII)
@@ -428,6 +430,7 @@ class Supabase:
         self._key = key
         self._transport: Transport = transport or HttpxTransport()
         self._metrics = metrics or Metrics()
+        self._sleep: Callable[[float], None] = time.sleep
 
     def check_bucket(self) -> None:
         status, body = self._call("GET", f"/storage/v1/bucket/{BUCKET}")
@@ -443,12 +446,24 @@ class Supabase:
         self._expect("POST", "/rest/v1/documents", fields, prefer="return=minimal")
 
     def upload(self, storage_path: str, content: bytes, file_type: str) -> None:
-        self._expect(
-            "POST",
-            f"/storage/v1/object/{BUCKET}/{quote(storage_path)}",
-            content,
-            content_type=CONTENT_TYPES[file_type],
-        )
+        """A large upload over a slow link can be reset midway (seen in the benchmark), so a dropped
+        connection or a 5xx is tried again. Storage stores an object whole or not at all, so a
+        "Duplicate" answer on a retry means the attempt that lost its reply did store it."""
+        path = f"/storage/v1/object/{BUCKET}/{quote(storage_path)}"
+        for attempt in range(1, UPLOAD_ATTEMPTS + 1):
+            try:
+                status, response = self._call(
+                    "POST", path, content, content_type=CONTENT_TYPES[file_type]
+                )
+            except LoadError:
+                if attempt == UPLOAD_ATTEMPTS:
+                    raise
+            else:
+                if 200 <= status < 300 or (attempt > 1 and _is_duplicate(status, response)):
+                    return
+                if status < 500 or attempt == UPLOAD_ATTEMPTS:
+                    raise LoadError(f"POST {path} failed with status {status}: {response}")
+            self._sleep(UPLOAD_RETRY_SECONDS * attempt)
 
     def delete_objects(self, storage_paths: Sequence[str]) -> None:
         self._expect("DELETE", f"/storage/v1/object/{BUCKET}", {"prefixes": list(storage_paths)})
@@ -489,6 +504,12 @@ class Supabase:
         data = json.dumps(body).encode() if isinstance(body, dict) else body
         self._metrics.count_request()
         return self._transport(method, f"{self._url}{path}", headers, data)
+
+
+def _is_duplicate(status: int, response: Any) -> bool:
+    """Storage answers an existing object with 409, or 400 with statusCode "409"."""
+    code = str(response.get("statusCode", "")) if isinstance(response, dict) else ""
+    return status == 409 or code == "409"
 
 
 class HttpxTransport:

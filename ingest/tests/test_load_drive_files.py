@@ -614,3 +614,60 @@ def test_undo_deletes_the_objects_and_rows_a_run_created(tmp_path: Path, drive: 
     [rows_url] = [c[1] for c in undo.calls if c[0] == "DELETE" and "/rest/v1/documents" in c[1]]
     assert sorted(rows_url.split("id=in.(")[1].rstrip(")").split(",")) == ids
     assert json.loads(manifest.read_text())["files"] == []
+
+
+class FlakyUploads:
+    """Each upload answers from a script: an exception to raise or a (status, body) pair."""
+
+    def __init__(self, *answers: Exception | tuple[int, Any]) -> None:
+        self.answers = list(answers)
+        self.uploads = 0
+
+    def __call__(
+        self, method: str, url: str, headers: dict[str, str], content: bytes | None
+    ) -> tuple[int, Any]:
+        self.uploads += 1
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def _supabase(transport: FlakyUploads) -> Any:
+    client = loader.Supabase(ENV["SUPABASE_URL"], ENV["SUPABASE_SECRET_KEY"], transport)
+    client._sleep = lambda seconds: None
+    return client
+
+
+def test_upload_retries_a_dropped_connection() -> None:
+    transport = FlakyUploads(loader.LoadError("Connection reset by peer"), (200, {}))
+    _supabase(transport).upload("id/a.pdf", b"%PDF", "pdf")
+    assert transport.uploads == 2
+
+
+def test_upload_accepts_duplicate_when_the_reset_attempt_stored_it() -> None:
+    transport = FlakyUploads(
+        loader.LoadError("Connection reset by peer"), (400, {"statusCode": "409"})
+    )
+    _supabase(transport).upload("id/a.pdf", b"%PDF", "pdf")
+    assert transport.uploads == 2
+
+
+def test_upload_gives_up_after_three_attempts() -> None:
+    transport = FlakyUploads(*(loader.LoadError("Connection reset by peer") for _ in range(3)))
+    with pytest.raises(loader.LoadError, match="Connection reset"):
+        _supabase(transport).upload("id/a.pdf", b"%PDF", "pdf")
+    assert transport.uploads == 3
+
+
+def test_upload_does_not_retry_a_refusal() -> None:
+    transport = FlakyUploads((400, {"statusCode": "413", "error": "Payload too large"}))
+    with pytest.raises(loader.LoadError, match="413"):
+        _supabase(transport).upload("id/a.pdf", b"%PDF", "pdf")
+    assert transport.uploads == 1
+
+
+def test_a_first_attempt_duplicate_is_still_an_error() -> None:
+    transport = FlakyUploads((400, {"statusCode": "409", "error": "Duplicate"}))
+    with pytest.raises(loader.LoadError, match="409"):
+        _supabase(transport).upload("id/a.pdf", b"%PDF", "pdf")

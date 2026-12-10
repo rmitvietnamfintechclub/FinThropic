@@ -593,6 +593,41 @@ def test_sample_covers_both_levels_every_type_and_the_largest_files(tmp_path: Pa
     assert loader.choose_sample(candidates[:3], 10) == candidates[:3]
 
 
+def test_sample_smaller_than_the_levels_and_types_returns_that_many(tmp_path: Path) -> None:
+    candidates = []
+    for index, (suffix, level) in enumerate(
+        [(".pdf", "ebmb"), (".docx", "member"), (".xlsx", "ebmb")]
+    ):
+        path = tmp_path / f"f{index}{suffix}"
+        path.write_bytes(b"x" * (index + 1))
+        candidates.append(_candidate(path, level))
+    candidates.append(_candidate(_file(tmp_path, "f3.pdf", b"x" * 9)))
+
+    for count in (1, 2, 3):
+        assert len(loader.choose_sample(candidates, count)) == count
+
+
+def test_rerun_with_tabs_in_another_order_does_not_store_a_copy_again(
+    tmp_path: Path, drive: Path
+) -> None:
+    for name in ("a.pdf", "b.pdf"):
+        _file(drive, f"Member Assets 2026/Resources/{name}", b"same bytes")
+    first = _tab(
+        tmp_path / "Files.csv", [_row("Member Assets 2026 / Resources", "a.pdf", "PDF", "EBMB")]
+    )
+    second = _tab(
+        tmp_path / "Member.csv", [_row("Member Assets 2026 / Resources", "b.pdf", "PDF", "EBMB")]
+    )
+    options = ["--drive", str(drive), "--out-dir", str(tmp_path / "out"), "--owner", OWNER]
+    assert loader.run([str(first), str(second), *options], env=ENV, transport=FakeTransport()) == 0
+
+    rerun = FakeTransport()
+    assert loader.run([str(second), str(first), *options], env=ENV, transport=rerun) == 0
+
+    assert rerun.inserts() == []
+    assert rerun.methods("/storage/v1/object/") == []
+
+
 def test_concurrent_run_loads_every_file_and_counts_requests(tmp_path: Path, drive: Path) -> None:
     rows = []
     for index in range(12):

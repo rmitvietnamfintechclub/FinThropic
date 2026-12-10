@@ -345,7 +345,7 @@ def choose_sample(candidates: Sequence[Candidate], count: int) -> list[Candidate
     spread = slots - len(largest)
     if spread >= len(rest):
         chosen += largest + rest
-    else:
+    elif spread:
         step = len(rest) / spread
         chosen += largest + [rest[int(step * n + step / 2)] for n in range(spread)]
     return [candidates[index] for index in sorted(chosen)]
@@ -598,7 +598,15 @@ def already_loaded(candidate: Candidate, manifest: Manifest) -> Outcome | None:
     planned = candidate.planned
     entry = manifest.files.get(_row_key(planned.row))
     if entry is None:
-        return None
+        # A copy loaded under another row (the tabs came in another order, or that row left).
+        same = (candidate.sha256, planned.access_level)
+        stored = next(
+            (e for e in manifest.files.values() if (e["sha256"], e["access_level"]) == same), None
+        )
+        if stored is None:
+            return None
+        reason = f"same content already loaded as {stored['folder']} / {stored['name']}"
+        return Outcome(planned.row, "skipped", reason, stored["document_id"], candidate.size)
     if entry["access_level"] != planned.access_level:
         reason = f"loaded as {entry['access_level']}, now {planned.access_level}: fix it by hand"
         return Outcome(planned.row, "problem", reason, entry["document_id"])

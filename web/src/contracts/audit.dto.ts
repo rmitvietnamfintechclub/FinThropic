@@ -2,7 +2,8 @@ import { z } from "zod";
 import { pageOf, pageQueryShape } from "./paging";
 import { roleDtoSchema } from "./roles";
 
-// GET /api/audit (planned, #134, #138). PROPOSED: the action names are not fixed anywhere.
+// GET /api/audit (#134; the screen is #138). The route sends the action names below; the database
+// stores a key for each (`account.create` is "create account"), mapped in the audit module's constants.
 
 export const AUDIT_ACTIONS = [
   "upload",
@@ -51,3 +52,4 @@ export const auditQueryDtoSchema = z.object({
 
 export type AuditEventDto = z.infer<typeof auditEventDtoSchema>;
 export type AuditListDto = z.infer<typeof auditListDtoSchema>;
+export type AuditQueryDto = z.infer<typeof auditQueryDtoSchema>;

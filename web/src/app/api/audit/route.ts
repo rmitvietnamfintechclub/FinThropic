@@ -1,6 +1,8 @@
+import { withAuth } from "@/server/middlewares/withAuth";
 import { withErrorHandler } from "@/server/middlewares/withErrorHandler";
-import { mockListAudit } from "@/server/mock/adminHandlers";
+import { withRole } from "@/server/middlewares/withRole";
+import { auditController } from "@/server/modules/audit";
 
-// TEMPORARY MOCK (server/mock), Admin only. 404 unless MOCK_AUTH_ENABLED=true outside
-// production. The real route replaces this file (#134).
-export const GET = withErrorHandler(mockListAudit);
+// Route: a thin file. GET /api/audit: the audit log, newest first, for Admins only (PBI-022.3,
+// docs/ENDPOINTS.md). Signed out: 401. Member or EBMB: 403, and the log is not read.
+export const GET = withErrorHandler(withAuth(withRole(["admin"], auditController.list)));

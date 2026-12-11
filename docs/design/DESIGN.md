@@ -296,7 +296,7 @@ Sources: #238 (PBI-042.4). The wireframe for these two pages was not verified (s
 | State | What the person sees |
 | --- | --- |
 | Link missing or malformed, or refused by the server (401) | "This link doesn't work": "This link has expired or was already used. A link works once, for one hour." Then "Ask for a new link" (to `/forgot-password`); for an invitation, "Ask a club admin to send you a new invitation." instead |
-| Under 15 characters, over 72 bytes, or the two are not the same | "Use at least 15 characters.", "Use a shorter password. The limit is 72 letters without marks; a letter with a mark counts as 2 or 3." or "The two passwords are not the same." for 3 seconds; focus on that field; nothing is sent |
+| Under 15 characters, over 72 bytes, or the two are not the same | "Use at least 15 characters.", "Use a shorter password. The limit is 72 characters without marks; a letter with a mark counts as 2 or 3." or "The two passwords are not the same." for 3 seconds; focus on that field; nothing is sent |
 | Password refused by Supabase Auth (400), after the link was used | "Password refused": "This password was refused, and the link has now been used. Choose another password." Then the same "Ask for a new link" (or, for an invitation, the admin line) as above |
 | Setting | "Setting…" in the button, announced politely; the fields read only |
 | Too many attempts (429) | "Too many attempts. Try again in N minutes." |

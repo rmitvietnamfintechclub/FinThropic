@@ -256,6 +256,12 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# The reset email (#238): its link goes to /set-password with the token hash, not through Auth's
+# own redirect. Set the same template on the hosted project.
+[auth.email.template.recovery]
+subject = "Reset your FinThropic password"
+content_path = "./supabase/templates/recovery.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

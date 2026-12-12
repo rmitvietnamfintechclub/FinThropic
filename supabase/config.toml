@@ -262,10 +262,11 @@ otp_expiry = 3600
 subject = "Reset your FinThropic password"
 content_path = "./supabase/templates/recovery.html"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# The invitation email (#398): its link goes to /set-password with the token hash, like the reset
+# email. Set the same template on the hosted project.
+[auth.email.template.invite]
+subject = "You are invited to FinThropic"
+content_path = "./supabase/templates/invite.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

@@ -1,0 +1,13 @@
+<!-- The invitation email (#398), sent when an Admin creates an account (POST /api/users). The link
+opens /set-password with the token hash, like the reset email (recovery.html): the server checks it
+only when the password is sent, so an email scanner that follows the link cannot use it up.
+The hosted project needs the same template: Authentication, Emails, "Invite user". -->
+<h2>You are invited to FinThropic</h2>
+<p>
+  A club admin created a FinThropic account for you. Open this link to choose your password. It
+  works once, for one hour.
+</p>
+<p>
+  <a href="{{ .SiteURL }}/set-password?token_hash={{ .TokenHash }}&amp;type=invite">Set your password</a>
+</p>
+<p>If the link has expired, ask a club admin to send you a new invitation.</p>

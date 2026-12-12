@@ -1,15 +1,22 @@
 import "server-only";
 import { profileReader } from "@/server/modules/accounts";
 import { createAuthController } from "./controllers/auth.controller";
+import { createPasswordController } from "./controllers/password.controller";
+import { SupabasePasswordRepository } from "./repositories/password.repository";
 import { SupabaseSessionCookieRepository } from "./repositories/sessionCookie.repository";
 import { SupabaseSessionRepository } from "./repositories/session.repository";
 import { DefaultAuthService } from "./services/auth.service";
+import { DefaultPasswordService } from "./services/password.service";
 import { DefaultSignInService } from "./services/signIn.service";
 import { DefaultSessionRefresher } from "./services/sessionRefresh.service";
 
 // The only door into the auth module. Other modules import from here, never from inner folders.
 export type * from "./interfaces/auth.interface";
-export { SIGN_IN_LIMITS } from "./constants/auth.constants";
+export {
+  FORGOT_PASSWORD_LIMITS,
+  SET_PASSWORD_LIMITS,
+  SIGN_IN_LIMITS,
+} from "./constants/auth.constants";
 /** The route-group layouts (#126): where a page request goes instead, or null to show the page. */
 export { homeFor, pageRedirect } from "./services/pageAccess.service";
 /** The proxy only (#126): the cookie-only check that turns guests away before a page renders. */
@@ -25,4 +32,9 @@ export const sessionRefresher = new DefaultSessionRefresher(sessionCookies);
 /** POST /api/auth/sign-in and POST /api/auth/sign-out. */
 export const authController = createAuthController(
   new DefaultSignInService(sessionCookies, profileReader),
+);
+
+/** POST /api/auth/forgot-password and POST /api/auth/set-password (#238). */
+export const passwordController = createPasswordController(
+  new DefaultPasswordService(new SupabasePasswordRepository()),
 );

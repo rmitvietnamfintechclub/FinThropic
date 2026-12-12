@@ -44,6 +44,9 @@ export const evalMetricsSchema = z.object({
       reviewedAnswers: z.int().nonnegative(),
       totalCitedSentences: z.int().nonnegative(),
       supportedSentences: z.int().nonnegative(),
+      partlySupportedSentences: z.int().nonnegative().optional(),
+      notSupportedSentences: z.int().nonnegative().optional(),
+      supportedShare: z.number().nullable().optional(),
       score: z.number().nullable(),
     })
     .optional(),

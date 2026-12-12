@@ -44,7 +44,7 @@ Page, Component package, Hook, Service, HTTP helper, backend Route. A package ne
 | Contract (DTO on the wire) | `contracts/<module>.dto.ts` | one zod schema per response and the type inferred from it; used by the backend DTO and by the frontend service; imports only zod and other contracts |
 | Shared UI | `common/ui/` (shadcn/ui), `common/lib/` | no business logic, no data fetching (ADR 0006). A component used by one page lives in that package's `sub-components/` (ADR 0021) |
 
-Groups and packages: `chat/` (ChatWindow, ChatHistory, CitationViewer), `documents/` (DocumentManager, UploadBatch), `accounts/` (AccountManager, RosterImport, ConsentNotice, ProfileMenu), `auth/` (SignIn, Welcome), `audit/` (AuditLog), `admin/` (AdminShell, UnansweredQuestions). Working example to copy: `health/HealthBadge`.
+Groups and packages: `chat/` (ChatWindow, ChatHistory, CitationViewer), `documents/` (DocumentManager, UploadBatch), `accounts/` (AccountManager, RosterImport, ConsentNotice, ProfileMenu), `auth/` (SignIn, Welcome, PasswordReset), `audit/` (AuditLog), `admin/` (AdminShell, UnansweredQuestions). Working example to copy: `health/HealthBadge`.
 
 TypeScript types are erased at build time, so a cast such as `data as Health` checks nothing. Every service parses its response with the contract schema (`getJson(path, schema)`). Never spread a response into props and never use `dangerouslySetInnerHTML` (an ESLint rule fails on it). See ADR 0011.
 

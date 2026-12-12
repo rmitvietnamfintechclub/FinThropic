@@ -6,6 +6,7 @@ import {
   parseCitationMarkerList,
   splitMarkdownCodeSegments,
 } from "../citations";
+import { markUncitedFactBlocks } from "../factBlocks";
 import type { RagContext, RagStep } from "../types";
 
 const TRAILING_PUNCTUATION = /^[.,;:!?)\r\n]/;
@@ -105,14 +106,10 @@ function stripInvalidCitations(
 }
 
 /**
- * Every citation number must point to a retrieved chunk (#88). Out-of-range markers in prose
- * (including any standalone bracketed number outside `1..chunks.length`, such as `[2026]`) are
- * stripped from the answer text and logged (without question or answer text); inline code spans
- * and fenced code blocks are left untouched so array indexes and cell references survive intact.
- * Surviving markers are mapped to structured Citations per file type (#87). Fact-paragraph marking
- * comes next in #89.
+ * Check every answer block and flag uncited factual claims (`#89`), after invalid citations are
+ * stripped (`#88`) and valid markers are resolved (`#87`).
  *
- * Owner: AI/RAG 2. PBI-010.2 (#88).
+ * Owner: AI/RAG 2 (`#88`), AI/RAG 3 (`#89`).
  */
 export const checkCitationsStep: RagStep = {
   name: "checkCitations",
@@ -123,6 +120,7 @@ export const checkCitationsStep: RagStep = {
 
     const { cleaned, droppedNumbers } = stripInvalidCitations(ctx.answer, ctx.chunks.length);
     const citations = citationsForText(cleaned, ctx.chunks);
+    const answerBlocks = markUncitedFactBlocks(cleaned, ctx.chunks.length);
 
     if (droppedNumbers.length > 0) {
       logger.warn("chat.invalid_citations_dropped", {
@@ -132,10 +130,27 @@ export const checkCitationsStep: RagStep = {
       });
     }
 
+    const totalBlocks = answerBlocks.length;
+    const proseBlocks = answerBlocks.filter(
+      (block) =>
+        block.kind === "paragraph" || block.kind === "list_item" || block.kind === "table_row",
+    ).length;
+    const markedBlocks = answerBlocks.filter((block) => block.noSource).length;
+    const markedRate = proseBlocks === 0 ? 0 : Number((markedBlocks / proseBlocks).toFixed(4));
+
+    // Structured counts only (never question, answer, or chunk text, per ADR 0008).
+    logger.info("chat.no_source_blocks", {
+      totalBlocks,
+      proseBlocks,
+      markedBlocks,
+      markedRate,
+    });
+
     return {
       ...ctx,
       answer: cleaned,
       citations,
+      answerBlocks,
     };
   },
 };

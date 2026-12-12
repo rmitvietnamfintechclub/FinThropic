@@ -555,6 +555,7 @@ def test_default_pipeline_still_constructs_without_a_key(
     assert [step.name for step in default_steps()] == [
         "parse",
         "chunk",
+        "dedupe",
         "enrich",
         "embed",
         "store",

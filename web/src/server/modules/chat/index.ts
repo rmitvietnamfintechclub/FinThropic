@@ -18,6 +18,9 @@ export {
   CITATION_MARKER_REGEX,
   extractCitationNumbers,
   formatCitationLabel,
+  splitMarkdownCodeSegments,
+  stripMarkdownCodeBlocks,
+  type MarkdownCodeSegment,
 } from "./rag/citations";
 export { createRagSteps, runPipeline, type RagPipelineDeps } from "./rag/pipeline";
 export { PROMPT_VERSION } from "./rag/prompt";

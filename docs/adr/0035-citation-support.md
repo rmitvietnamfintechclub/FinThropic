@@ -1,4 +1,4 @@
-# 0034 Measure citation support offline and keep live checks rule-based
+# 0035 Measure citation support offline and keep live checks rule-based
 
 Status: proposed
 Date: 2026-12-09 Decided by: AI/RAG 3 (Minh Long)

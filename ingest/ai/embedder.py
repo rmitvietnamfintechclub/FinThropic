@@ -26,6 +26,8 @@ TASK_QUERY = "RETRIEVAL_QUERY"
 _ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
 _PROVIDER = "google"
 _DEFAULT_MODEL = f"{_PROVIDER}:gemini-embedding-001"
+# Club documents are embedded with the paid key only (#141); there is no fallback to another key.
+PAID_KEY_ENV = "GEMINI_PAID_API_KEY"
 
 # (url, headers, payload) -> (status, body); raises TransientTransportError if no response came.
 Transport = Callable[[str, dict[str, str], dict[str, Any]], tuple[int, dict[str, Any]]]
@@ -280,16 +282,24 @@ class FakeEmbedder:
 
 
 def configured_embedding_model() -> str:
-    """The 'provider:model' string configured by env, without requiring GEMINI_API_KEY."""
+    """The 'provider:model' string configured by env, without requiring the paid key."""
     raw = os.environ.get("AI_EMBEDDING_MODEL", _DEFAULT_MODEL)
     return f"{_PROVIDER}:{_google_model_name(raw)}"
 
 
+def paid_api_key() -> str:
+    """The paid Gemini key; the free key is for developers' sample data, never club documents."""
+    api_key = os.environ.get(PAID_KEY_ENV)
+    if not api_key:
+        raise EmbeddingError(
+            f"{PAID_KEY_ENV} is not set: club documents are embedded with the paid key only"
+        )
+    return api_key
+
+
 def build_embedder() -> Embedder:
     """Read the environment at run time, never at import time (see D9)."""
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        raise EmbeddingError("missing environment variable: GEMINI_API_KEY")
+    api_key = paid_api_key()
     return GeminiEmbedder(
         api_key=api_key,
         model=os.environ.get("AI_EMBEDDING_MODEL", _DEFAULT_MODEL),

@@ -41,11 +41,15 @@ Option 4.
   backfilled with `public.chunk_text_hash()`, the same rule in SQL; a pgTAP test checks that the SQL
   and Python hashes agree. `replace_document_chunks` writes it.
 - `search_chunks_vector` and `search_chunks_keyword` take `5 x match_count` candidates (at most 250),
-  keep the best row of each `text_hash`, then return the top `match_count`. Arguments and columns do
-  not change, so the chat pipeline, RRF and the generated types do not change. A row without a hash
-  is never merged with another.
-- What a citation shows when two files hold the same page: the copy that ranked best among those
-  the reader may open, with its own file name and location. The other copies are not listed.
+  merge the rows of each `text_hash` into one, then return the top `match_count`. The passage keeps
+  its best copy's score, and both functions return the same row for it: the copy with the lowest id
+  among every ready copy the reader may open. The vector copy that is nearest depends on the
+  document title in the embedding, while keyword copies tie, so letting each search keep its own
+  best copy would hand RRF two `chunkId`s for one passage, and the duplicate would come back.
+  Arguments and columns do not change, so the chat pipeline, RRF and the generated types do not
+  change. A row without a hash is never merged with another.
+- What a citation shows when two files hold the same page: that lowest-id copy the reader may open,
+  with its own file name and location. The other copies are not listed.
 
 ## Consequences
 - A duplicate no longer takes a top slot, so `match_count` counts distinct passages. ADR 0026 and

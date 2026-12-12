@@ -9,7 +9,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(14);
 
 -- The SQL hash is the worker's hash ---------------------------------------------
 -- The expected value is ingest/steps/dedupe.py text_hash('  Quy  định\n ngân sách\t').
@@ -107,8 +107,20 @@ select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-000000
 select is(
   (select chunk_id from public.search_chunks_vector(
      (array[1, 0]::real[] || array_fill(0::real, array[766]))::vector, 10) limit 1),
-  '00000000-0000-0000-0000-00000000c004'::uuid,
-  'an EBMB member gets the nearest copy, here the EBMB one');
+  '00000000-0000-0000-0000-00000000c001'::uuid,
+  'an EBMB member gets the copy with the lowest id, although the EBMB copy is nearest');
+select is(
+  (select 1 - similarity from public.search_chunks_vector(
+     (array[1, 0]::real[] || array_fill(0::real, array[766]))::vector, 10) limit 1)::numeric(6, 4),
+  0::numeric(6, 4),
+  'the passage keeps the nearest copy''s score (the EBMB copy, distance 0)');
+-- Both searches must return the same chunk for a passage, or RRF (mergeRrf, which adds
+-- scores by chunkId) would keep two copies of it.
+select is(
+  (select chunk_id from public.search_chunks_keyword('Treasurer budget', 10) limit 1),
+  (select chunk_id from public.search_chunks_vector(
+     (array[1, 0]::real[] || array_fill(0::real, array[766]))::vector, 10) limit 1),
+  'vector and keyword search return the same copy of a passage');
 select is(
   (select count(*)::int from public.search_chunks_vector(
      (array[1, 0]::real[] || array_fill(0::real, array[766]))::vector, 10)

@@ -170,4 +170,14 @@ describe("buildCitation (PBI-010.1 #87)", () => {
       "Use `values[1]` in the sheet [3].\n\n\n\n\n\n\nSee [5].",
     );
   });
+
+  it("aligns inline code boundaries inside GFM tables with remarkGfm", () => {
+    const table = [
+      "| Formula | Note |",
+      "| --- | --- |",
+      "| `a[5] | 200k |",
+      "| `b[4] \\| c` | Real [1] |",
+    ].join("\n");
+    expect(extractCitationNumbers(table)).toEqual([5, 1]);
+  });
 });

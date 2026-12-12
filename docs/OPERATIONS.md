@@ -26,6 +26,8 @@ Set by hand in the dashboard of each hosted project (test and production). `supa
 | --- | --- | --- | --- |
 | Allow new users to sign up | Authentication, Sign In / Providers | **Off** | Accounts are created by an Admin only (PBI-015). With it on, anyone with the public anon key could create an auth user; such a user has no profile and gets 401, but should not exist. Admin invitations still work. |
 | SMTP | Authentication, Emails, SMTP Settings | the club's email provider | Each account an Admin creates sends an invitation email (`POST /api/users`). The built-in email service sends only a few emails an hour, so account creation fails (500, and the account is undone) after the first few. |
+| Minimum password length | Authentication, Sign In / Providers, Email | **15** | The one password rule (#362). The same number as `minimum_password_length` in `supabase/config.toml` and `NEW_PASSWORD_MIN_LENGTH` in `web/src/contracts/accounts.dto.ts`; change all three together. Leave "Password requirements" empty. |
+| "Reset password" email template | Authentication, Emails | subject "Reset your FinThropic password", body the contents of `supabase/templates/recovery.html` | The reset link opens `/set-password` with the token hash (#238). Supabase's default template sends its own link, which ends on "This link doesn't work". Paste it in the dashboard: `supabase config push` would also send the local `site_url` (`http://127.0.0.1:3000`), and every invitation and reset link would point there. |
 | Site URL and redirect URLs | Authentication, URL Configuration | the deployment's URL | The invitation link leads there. The page where an invited person sets a password is #107 and #238. |
 
 Locally, no email leaves the machine: Supabase catches it in its mail viewer (`supabase status` prints the URL, usually http://127.0.0.1:54324), which shows the invitation link.
@@ -54,7 +56,7 @@ To point the app at the local database, copy `web/.env.example` to `web/.env.loc
 Rules:
 - Migrations are forward only: never edit or rename a merged migration; fix it with a new one.
 - New migrations are named by time with `supabase migration new` (ADR 0033). The numbered files `0001` to `0015` keep their names.
-- Apply migrations to the hosted Supabase project with `supabase db push --include-all`, so a file that merged late still runs (ADR 0033).
+- The hosted Supabase projects get migrations only from the `db-deploy` workflow, which runs `supabase db push --include-all`, so a file that merged late still runs (ADR 0033).
 - `supabase/seed.sql` holds synthetic data only: no real emails, names or club documents.
 
 ## Test project and intern accounts
@@ -62,7 +64,8 @@ Rules:
 The test project is a Supabase project separate from production, with synthetic data only: the files in `fixtures/public/` and test accounts (PBI-014.2). Interns (Design System and usability tests) use it at Member level, so they read ready member documents and nothing at EBMB level.
 
 - Local: `supabase db reset` adds two intern accounts from `supabase/seed.sql`, `intern1@example.test` and `intern2@example.test`, Member, consent pending. Their password is in `seed.sql` and works on local databases only.
-- Hosted (with #248): apply the migrations with `supabase db push` and without `--include-seed`, because the seed password is public in this repository. Interns are RMIT students, so an Admin invites each one with their `@rmit.edu.vn` email at Member level, from the accounts screen once #358 adds the semester field (until then, `POST /api/users` with `{name, email, role: "member", semester}`). The intern sets a password from the invitation email; no password is written down. Then upload the files in `fixtures/public/`.
+- Hosted (with #248): the `db-deploy` workflow applies the migrations (see Database migrations on hosted projects). It never passes `--include-seed`, because the seed password is public in this repository. Interns are RMIT students, so an Admin invites each one with their `@rmit.edu.vn` email at Member level, from the accounts screen once #358 adds the semester field (until then, `POST /api/users` with `{name, email, role: "member", semester}`). The intern sets a password from the invitation email (the page comes with #398); no password is written down, except for the shared intern account below. Then upload the files in `fixtures/public/`.
+- Shared intern accounts (Project Leader's decision, 11 and 12 Dec 2026): five Member accounts on the test project, `s111111@rmit.edu.vn` to `s555555@rmit.edu.vn`, not tied to a person. These addresses have no mailbox, so they get no invitation and "forgot password" reaches nobody: the Project Leader creates them with the Auth admin API (a confirmed user with a password, its `profiles` row, and an `account.create` audit event with no actor) and keeps the passwords in the club's account document (see Access), which interns are given access to. Interns copy the password from there rather than retype it (five wrong tries lock that IP and email for 15 minutes), and never change it, since a change signs out everyone using the account; if one stops working, tell the Project Leader. Consent (#108) is per account, so the first intern to sign in accepts it for everyone on that account. Allowed only because this project holds synthetic data only. If real club data is ever found here, change the passwords at once.
 - Check (TC2): signed in as an intern, only the ready member files from `fixtures/public/` are listed and cited.
 
 ## Vercel project settings
@@ -98,6 +101,29 @@ curl -sI https://<deployment-url>/ | grep -iE "strict-transport|x-content-type|x
 curl -s https://<deployment-url>/api/health
 ```
 Expected: the four app headers plus HSTS; `/api/health` returns 200 with `"status":"ok"`.
+
+## Database migrations on hosted projects
+
+Migrations reach the hosted Supabase projects only through the `db-deploy` workflow (`.github/workflows/db-deploy.yml`, #248). Nobody runs `supabase db push` against a hosted project from a laptop, and nobody changes tables in the dashboard.
+
+What happens when a pull request that adds a file to `supabase/migrations/` merges to `main`:
+1. The `test` job links the test project, prints what it would apply (`supabase db push --remote --include-all --dry-run`), applies it (`--yes`; `--include-all` is ADR 0033), then prints `supabase migration list --remote`. It never seeds: `supabase/seed.sql` is for local databases only.
+2. If that passes, the `production` job waits. One of the `production` environment's required reviewers, Dang Khoa (Backend 1) or Quoc Khanh (Project Leader), opens the run (Actions, db-deploy), reads the test job's log, and clicks **Review deployments**, **Approve and deploy**. The same steps then run against production.
+3. Check the last step of the production job: every file on `main` is in both the Local and the Remote column.
+
+A run can also be started by hand from `main` (Actions, db-deploy, **Run workflow**): the first time, once the environments are set up, so each project gets every migration on `main`, and again after a secret changes. If a run fails, read its log and fix the cause with a new migration in a pull request (forward only).
+
+Setup, once, by a repository admin and a Supabase organisation owner:
+
+| What | Where | Value |
+| --- | --- | --- |
+| Production Supabase project | the club's Supabase organisation | separate from the test project (#104), region Singapore (`ap-southeast-1`), the closest to Vietnam; it starts empty and gets its schema only from this workflow |
+| Dashboard settings | each hosted project | sign-ups off, the club's SMTP, Site URL and redirect URLs (see #248) |
+| GitHub environment `test` | repository Settings, Environments | secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_ID` of the test project; no reviewer; deployment branches `main` only, so an unmerged migration never reaches it |
+| GitHub environment `production` | repository Settings, Environments | the same three secrets for the production project; required reviewers Backend 1 and Project Leader, where one approval is enough; deployment branches `main` only |
+| Vercel variables | project `finthropic`, Environment Variables | Production: the production URL, anon key and secret key. Preview keeps the test project |
+
+`SUPABASE_PROJECT_ID` is the project ref (Project Settings, General). `SUPABASE_DB_PASSWORD` is the database password set when the project was created. `SUPABASE_ACCESS_TOKEN` is a personal access token (Account, Access Tokens) of someone with production access: it can manage every project that account can reach, so rotate it when that person leaves the team. A leaked password or token is handled like any other secret (below), then replaced in the GitHub environment. No production key goes in the repository, in Preview or in a `.env.local`.
 
 ## Roll back production
 
@@ -143,4 +169,5 @@ What one chunk costs in the database: the vector is 4 x 768 + 8 = 3,080 bytes; w
 
 - Vercel: the club team owns the project. Members get access through the team, never through a shared password.
 - Supabase: production access for the Project Leader and Backend 1 only; everyone else works on the test project.
+- GitHub environment `production`: the Project Leader and Backend 1 are its required reviewers, so only they can let a migration reach production; either one can approve a run. Its secrets are readable only by a job that uses the environment.
 - Account passwords stay in the club's account document, never in the repository, issues or chat.

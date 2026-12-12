@@ -272,3 +272,199 @@ describe("checkCitationsStep (PBI-010.2 #88)", () => {
     expect(warnSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("checkCitationsStep fact-block marking (PBI-010.3 #89)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("AC3 & Do #3: marks an uncited bullet with a date as noSource without removing it, and skips headings", async () => {
+    const infoSpy = vi.spyOn(logger, "info").mockImplementation(() => {});
+    const answer = [
+      "## 2026 Budget Rules",
+      "",
+      "The steps are:",
+      "",
+      "- Submit budget requests by 15 March 2026.",
+      "- Forms are reviewed online [1].",
+    ].join("\n");
+
+    const out = await checkCitationsStep.run(makeCtx({ chunks: makeChunks(2), answer }));
+
+    expect(out.answer).toBe(answer);
+    expect(out.answerBlocks).toEqual([
+      { kind: "heading", text: "## 2026 Budget Rules", noSource: false },
+      { kind: "paragraph", text: "The steps are:", noSource: false },
+      {
+        kind: "list_item",
+        text: "Submit budget requests by 15 March 2026.",
+        noSource: true,
+      },
+      { kind: "list_item", text: "Forms are reviewed online [1].", noSource: false },
+    ]);
+    expect(infoSpy).toHaveBeenCalledWith("chat.no_source_blocks", {
+      totalBlocks: 4,
+      proseBlocks: 3,
+      markedBlocks: 1,
+      markedRate: 0.3333,
+    });
+  });
+
+  it("exempts fact blocks with valid citations and marks them after #88 strips invalid markers", async () => {
+    vi.spyOn(logger, "info").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+    const validOut = await checkCitationsStep.run(
+      makeCtx({ chunks: makeChunks(2), answer: "The fee is 200,000 VND [1]." }),
+    );
+    expect(validOut.answerBlocks).toEqual([
+      { kind: "paragraph", text: "The fee is 200,000 VND [1].", noSource: false },
+    ]);
+    expect(warnSpy).not.toHaveBeenCalled();
+
+    const invalidOut = await checkCitationsStep.run(
+      makeCtx({ chunks: makeChunks(2), answer: "The fee is 200,000 VND [7]." }),
+    );
+    expect(invalidOut.answer).toBe("The fee is 200,000 VND.");
+    expect(invalidOut.citations).toEqual([]);
+    expect(invalidOut.answerBlocks).toEqual([
+      { kind: "paragraph", text: "The fee is 200,000 VND.", noSource: true },
+    ]);
+    expect(warnSpy).toHaveBeenCalledWith("chat.invalid_citations_dropped", {
+      droppedNumbers: [7],
+      droppedCount: 1,
+      retrievedCount: 2,
+    });
+  });
+
+  it("marks uncited GFM table rows individually after #88 strips invalid markers and excludes table headers from proseBlocks", async () => {
+    const infoSpy = vi.spyOn(logger, "info").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+    const tableAnswer = [
+      "| Item | Fee (2026) |",
+      "| --- | --- |",
+      "| Membership | 200,000 VND [1] |",
+      "| Workshop | 50,000 VND [7] |",
+      "| Link | [1](https://example.com) guide for 2026 |",
+      "| Formula | `x | 2026 [8] |",
+    ].join("\n");
+
+    const out = await checkCitationsStep.run(
+      makeCtx({ chunks: makeChunks(2), answer: tableAnswer }),
+    );
+
+    expect(out.answer).toBe(
+      [
+        "| Item | Fee (2026) |",
+        "| --- | --- |",
+        "| Membership | 200,000 VND [1] |",
+        "| Workshop | 50,000 VND |",
+        "| Link | [1](https://example.com) guide for 2026 |",
+        "| Formula | `x | 2026 |",
+      ].join("\n"),
+    );
+    expect(out.citations.map((c) => c.number)).toEqual([1]);
+    expect(out.answerBlocks).toEqual([
+      { kind: "table_header", text: "| Item | Fee (2026) |", noSource: false },
+      { kind: "table_row", text: "| Membership | 200,000 VND [1] |", noSource: false },
+      { kind: "table_row", text: "| Workshop | 50,000 VND |", noSource: true },
+      {
+        kind: "table_row",
+        text: "| Link | [1](https://example.com) guide for 2026 |",
+        noSource: true,
+      },
+      { kind: "table_row", text: "| Formula | `x | 2026 |", noSource: true },
+    ]);
+    expect(warnSpy).toHaveBeenCalledWith("chat.invalid_citations_dropped", {
+      droppedNumbers: [7, 8],
+      droppedCount: 2,
+      retrievedCount: 2,
+    });
+    expect(infoSpy).toHaveBeenCalledWith("chat.no_source_blocks", {
+      totalBlocks: 5,
+      proseBlocks: 4,
+      markedBlocks: 3,
+      markedRate: 0.75,
+    });
+
+    infoSpy.mockClear();
+    warnSpy.mockClear();
+    const headerOnly = ["| Item | Fee (2026) |", "| --- | --- |"].join("\n");
+    const headerOut = await checkCitationsStep.run(
+      makeCtx({ chunks: makeChunks(1), answer: headerOnly }),
+    );
+    expect(headerOut.answerBlocks).toEqual([
+      { kind: "table_header", text: "| Item | Fee (2026) |", noSource: false },
+    ]);
+    expect(infoSpy).toHaveBeenCalledWith("chat.no_source_blocks", {
+      totalBlocks: 1,
+      proseBlocks: 0,
+      markedBlocks: 0,
+      markedRate: 0,
+    });
+  });
+
+  it("logs marked block telemetry without leaking question, answer, or chunk text, and skips not_available", async () => {
+    const infoSpy = vi.spyOn(logger, "info").mockImplementation(() => {});
+
+    const answeredOut = await checkCitationsStep.run(
+      makeCtx({
+        chunks: makeChunks(2),
+        answer: "The budget is 500,000 VND.",
+      }),
+    );
+    expect(answeredOut.answerBlocks?.[0]?.noSource).toBe(true);
+    expect(infoSpy).toHaveBeenCalledTimes(1);
+    expect(infoSpy).toHaveBeenCalledWith("chat.no_source_blocks", {
+      totalBlocks: 1,
+      proseBlocks: 1,
+      markedBlocks: 1,
+      markedRate: 1,
+    });
+    const serializedLog = JSON.stringify(infoSpy.mock.calls);
+    expect(serializedLog).not.toContain("Confidential member question");
+    expect(serializedLog).not.toContain("500,000");
+    expect(serializedLog).not.toContain("Secret body text");
+
+    infoSpy.mockClear();
+    const headingOnlyOut = await checkCitationsStep.run(
+      makeCtx({
+        chunks: makeChunks(1),
+        answer: "## Summary\n\n```ts\nconst x = 1;\n```",
+      }),
+    );
+    expect(headingOnlyOut.answerBlocks).toEqual([
+      { kind: "heading", text: "## Summary", noSource: false },
+      { kind: "code", text: "```ts\nconst x = 1;\n```", noSource: false },
+    ]);
+    expect(infoSpy).toHaveBeenCalledWith("chat.no_source_blocks", {
+      totalBlocks: 2,
+      proseBlocks: 0,
+      markedBlocks: 0,
+      markedRate: 0,
+    });
+
+    infoSpy.mockClear();
+    const emptyOut = await checkCitationsStep.run(
+      makeCtx({ chunks: [], answer: "", citations: [] }),
+    );
+    expect(emptyOut.answerBlocks).toEqual([]);
+    expect(infoSpy).toHaveBeenCalledWith("chat.no_source_blocks", {
+      totalBlocks: 0,
+      proseBlocks: 0,
+      markedBlocks: 0,
+      markedRate: 0,
+    });
+
+    infoSpy.mockClear();
+    const fallbackCtx = makeCtx({
+      outcome: "not_available",
+      answer: "I could not find this in the club documents.",
+      citations: [],
+    });
+    const fallbackOut = await checkCitationsStep.run(fallbackCtx);
+    expect(fallbackOut.answerBlocks).toBeUndefined();
+    expect(infoSpy).not.toHaveBeenCalled();
+  });
+});

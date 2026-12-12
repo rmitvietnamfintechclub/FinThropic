@@ -1,0 +1,93 @@
+name: db-deploy
+
+# Applies supabase/migrations/ to the hosted Supabase projects (#248, PBI-025.3). This workflow is the
+# only way a migration reaches a hosted database: nobody runs `supabase db push` from a laptop
+# (docs/OPERATIONS.md, "Database migrations").
+#
+# The test project goes first, then production after one approval. Each job takes its keys from its
+# own GitHub environment, with the same three secret names in both.
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+  workflow_dispatch:
+
+# One deploy at a time, and a running one is never cancelled. If more merges arrive meanwhile, GitHub
+# keeps only the newest waiting run. That loses nothing, because each run pushes every migration
+# on main that the database does not have yet.
+concurrency:
+  group: db-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# Actions are pinned to a full commit SHA, like ci.yml. The CLI version is pinned too, because a new
+# major can change what a command targets: since 3.x, `db push` is local unless given --remote.
+jobs:
+  test:
+    # The test project (#104): a migration that fails here never reaches production.
+    environment: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.5.0
+      - name: the environment has its three secrets
+        run: |
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is missing from the '${{ github.job }}' environment (docs/OPERATIONS.md)"
+              exit 1
+            fi
+          done
+      - run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
+      # --include-all applies a file that merged after a newer one (ADR 0033).
+      - name: plan (what would be applied)
+        run: supabase db push --remote --include-all --dry-run
+      - name: apply
+        run: supabase db push --remote --include-all --yes
+      - name: migration history after the push
+        run: supabase migration list --remote
+
+  production:
+    needs: test
+    # Required reviewers on this environment (Backend 1, Project Leader): nothing touches the
+    # production database until one of them approves the run.
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.5.0
+      - name: the environment has its three secrets
+        run: |
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is missing from the '${{ github.job }}' environment (docs/OPERATIONS.md)"
+              exit 1
+            fi
+          done
+      - run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
+      - name: plan (what would be applied)
+        run: supabase db push --remote --include-all --dry-run
+      - name: apply
+        run: supabase db push --remote --include-all --yes
+      - name: migration history after the push
+        run: supabase migration list --remote

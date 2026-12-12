@@ -23,8 +23,15 @@ class Recorder:
         return ctx
 
 
-def test_default_pipeline_has_the_five_steps_in_order() -> None:
-    assert [s.name for s in default_steps()] == ["parse", "chunk", "enrich", "embed", "store"]
+def test_default_pipeline_has_the_six_steps_in_order() -> None:
+    assert [s.name for s in default_steps()] == [
+        "parse",
+        "chunk",
+        "dedupe",
+        "enrich",
+        "embed",
+        "store",
+    ]
 
 
 def test_runner_calls_steps_in_order_and_returns_the_context() -> None:

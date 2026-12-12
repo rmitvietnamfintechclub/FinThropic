@@ -100,3 +100,59 @@ export interface SignInService {
   /** Always leaves the person signed out on this device, even if Supabase Auth cannot be reached. */
   signOut(cookies: SessionCookies): Promise<void>;
 }
+
+// Forgot password (#238) ---------------------------------------------------------
+
+/** A link from an email: a reset link, or an invitation from #105. Both open /set-password. */
+export interface PasswordLink {
+  /** `token_hash` from the link. */
+  tokenHash: string;
+  type: "recovery" | "invite";
+}
+
+/**
+ * How asking Supabase Auth for a reset email ended. Auth accepts an address with no account in the
+ * same way and sends nothing, so "accepted" does not mean an email went out.
+ */
+export type ResetLinkResult =
+  | { kind: "accepted" }
+  /** Auth answered but sent nothing, for example when it throttles emails. Only for logs. */
+  | { kind: "not_sent"; reason: string };
+
+/** The session a checked link opens. Used once, then dropped: it never becomes a cookie. */
+export interface LinkSession {
+  /**
+   * Sets the account's password. "refused" when Auth will not take this password (too short, too
+   * long or too weak by its own count); the link is used up by then. Throws when Auth cannot answer.
+   */
+  setPassword(password: string): Promise<"set" | "refused">;
+  /** Ends every session of the account, this one too. Throws when Auth cannot answer. */
+  endAllSessions(): Promise<void>;
+}
+
+export interface PasswordRepository {
+  /**
+   * Asks Supabase Auth to email a reset link. Throws only when Auth cannot be reached, which is the
+   * same for every address; any answer from Auth is a result.
+   */
+  sendResetLink(email: string): Promise<ResetLinkResult>;
+  /**
+   * Checks a link with Supabase Auth. Null when Auth refuses it: expired, already used, or never
+   * sent. Throws when Auth cannot answer or throttles us.
+   */
+  openLink(link: PasswordLink): Promise<LinkSession | null>;
+}
+
+/**
+ * What setting a password from a link ended with. `password_refused`: the link was good, but Auth
+ * would not take the password, and the link cannot be used again.
+ */
+export type SetPasswordResult = "set" | "invalid_link" | "password_refused";
+
+/** Forgot password and set password, for the routes under /api/auth (#238). */
+export interface PasswordService {
+  /** Never tells the caller whether the email has an account: it only throws when Auth is down. */
+  requestReset(email: string): Promise<void>;
+  /** On success every session of the account is ended, so the person signs in again. */
+  setPassword(link: PasswordLink, password: string): Promise<SetPasswordResult>;
+}

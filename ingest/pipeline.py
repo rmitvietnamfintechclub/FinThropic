@@ -13,6 +13,7 @@ from models.chunk import Context
 from repositories.documents import DocumentWriter, RepositoryError, SupabaseDocumentWriter
 from steps.base import Step
 from steps.chunk import ChunkStep
+from steps.dedupe import DedupeStep
 from steps.embed import EmbedStep
 from steps.enrich import EnrichStep
 from steps.parse import ParserError, ParseStep
@@ -28,6 +29,7 @@ def default_steps(
     return [
         ParseStep(),
         ChunkStep(),
+        DedupeStep(),
         EnrichStep(),
         embed_step if embed_step is not None else EmbedStep(),
         StoreStep(writer),

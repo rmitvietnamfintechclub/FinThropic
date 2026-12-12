@@ -25,7 +25,7 @@ const NO_PASSWORDS = { current: "", next: "", again: "" };
 export type PasswordField = keyof typeof NO_PASSWORDS;
 
 // The limit is in bytes (newPasswordSchema), which a person cannot count, so say what it means.
-const PASSWORD_TOO_LONG = `Use a shorter password. The limit is ${NEW_PASSWORD_MAX_BYTES} letters without marks; a letter with a mark counts as 2 or 3.`;
+const PASSWORD_TOO_LONG = `Use a shorter password. The limit is ${NEW_PASSWORD_MAX_BYTES} characters without marks; a letter with a mark counts as 2 or 3.`;
 
 const say = (tone: "success" | "error", title: string) =>
   toast.show({ id: TOAST_ID, tone, title, duration: tone === "success" ? 4000 : 6000 });

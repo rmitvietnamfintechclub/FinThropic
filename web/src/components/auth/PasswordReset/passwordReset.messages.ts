@@ -8,7 +8,7 @@ export const FIELD_MESSAGES = {
   email: "Enter an email like name@rmit.edu.vn.",
   passwordLength: `Use at least ${NEW_PASSWORD_MIN_LENGTH} characters.`,
   // The limit is in bytes, which a person cannot count, so say what it means.
-  passwordTooLong: `Use a shorter password. The limit is ${NEW_PASSWORD_MAX_BYTES} letters without marks; a letter with a mark counts as 2 or 3.`,
+  passwordTooLong: `Use a shorter password. The limit is ${NEW_PASSWORD_MAX_BYTES} characters without marks; a letter with a mark counts as 2 or 3.`,
   passwordsDiffer: "The two passwords are not the same.",
 };
 

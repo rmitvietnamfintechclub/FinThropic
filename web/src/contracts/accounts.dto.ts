@@ -31,8 +31,8 @@ export const ACCOUNT_NAME_MAX_LENGTH = 80;
 export const NEW_PASSWORD_MIN_LENGTH = 15;
 /**
  * The longest new password, in UTF-8 bytes. Supabase Auth refuses more, because bcrypt reads only
- * the first 72 bytes. That is 72 letters without marks; a letter with a Vietnamese mark takes 2 or 3
- * bytes, so such a password reaches the limit sooner.
+ * the first 72 bytes. That is 72 characters without marks; a letter with a Vietnamese mark takes 2
+ * or 3 bytes, so such a password reaches the limit sooner.
  */
 export const NEW_PASSWORD_MAX_BYTES = 72;
 /** A bound on any password field in a request, checked before the bytes are counted. */

@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import Link from "next/link";
 import { BRAND_FILLS, INK, NAVY } from "@/common/ui/brand/fills";
 import { FloatingLogo } from "@/common/ui/brand/FloatingLogo";
 import { Reveal } from "@/common/ui/brand/Reveal";
@@ -82,6 +83,12 @@ export function SignIn() {
                 </button>
               }
             />
+            <Link
+              href="/forgot-password"
+              className="-my-2 inline-flex min-h-11 items-center self-end text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ink"
+            >
+              Forgot password?
+            </Link>
             {/* React Bits Sling Button: click, tap or Enter signs in, and so does pulling the pad back
               and letting go. The words under it say what it does. */}
             <div className="mt-3 flex flex-col items-center gap-3">

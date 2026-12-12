@@ -23,8 +23,42 @@ export type ConsentResponseDto = z.infer<typeof consentResponseDtoSchema>;
 // password only. The email (their sign-in), role and status belong to an Admin.
 
 export const ACCOUNT_NAME_MAX_LENGTH = 80;
-export const NEW_PASSWORD_MIN_LENGTH = 8;
+/**
+ * The one password rule (Project Leader, 8 Dec 2026). NIST SP 800-63B-4 asks for at least 15
+ * characters when the password is the only sign-in factor, as it is here. Supabase Auth applies the
+ * same number (`minimum_password_length` in supabase/config.toml); change both together.
+ */
+export const NEW_PASSWORD_MIN_LENGTH = 15;
+/**
+ * The longest new password, in UTF-8 bytes. Supabase Auth refuses more, because bcrypt reads only
+ * the first 72 bytes. That is 72 letters without marks; a letter with a Vietnamese mark takes 2 or 3
+ * bytes, so such a password reaches the limit sooner.
+ */
+export const NEW_PASSWORD_MAX_BYTES = 72;
+/** A bound on any password field in a request, checked before the bytes are counted. */
 const PASSWORD_MAX_LENGTH = 200;
+
+/** Characters as Supabase Auth counts them: code points, so an emoji is one character, not two. */
+export const countPasswordCharacters = (password: string) => [...password].length;
+
+/** UTF-8 bytes, as Supabase Auth and bcrypt count them. */
+export const countPasswordBytes = (password: string) => new TextEncoder().encode(password).length;
+
+/**
+ * A new password: on a password change, the reset page (#238) and the invitation's set-password
+ * page (#105). Sent exactly as typed: no trimming, and no rules such as "one digit, one capital".
+ * Both limits are counted the way Supabase Auth counts them, so a password this accepts is one Auth
+ * accepts too.
+ */
+export const newPasswordSchema = z
+  .string()
+  .max(PASSWORD_MAX_LENGTH)
+  .refine((password) => countPasswordCharacters(password) >= NEW_PASSWORD_MIN_LENGTH, {
+    message: `use at least ${NEW_PASSWORD_MIN_LENGTH} characters`,
+  })
+  .refine((password) => countPasswordBytes(password) <= NEW_PASSWORD_MAX_BYTES, {
+    message: `use at most ${NEW_PASSWORD_MAX_BYTES} bytes`,
+  });
 
 /** The picture a person may choose from. It is made small in the browser before it is sent. */
 export const AVATAR_SOURCE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -64,7 +98,7 @@ export const updateAccountRequestDtoSchema = z.object({
 export const changePasswordRequestDtoSchema = z
   .object({
     currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
-    newPassword: z.string().min(NEW_PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
+    newPassword: newPasswordSchema,
   })
   .refine((value) => value.newPassword !== value.currentPassword, {
     message: "the new password must differ from the current one",

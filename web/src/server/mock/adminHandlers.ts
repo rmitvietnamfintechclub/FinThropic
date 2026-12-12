@@ -11,7 +11,6 @@ import {
   type RosterRowDto,
   type UserDto,
 } from "@/contracts/accounts.dto";
-import { auditListDtoSchema, auditQueryDtoSchema } from "@/contracts/audit.dto";
 import {
   batchCreatedDtoSchema,
   batchRequestDtoSchema,
@@ -315,23 +314,4 @@ export const mockRosterSave = adminOnly(async (request, { requestId, account }) 
       invalid: rows.filter((row) => row.state === "invalid"),
     }),
   );
-});
-
-// Audit log -----------------------------------------
-
-export const mockListAudit = adminOnly(async (request) => {
-  const filter = auditQueryDtoSchema.parse(query(request));
-  const found = adminState()
-    .audit.filter(
-      (event) =>
-        has(event.actor ?? "system", filter.actor) &&
-        (!filter.action || event.action === filter.action) &&
-        (!filter.role ||
-          (filter.role === "system" ? event.actor === null : event.actorRole === filter.role)) &&
-        // Whole days, in UTC.
-        (!filter.from || event.time.slice(0, 10) >= filter.from) &&
-        (!filter.to || event.time.slice(0, 10) <= filter.to),
-    )
-    .sort((a, b) => b.time.localeCompare(a.time));
-  return Response.json(auditListDtoSchema.parse(paged(found, filter)));
 });

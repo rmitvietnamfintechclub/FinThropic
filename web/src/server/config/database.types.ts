@@ -348,7 +348,21 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      audit_events: {
+        Row: {
+          action: string;
+          actor: string | null;
+          actor_name: string | null;
+          actor_role: string | null;
+          id: string;
+          metadata: NonNullable<Json>;
+          target: string | null;
+          target_email: string | null;
+          time: string;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
     };
     Functions: {
       acquire_processing_lock: {

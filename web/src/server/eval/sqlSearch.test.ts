@@ -113,4 +113,13 @@ describe("sqlEvalSearchRepository (Postgres 0006_search_keyword)", () => {
       "does not match vector count",
     );
   });
+
+  it("rejects a chunk carrying a control byte, naming the document and chunk", async () => {
+    const dirty: EvalChunkRow[] = [
+      { chunkId: "c-nul", documentName: "legacy.pdf", page: 1, text: "alpha\u0000beta" },
+    ];
+    await expect(createSqlEvalSearchRepository(dirty, [[0.1, 0.2]])).rejects.toThrow(
+      "legacy.pdf chunk c-nul carries a control byte in text",
+    );
+  });
 });

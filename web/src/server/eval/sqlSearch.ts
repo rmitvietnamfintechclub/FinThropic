@@ -20,6 +20,8 @@ const KEYWORD_MIGRATION_PATHS = [
   "supabase/migrations/0013_search_keyword_citation_fields.sql",
 ].map((path) => resolve(REPO_ROOT, path));
 const MAX_SQL_MATCH_COUNT = 50;
+/** C0 controls except tab, newline and carriage return — the same class ingest strips. */
+const CONTROL_BYTES = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/;
 
 export interface EvalSearchRepository extends SearchRepository {
   close(): Promise<void>;
@@ -72,6 +74,29 @@ const BOOTSTRAP_SQL = `
 `;
 
 /**
+ * PostgreSQL rejects U+0000 inside a `text` column with an opaque driver message
+ * (`invalid byte sequence for encoding "UTF8": 0x00`). The ingest pipeline strips control
+ * bytes before storage (#292); this catches an export that bypassed it, naming the document
+ * and chunk instead of failing deep inside libpq.
+ */
+export function assertNoControlBytes(chunks: readonly EvalChunkRow[]): void {
+  for (const chunk of chunks) {
+    const fields = [
+      ["text", chunk.text],
+      ["section", chunk.section],
+      ["sheet", chunk.sheet],
+    ] as const;
+    for (const [field, value] of fields) {
+      if (typeof value === "string" && CONTROL_BYTES.test(value)) {
+        throw new Error(
+          `${chunk.documentName} chunk ${chunk.chunkId} carries a control byte in ${field}: the export bypassed the ingest cleaning step`,
+        );
+      }
+    }
+  }
+}
+
+/**
  * In-process Postgres (`PGlite`) + exact cosine `SearchRepository` executing the real
  * `supabase/migrations/0006_search_keyword.sql` (`search_chunks_keyword` / `ts_rank_cd`), with the
  * stop-word list of `0012_search_stop_word_collisions.sql`, so
@@ -86,6 +111,7 @@ export async function createSqlEvalSearchRepository(
       `chunk count (${chunks.length}) does not match vector count (${chunkVectors.length})`,
     );
   }
+  assertNoControlBytes(chunks);
 
   const db = new PGlite({ extensions: { unaccent } });
   const chunkByUuid = new Map<string, EvalChunkRow>();

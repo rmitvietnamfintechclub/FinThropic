@@ -1,11 +1,11 @@
-import { AuthSessionMissingError, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import type { Database } from "@/server/config/database.types";
 import { SupabaseSessionRepository } from "./session.repository";
 
 type Answer = {
   data: { user: { id: string } | null };
-  error: { message: string; status?: number } | AuthSessionMissingError | null;
+  error: { message: string; status?: number } | null;
 };
 
 // A fake client whose auth.getUser records the token and answers with what the test gives it.
@@ -44,11 +44,24 @@ describe("SupabaseSessionRepository.verifyAccessToken", () => {
     },
   );
 
-  it("returns null when the token's session was ended (#106 deactivation, or a sign-out)", async () => {
-    // Auth answers 403 session_not_found; supabase-js reports it as this error, with status 400.
-    const { client } = fakeClient({ data: { user: null }, error: new AuthSessionMissingError() });
+  it("returns null when the token's session has ended (#106 deactivation, #238 password reset)", async () => {
+    // The real supabase-js client against a fake Auth that answers as Auth does for a session that
+    // was signed out everywhere: 403 session_not_found. supabase-js reports it as
+    // AuthSessionMissingError with status 400, so a check on the status alone would miss it.
+    const fetch = async () =>
+      Response.json(
+        {
+          code: "session_not_found",
+          message: "Session from session_id claim in JWT does not exist",
+        },
+        { status: 403, headers: { "x-supabase-api-version": "2024-01-01" } },
+      );
+    const client = createClient<Database>("http://auth.test", "publishable-key", {
+      global: { fetch },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
     await expect(
-      new SupabaseSessionRepository(client).verifyAccessToken("tok"),
+      new SupabaseSessionRepository(() => client).verifyAccessToken("tok"),
     ).resolves.toBeNull();
   });
 

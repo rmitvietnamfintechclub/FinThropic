@@ -1,0 +1,12 @@
+<!-- The reset email (#238). The link opens /set-password with the token hash, and the server checks
+it only when the new password is sent, so an email scanner that follows the link cannot use it up.
+The hosted project needs the same template: Authentication, Emails, "Reset password". -->
+<h2>Reset your FinThropic password</h2>
+<p>
+  Someone asked to reset the password of your FinThropic account. If it was you, open this link to
+  choose a new one. It works once, for one hour.
+</p>
+<p>
+  <a href="{{ .SiteURL }}/set-password?token_hash={{ .TokenHash }}&amp;type=recovery">Set a new password</a>
+</p>
+<p>If you did not ask, ignore this email: your password stays the same.</p>

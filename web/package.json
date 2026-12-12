@@ -32,6 +32,8 @@
     "cn": "^0.5.2",
     "lucide-react": "^1.87.0",
     "mdast-util-from-markdown": "^2.1.0",
+    "mdast-util-gfm-table": "^2.0.1",
+    "micromark-extension-gfm-table": "^2.1.2",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

@@ -20,6 +20,7 @@ import pymupdf
 from docx.opc.exceptions import PackageNotFoundError
 from openpyxl.utils.exceptions import InvalidFileException
 
+from cleaning import clean_pages
 from config import MAX_REPEATED_LINE_WORDS, MIN_PAGES_FOR_REPEAT_RULE
 from models.chunk import Context, Page, Section
 from steps.parse_docx import parse_docx
@@ -150,6 +151,7 @@ def parse(path: str) -> list[Page]:
             kept.append(line)
         pages.append(Page(number=number, text="\n".join(kept).strip(), image_count=images))
 
+    pages = clean_pages(pages, path)
     if not any(page.text.strip() for page in pages):
         raise NoReadableTextError("no readable text")
     return pages

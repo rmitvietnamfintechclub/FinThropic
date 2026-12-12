@@ -1,7 +1,13 @@
 import "server-only";
 import type { ProfileRepository } from "@/server/modules/accounts";
 import { ROLES } from "../constants/auth.constants";
-import type { AuthService, Role, Session, SessionRepository } from "../interfaces/auth.interface";
+import type {
+  AuthService,
+  Role,
+  Session,
+  SessionRepository,
+  SessionSource,
+} from "../interfaces/auth.interface";
 import { readBearerToken } from "../validators/bearer.validator";
 import { readSessionCookie } from "../validators/sessionCookie.validator";
 
@@ -16,7 +22,7 @@ export class DefaultAuthService implements AuthService {
     private readonly profiles: ProfileRepository,
   ) {}
 
-  async getSession(request: Request): Promise<Session | null> {
+  async getSession(request: SessionSource): Promise<Session | null> {
     // The browser sends the cookie; tests and scripts send a bearer token. Both are checked the same way.
     const accessToken = readBearerToken(request) ?? (await readSessionCookie(request));
     if (!accessToken) return null;

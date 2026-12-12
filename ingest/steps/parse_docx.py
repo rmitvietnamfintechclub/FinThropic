@@ -9,6 +9,7 @@ from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
+from cleaning import clean_sections
 from models.chunk import Section
 
 _WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -106,4 +107,4 @@ def parse_docx(path: str) -> list[Section]:
 
     walk(document.element.body.iterchildren())
     flush()
-    return sections
+    return clean_sections(sections, path)

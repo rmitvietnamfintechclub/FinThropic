@@ -27,7 +27,7 @@ function decode(value: string): unknown {
  * The access token from the session cookie, or null when there is no cookie or it cannot be read.
  * A broken cookie is treated as no cookie: the person is simply not signed in.
  */
-export async function readSessionCookie(request: Request): Promise<string | null> {
+export async function readSessionCookie(request: Pick<Request, "headers">): Promise<string | null> {
   const header = request.headers.get("cookie");
   if (!header) return null;
 
@@ -46,4 +46,17 @@ export async function readSessionCookie(request: Request): Promise<string | null
   } catch {
     return null;
   }
+}
+
+/** `finthropic-session`, or one of its chunks `finthropic-session.0`, `.1` and so on. */
+const SESSION_COOKIE_NAME = new RegExp(String.raw`^${SESSION_COOKIE}(\.\d+)?$`);
+
+/**
+ * Whether a session cookie is there at all (#126, option b). The proxy uses it to turn guests away
+ * from the guarded pages with a real 307 before any rendering starts. Presence only: nothing is
+ * decoded and Supabase is not asked, so a cookie that is there but no longer valid passes, and the
+ * layout's full check (authService.getSession) sends that person to /sign-in instead.
+ */
+export function hasSessionCookie(cookies: { name: string; value: string }[]): boolean {
+  return cookies.some(({ name, value }) => value !== "" && SESSION_COOKIE_NAME.test(name));
 }

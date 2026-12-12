@@ -10,6 +10,7 @@ from typing import Any
 
 from openpyxl import load_workbook
 
+from cleaning import clean_sections
 from config import SHEET_CELL_CHARS, SHEET_ROWS_PER_CHUNK
 from models.chunk import Section
 from text_budget import BUDGET_BEFORE_OVERLAP_TOKENS, estimate_tokens
@@ -129,7 +130,7 @@ def _parse_csv(path: str) -> list[Section]:
 def parse_sheet(path: str) -> list[Section]:
     suffix = Path(path).suffix.lower()
     if suffix == ".csv":
-        return _parse_csv(path)
+        return clean_sections(_parse_csv(path), path)
     if suffix == ".xlsx":
-        return _parse_xlsx(path)
+        return clean_sections(_parse_xlsx(path), path)
     raise ValueError(f"not a spreadsheet: {suffix}")

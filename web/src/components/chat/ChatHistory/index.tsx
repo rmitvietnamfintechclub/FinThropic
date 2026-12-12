@@ -17,6 +17,8 @@ const HEAD = "flex flex-none items-center justify-between gap-2 py-2 pr-2 pl-4";
 /** The chat sidebar: 288 px, up to 448 px for long titles. */
 const SIDEBAR = { min: 288, max: 448 };
 const FOOT = "flex-none border-t border-neutral-200 p-3";
+// On a short screen "New chat" and the search scroll away with the list, to give it room.
+const SCROLL = "flex min-h-0 flex-1 flex-col [@media(max-height:35rem)]:overflow-y-auto";
 
 // Package entry: view only. Owner: Frontend 3. PBI-029, wireframe screens 6 and 13 (#210).
 // The left sidebar, laid out like Claude's web app: the logo and the close button at the top, the
@@ -106,7 +108,7 @@ export function ChatHistory({
       {/* It stays mounted while closed, so the list, the search and the width are kept. Its
           right edge can be dragged to show more of long titles. */}
       <div
-        style={{ width: sidebar.width }}
+        style={{ width: `${sidebar.width / 16}rem` }}
         className={`relative hidden min-h-0 flex-none flex-col border-r border-neutral-200 transition-opacity duration-150 motion-reduce:transition-none ${sidebar.closing ? "opacity-40" : ""} ${hidden ? "" : "lg:flex"}`}
       >
         <div className={HEAD}>
@@ -115,7 +117,7 @@ export function ChatHistory({
             <IconButton label="Close sidebar" icon={PanelLeftClose} aria-expanded onClick={press} />
           </div>
         </div>
-        <nav aria-label="Chat history" className="flex min-h-0 flex-1 flex-col">
+        <nav aria-label="Chat history" className={SCROLL}>
           <HistoryList history={history} />
         </nav>
         {account ? <div className={FOOT}>{account}</div> : null}
@@ -149,7 +151,9 @@ export function ChatHistory({
                 <X aria-hidden className="size-5" />
               </Dialog.Close>
             </div>
-            <HistoryList history={history} />
+            <div className={SCROLL}>
+              <HistoryList history={history} />
+            </div>
             {account ? <div className={FOOT}>{account}</div> : null}
             {drawerOpen ? deleteDialog : null}
           </Dialog.Popup>

@@ -86,7 +86,7 @@ export function AdminShell({
         </div>
       ) : (
         <div
-          style={{ width: sidebar.width }}
+          style={{ width: `${sidebar.width / 16}rem` }}
           className={`relative hidden min-h-0 flex-none flex-col border-r border-neutral-200 transition-opacity duration-150 motion-reduce:transition-none lg:flex ${sidebar.closing ? "opacity-40" : ""}`}
         >
           <div className={HEAD}>
@@ -104,7 +104,10 @@ export function AdminShell({
               </button>
             </div>
           </div>
-          <nav aria-label="Admin" className="min-h-0 flex-1 overflow-y-auto p-3">
+          <nav
+            aria-label="Admin"
+            className="min-h-0 flex-1 overflow-y-auto p-3 [@media(max-height:35rem)]:py-0"
+          >
             <AdminNav pathname={shell.pathname} />
           </nav>
           <div className={FOOT}>{account}</div>
@@ -123,7 +126,10 @@ export function AdminShell({
                 <X aria-hidden className="size-5" />
               </Dialog.Close>
             </div>
-            <nav aria-label="Admin" className="min-h-0 flex-1 overflow-y-auto p-3">
+            <nav
+              aria-label="Admin"
+              className="min-h-0 flex-1 overflow-y-auto p-3 [@media(max-height:35rem)]:py-0"
+            >
               <AdminNav pathname={shell.pathname} onNavigate={() => shell.setDrawerOpen(false)} />
             </nav>
             <div className={FOOT}>{account}</div>

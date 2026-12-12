@@ -14,7 +14,7 @@ export const HEADLINE_LINES: MaskedWord[][] = [
   ],
   [
     { text: "From", fill: INK },
-    { text: "justify", fill: INK },
+    { text: "justified", fill: INK },
     { text: "sources", fill: INK },
   ],
 ];

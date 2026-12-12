@@ -9,7 +9,7 @@ export function PillLink({ href, children }: { href: string; children: string })
       {...NAVY_SPECULAR}
       href={href}
       className="group"
-      style={{ ...BUTTON_BASE, padding: "0 6px 0 24px" }}
+      style={{ ...BUTTON_BASE, padding: "0 0.375rem 0 1.5rem" }}
     >
       {children}
       <span className="ml-1.5 grid size-9 place-items-center rounded-full bg-white text-ink">

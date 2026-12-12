@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { rootScale } from "../useRootScale";
 
 // The width of the history sidebar, changed by dragging its right edge or with the arrow keys.
 // Dragged well past its narrowest, it closes. Like the open or closed choice, the width lasts
-// until the page is reloaded. No JSX.
+// until the page is reloaded. Widths are counted at a 16 px root and drawn in rem, so the
+// sidebar grows with the screen. No JSX.
 
 const STEP = 16;
 /** Let go with the edge this far left of the narrowest width and the sidebar closes. */
@@ -65,7 +67,9 @@ export function useSidebarWidth(onClose: () => void, { min, max }: SidebarLimits
     },
     onPointerMove(event: PointerEvent<HTMLElement>) {
       if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-      const wanted = start.current.width + event.clientX - start.current.x;
+      // The pointer moves in screen pixels, the width is counted at a 16 px root.
+      const moved = (event.clientX - start.current.x) / rootScale();
+      const wanted = start.current.width + moved;
       setClosing(wanted < min - CLOSE_MARGIN);
       setWidth(clamp(wanted));
     },

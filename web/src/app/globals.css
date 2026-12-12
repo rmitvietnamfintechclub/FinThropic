@@ -82,9 +82,15 @@ html[data-corners="square"] :is(button, input).rounded-full {
   border-radius: 0.25rem;
 }
 
-/* Every size is in rem, so this scales text and spacing together. */
+/* Every size is in rem, so the root size scales text, spacing and widths together and nothing
+   moves against anything else. It is 16px up to a 1920 by 1080 screen; past that the page grows
+   with the screen (the smaller of width and height), up to twice the size. */
+html {
+  --root-size: clamp(1rem, min(0.8333vw, 1.4815vh), 2rem);
+  font-size: var(--root-size);
+}
 html[data-text-size="large"] {
-  font-size: 112.5%;
+  font-size: calc(var(--root-size) * 1.125);
 }
 
 @theme inline {

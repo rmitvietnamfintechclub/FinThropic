@@ -15,7 +15,14 @@ export function BrandHeader({ homeHref }: { homeHref?: string }) {
   const clock = useClock();
   const name = (
     <>
-      <Image src="/brand/fintech-club-mark.png" alt="" width={28} height={28} unoptimized />
+      <Image
+        src="/brand/fintech-club-mark.png"
+        alt=""
+        width={28}
+        height={28}
+        unoptimized
+        className="size-7"
+      />
       {/* Two lines on phones, one from 640 px. */}
       <span>
         <ClubName partClassName="block sm:inline" />

@@ -47,12 +47,12 @@ export function parseGfmMarkdown(text: string) {
   });
 }
 
-function collectCodeRanges(text: string): { start: number; end: number }[] {
+function collectCodeRanges(text: string, includeInline = true): { start: number; end: number }[] {
   const tree = parseGfmMarkdown(text);
   const ranges: { start: number; end: number }[] = [];
 
   const visit = (node: MdastNodeLike) => {
-    if (node.type === "code" || node.type === "inlineCode") {
+    if (node.type === "code" || (includeInline && node.type === "inlineCode")) {
       const start = node.position?.start?.offset;
       const end = node.position?.end?.offset;
       if (typeof start === "number" && typeof end === "number" && end > start) {
@@ -76,12 +76,16 @@ function collectCodeRanges(text: string): { start: number; end: number }[] {
 /**
  * Split Markdown text into alternating prose and code segments using CommonMark's AST
  * (`mdast-util-from-markdown`, the same parser under `react-markdown` on the screen).
- * Every `code` (fenced or indented, including inside lists and blockquotes) and `inlineCode`
- * node is returned as `isCode: true` so citation extraction and stripping skip them identically.
+ * By default every `code` (fenced or indented, including inside lists and blockquotes) and
+ * `inlineCode` node is returned as `isCode: true` so citation extraction and stripping skip them
+ * identically; pass `{ includeInline: false }` to isolate only block code spans.
  */
-export function splitMarkdownCodeSegments(text: string): MarkdownCodeSegment[] {
+export function splitMarkdownCodeSegments(
+  text: string,
+  options?: { includeInline?: boolean },
+): MarkdownCodeSegment[] {
   if (text.length === 0) return [];
-  const ranges = collectCodeRanges(text);
+  const ranges = collectCodeRanges(text, options?.includeInline ?? true);
   const segments: MarkdownCodeSegment[] = [];
   let cursor = 0;
 
@@ -98,6 +102,17 @@ export function splitMarkdownCodeSegments(text: string): MarkdownCodeSegment[] {
     segments.push({ text: text.slice(cursor), isCode: false });
   }
   return segments;
+}
+
+/**
+ * Remove fenced and indented Markdown code blocks while keeping inline `` `code` `` spans intact so
+ * downstream sentence segmentation ignores code blocks without breaking prose sentences.
+ */
+export function stripMarkdownCodeBlocks(text: string): string {
+  if (text.length === 0) return "";
+  return splitMarkdownCodeSegments(text, { includeInline: false })
+    .map((segment) => (segment.isCode ? "\n" : segment.text))
+    .join("");
 }
 
 /** Extract all numeric citation markers (`[1]` and `[1, 2]`) in prose, skipping code spans/blocks. */

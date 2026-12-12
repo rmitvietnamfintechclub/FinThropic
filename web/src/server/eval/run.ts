@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
 import { getEnv, type Env } from "@/server/config/env";
 import { PROMPT_VERSION } from "@/server/modules/chat";
+import { evaluateCitationSupport, type JudgeSentenceInput } from "./citationSupport";
 import {
   InputError,
   checkEvalInputs,
@@ -16,6 +17,7 @@ import {
 } from "./inputs";
 import { EmbeddingCache, cachedEmbedder } from "./retrieval/embeddingCache";
 import { extractiveFakeLanguageModel, runEvaluation, type EvalRunSummary } from "./runner";
+import { extractCitedSentences } from "./sentenceSplit";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const PRIVATE_DIR = resolve(REPO_ROOT, "fixtures/private/eval");
@@ -124,7 +126,7 @@ export function formatEvalTerminalReport(summary: EvalRunSummary, header: string
     `  MRR                ${metrics.ranking.mrr.toFixed(3)}`,
     `  KW zero-result     ${metrics.keywordZeroResultRate.zeroCount}/${metrics.keywordZeroResultRate.total} (${pct(metrics.keywordZeroResultRate.rate)})`,
     `  Rewrite            ${summary.rewriteEnabled ? "on" : "off"} (${summary.rewriteStats.rewrittenCount}/${summary.questionCount} rewritten, ${summary.rewriteStats.totalModelCalls} model calls: ${summary.rewriteStats.rewriteModelCalls} rewrite + ${summary.rewriteStats.generateModelCalls} generate, avg rewrite ${summary.rewriteStats.avgRewriteMs} ms, avg total ${summary.rewriteStats.avgDurationMs} ms)`,
-    `  Faithfulness       ${metrics.faithfulness.score === null ? "pending manual review (20-30 answers)" : `${metrics.faithfulness.supportedSentences}/${metrics.faithfulness.totalCitedSentences} (${pct(metrics.faithfulness.score)})`}`,
+    `  Supported share    ${metrics.faithfulness.supportedShare === null ? "pending review (eval:rescore --support-labels)" : `${metrics.faithfulness.supportedSentences}/${metrics.faithfulness.totalCitedSentences} (${pct(metrics.faithfulness.supportedShare)})`}`,
     "",
     "Per question (IDs and numbers only)",
     `  ${"id".padEnd(14)} ${"outcome".padEnd(14)} ${"hit".padStart(4)} ${"ans".padStart(4)} ${"cite".padStart(4)} ${"fb".padStart(4)} ${"rw".padStart(3)} ${"mc".padStart(3)} ${"rwms".padStart(5)} ${"vec1".padStart(6)} ${"kw".padStart(3)}`,
@@ -163,6 +165,7 @@ async function main(): Promise<number> {
       cache: { type: "string", default: resolve(PRIVATE_DIR, "embedding-cache.json") },
       "no-cache": { type: "boolean", default: false },
       "no-rewrite": { type: "boolean", default: false },
+      "judge-support": { type: "boolean", default: false },
     },
   });
 
@@ -205,6 +208,69 @@ async function main(): Promise<number> {
     rewrite: rewriteEnabled,
   });
 
+  // Judge results stay isolated in `citationSupportJudge` so automatic verdicts never overwrite
+  // hand-labelled `metrics.faithfulness.supportedShare` during `eval:compare`.
+  let citationSupportJudge:
+    | {
+        model: string;
+        answeredCount: number;
+        totalSentences: number;
+        supportedCount: number;
+        notSupportedCount: number;
+        parseFailureCount: number;
+        supportedShare: number | null;
+        totalTokens: number;
+        estimatedInputTokens: number;
+        estimatedOutputTokens: number;
+        costAtFlashLitePricesUsd: number;
+        avgTokensPerSentence: number;
+        avgTokensPerAnswer: number;
+        meanLatencyMs: number;
+        p50LatencyMs: number;
+        p95LatencyMs: number;
+        meanAnswerLatencyMs: number;
+        p95AnswerLatencyMs: number;
+      }
+    | undefined;
+  if (values["judge-support"]) {
+    const chunkTextById = new Map(chunks.map((chunk) => [chunk.chunkId, chunk.text]));
+    const judgeInputs: JudgeSentenceInput[] = [];
+
+    for (const q of summary.questions) {
+      if (q.outcome !== "answered") continue;
+      for (const item of extractCitedSentences(q.answer, q.retrievedChunks)) {
+        judgeInputs.push({
+          questionId: q.id,
+          sentenceIndex: item.sentenceIndex,
+          sentence: item.sentence,
+          passages: item.chunkIds.map((id) => chunkTextById.get(id) ?? ""),
+        });
+      }
+    }
+
+    const judgeRun = await evaluateCitationSupport(adapters.languageModel, judgeInputs);
+    citationSupportJudge = {
+      model: adapters.chatModel,
+      answeredCount: judgeRun.answeredCount,
+      totalSentences: judgeRun.totalSentences,
+      supportedCount: judgeRun.supportedCount,
+      notSupportedCount: judgeRun.notSupportedCount,
+      parseFailureCount: judgeRun.parseFailureCount,
+      supportedShare: judgeRun.supportedShare,
+      totalTokens: judgeRun.totalTokens,
+      estimatedInputTokens: judgeRun.estimatedInputTokens,
+      estimatedOutputTokens: judgeRun.estimatedOutputTokens,
+      costAtFlashLitePricesUsd: judgeRun.costAtFlashLitePricesUsd,
+      avgTokensPerSentence: judgeRun.avgTokensPerSentence,
+      avgTokensPerAnswer: judgeRun.avgTokensPerAnswer,
+      meanLatencyMs: judgeRun.meanLatencyMs,
+      p50LatencyMs: judgeRun.p50LatencyMs,
+      p95LatencyMs: judgeRun.p95LatencyMs,
+      meanAnswerLatencyMs: judgeRun.meanAnswerLatencyMs,
+      p95AnswerLatencyMs: judgeRun.p95AnswerLatencyMs,
+    };
+  }
+
   const payload = {
     kind: "pipeline-eval",
     commit,
@@ -222,6 +288,7 @@ async function main(): Promise<number> {
       ...(noAnswerPath ? { noAnswerQuestions: relative(REPO_ROOT, noAnswerPath) } : {}),
     },
     embeddings: embedder.stats,
+    ...(citationSupportJudge ? { citationSupportJudge } : {}),
     ...summary,
   };
 
@@ -230,6 +297,15 @@ async function main(): Promise<number> {
 
   const header = `Pipeline eval, mode=${values.mode} (${adapters.embeddingModel} + ${adapters.chatModel}), commit ${commit.slice(0, 12)}${dirty ? " +local changes" : ""}`;
   process.stdout.write(`${formatEvalTerminalReport(summary, header)}\n\n`);
+  if (citationSupportJudge) {
+    const judgeShare =
+      citationSupportJudge.supportedShare === null
+        ? "n/a"
+        : `${(citationSupportJudge.supportedShare * 100).toFixed(1)}%`;
+    process.stdout.write(
+      `Judge support (auto): ${citationSupportJudge.supportedCount}/${citationSupportJudge.totalSentences} (${judgeShare}; est. Flash-Lite cost $${citationSupportJudge.costAtFlashLitePricesUsd.toFixed(4)}; p95 ${citationSupportJudge.p95LatencyMs}ms)\n`,
+    );
+  }
   process.stdout.write(
     `Embeddings: ${embedder.stats.fromCache} from cache, ${embedder.stats.embedded} new\n`,
   );

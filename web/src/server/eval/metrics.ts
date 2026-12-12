@@ -5,6 +5,7 @@ import {
   MERGED_CONTEXT_LIMIT,
   extractCitationNumbers,
 } from "@/server/modules/chat";
+import { splitAnswerSentences } from "./sentenceSplit";
 import { rankingMetrics, type RankingMetrics } from "./retrieval/metrics";
 import { foldDiacritics } from "./text";
 
@@ -27,8 +28,10 @@ export { extractCitationNumbers };
 export interface FaithfulnessReview {
   /** Number of `[n]`-cited sentences/claims emitted in `answer`. */
   citedSentences: number;
-  /** Manually verified count of cited sentences supported by their cited chunk (filled for 20-30 answers). */
+  /** Manually verified count of cited sentences fully supported by their cited chunk(s). */
   supportedSentences: number | null;
+  partlySupportedSentences?: number;
+  notSupportedSentences?: number;
 }
 
 export interface MetricInputs {
@@ -74,6 +77,9 @@ export interface EvalMetricsReport {
     reviewedAnswers: number;
     totalCitedSentences: number;
     supportedSentences: number;
+    partlySupportedSentences?: number;
+    notSupportedSentences?: number;
+    supportedShare: number | null;
     score: number | null;
   };
 }
@@ -179,14 +185,10 @@ function containsTokenSequence(haystack: readonly string[], needle: readonly str
   return false;
 }
 
-/** Count sentences/lines carrying `[n]` citations so Faithfulness can be audited manually across 20-30 answers. */
+/** Count sentences/lines carrying `[n]` citations so support share can be audited across 20-30 answers. */
 export function countCitedSentences(answer: string, outcome: MetricInputs["outcome"]): number {
   if (outcome !== "answered") return 0;
-  const segments = answer
-    .split(/(?<=[.!?])\s+|\n+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return segments.filter((s) => extractCitationNumbers(s).length > 0).length;
+  return splitAnswerSentences(answer).filter((s) => extractCitationNumbers(s).length > 0).length;
 }
 
 /**
@@ -290,14 +292,30 @@ export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsR
   let reviewedAnswers = 0;
   let totalCitedSentences = 0;
   let supportedSentences = 0;
+  let partlySupportedSentences = 0;
+  let notSupportedSentences = 0;
+  let hasBreakdownCounts = false;
   for (const item of items) {
     const review = item.faithfulnessReview;
     if (review && review.supportedSentences !== null) {
       reviewedAnswers += 1;
       totalCitedSentences += review.citedSentences;
       supportedSentences += Math.min(review.supportedSentences, review.citedSentences);
+      if (
+        review.partlySupportedSentences !== undefined ||
+        review.notSupportedSentences !== undefined
+      ) {
+        hasBreakdownCounts = true;
+        partlySupportedSentences += review.partlySupportedSentences ?? 0;
+        notSupportedSentences += review.notSupportedSentences ?? 0;
+      }
     }
   }
+
+  const supportedShare =
+    reviewedAnswers === 0 || totalCitedSentences === 0
+      ? null
+      : supportedSentences / totalCitedSentences;
 
   return {
     correctAnswers: {
@@ -330,10 +348,9 @@ export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsR
       reviewedAnswers,
       totalCitedSentences,
       supportedSentences,
-      score:
-        reviewedAnswers === 0 || totalCitedSentences === 0
-          ? null
-          : supportedSentences / totalCitedSentences,
+      ...(hasBreakdownCounts ? { partlySupportedSentences, notSupportedSentences } : {}),
+      supportedShare,
+      score: supportedShare,
     },
   };
 }

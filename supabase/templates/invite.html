@@ -1,13 +1,110 @@
+<!DOCTYPE html>
 <!-- The invitation email (#398), sent when an Admin creates an account (POST /api/users). The link
 opens /set-password with the token hash, like the reset email (recovery.html): the server checks it
 only when the password is sent, so an email scanner that follows the link cannot use it up.
+Built for email clients: tables and inline styles only, 600 px wide, PNG logos from the deployed
+site (Gmail shows no SVG and no data: images), colours from docs/design/THEME.md.
 The hosted project needs the same template: Authentication, Emails, "Invite user". -->
-<h2>You are invited to FinThropic</h2>
-<p>
-  A club admin created a FinThropic account for you. Open this link to choose your password. It
-  works once, for one hour.
-</p>
-<p>
-  <a href="{{ .SiteURL }}/set-password?token_hash={{ .TokenHash }}&amp;type=invite">Set your password</a>
-</p>
-<p>If the link has expired, ask a club admin to send you a new invitation.</p>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>You're invited to FinThropic</title>
+  <!-- Narrow screens only; clients that drop <style> keep the 40 px sides. -->
+  <style>
+    @media (max-width: 480px) { .px { padding-left: 20px !important; padding-right: 20px !important; } }
+  </style>
+</head>
+<body style="margin:0; padding:0; background-color:#F4F4F5; -webkit-text-size-adjust:100%;">
+  <!-- Preview text shown after the subject in the inbox list. -->
+  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">
+    Your FinThropic account is ready. Set your password to sign in.
+  </div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F4F4F5;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:600px; background-color:#FFFFFF; border:1px solid #E5E5E5; border-radius:14px; overflow:hidden;">
+          <!-- Header: the app logo and name on white (the orange logo is muddy on gold), then a gold
+               band, as gold is a surface in THEME.md. -->
+          <tr>
+            <td class="px" style="padding:28px 40px 24px 40px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="padding-right:14px; vertical-align:middle;">
+                    <img src="{{ .SiteURL }}/brand/finthropic-logo.png" width="72" height="55" alt="FinThropic logo" style="display:block; border:0; outline:none; text-decoration:none;">
+                  </td>
+                  <td style="vertical-align:middle; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+                    <div style="font-size:24px; line-height:28px; font-weight:700; color:#171717;">FinThropic</div>
+                    <div style="font-size:13px; line-height:18px; color:#525252;">RMIT Vietnam FinTech Club</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td bgcolor="#E4B550" height="6" style="background-color:#E4B550; height:6px; line-height:6px; font-size:0;">&nbsp;</td>
+          </tr>
+          <!-- Message -->
+          <tr>
+            <td class="px" style="padding:40px 40px 8px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#171717;">
+              <h1 style="margin:0 0 16px 0; font-size:24px; line-height:32px; font-weight:700; color:#171717;">You're invited to FinThropic</h1>
+              <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#404040;">
+                A club admin has created a FinThropic account for <strong style="color:#171717;">{{ .Email }}</strong>.
+                FinThropic answers your questions about the club and shows the club document each answer comes from.
+              </p>
+              <p style="margin:0 0 28px 0; font-size:16px; line-height:24px; color:#404040;">
+                Set a password to start using your account.
+              </p>
+              <!-- Button: navy is for buttons only; the cell colour also shows in Outlook. -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td bgcolor="#020D65" style="background-color:#020D65; border-radius:10px;">
+                    <a href="{{ .SiteURL }}/set-password?token_hash={{ .TokenHash }}&amp;type=invite" target="_blank" style="display:inline-block; padding:14px 28px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:16px; line-height:20px; font-weight:600; color:#FFFFFF; text-decoration:none; border-radius:10px;">Set your password</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:20px 0 0 0; font-size:14px; line-height:20px; color:#525252;">
+                The link works once and expires in 1 hour. If it has expired, ask a club admin to send you a new invitation.
+              </p>
+            </td>
+          </tr>
+          <!-- Fallback link for clients that block the button. -->
+          <tr>
+            <td class="px" style="padding:24px 40px 32px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="border-top:1px solid #E5E5E5; padding-top:20px; font-size:13px; line-height:20px; color:#525252;">
+                    Button not working? Copy this link into your browser:<br>
+                    <a href="{{ .SiteURL }}/set-password?token_hash={{ .TokenHash }}&amp;type=invite" style="color:#171717; text-decoration:underline; word-break:break-all;">{{ .SiteURL }}/set-password?token_hash={{ .TokenHash }}&amp;type=invite</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- Footer with the club mark. The name stays ink: its logo colours are for the site header only (THEME.md). -->
+          <tr>
+            <td class="px" style="background-color:#FAFAFA; border-top:1px solid #E5E5E5; padding:24px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="padding-right:10px; vertical-align:middle;">
+                    <img src="{{ .SiteURL }}/brand/fintech-club-mark.png" width="28" height="28" alt="" style="display:block; border:0;">
+                  </td>
+                  <td style="vertical-align:middle; font-size:14px; line-height:20px; font-weight:700; color:#171717;">
+                    RMIT Vietnam FinTech Club
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:12px 0 0 0; font-size:12px; line-height:18px; color:#737373;">
+                You received this email because a club admin created a FinThropic account for this address.
+                If you did not expect it, you can ignore it: nobody can sign in to the account until a password is set.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

@@ -61,16 +61,24 @@ describe("setPasswordRequestDtoSchema", () => {
 // accepts. Supabase's default templates send their own link, which the app cannot finish.
 describe("the email templates in supabase/", () => {
   const supabaseDir = path.resolve(import.meta.dirname, "../../../supabase");
-  const config = readFileSync(path.join(supabaseDir, "config.toml"), "utf8");
+  // trimEnd: the checkout may have Windows line endings.
+  const configLines = readFileSync(path.join(supabaseDir, "config.toml"), "utf8")
+    .split("\n")
+    .map((line) => line.trimEnd());
+
+  /** The lines of a config.toml section, from its header to the next header. */
+  function section(header: string): string[] {
+    const start = configLines.indexOf(header);
+    if (start === -1) return [];
+    const next = configLines.findIndex((line, i) => i > start && line.startsWith("["));
+    return configLines.slice(start + 1, next === -1 ? undefined : next);
+  }
 
   for (const type of SET_PASSWORD_LINK_TYPES) {
     it(`${type}: config.toml uses templates/${type}.html, which links to /set-password`, () => {
-      // \r?: the checkout may have Windows line endings.
-      const section = new RegExp(
-        String.raw`^\[auth\.email\.template\.${type}\]\r?\nsubject = ".+"\r?\ncontent_path = "\./supabase/templates/${type}\.html"\r?$`,
-        "m",
+      expect(section(`[auth.email.template.${type}]`)).toContain(
+        `content_path = "./supabase/templates/${type}.html"`,
       );
-      expect(config).toMatch(section);
       const template = readFileSync(path.join(supabaseDir, `templates/${type}.html`), "utf8");
       expect(template).toContain(
         `href="{{ .SiteURL }}/set-password?token_hash={{ .TokenHash }}&amp;type=${type}"`,

@@ -327,7 +327,7 @@ Sources: #19 (PBI-016), #108, #109, #211. Decline behaviour **approved by Fronte
 
 The decline toast stays until closed or a sign-in field changes. Signing in again shows the notice again.
 
-**Not built:** the real consent route (#108) and sign-out (#107). Locally the temporary mock saves the acceptance in a signed cookie until the browser closes or `/api/mock/reset` is opened; with the mock off, Accept shows the save error.
+**Not built:** the real consent route (#108). Locally the temporary mock saves the acceptance in a signed cookie until the browser closes or `/api/mock/reset` is opened; with the mock off, Accept shows the save error.
 
 **Open:** route paths and responses (`contracts/accounts.dto.ts`, `contracts/auth.dto.ts`) are proposed. `docs/ARCHITECTURE.md` names Frontend 2 for this page; #109 names Frontend 3.
 
@@ -396,7 +396,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 
 **History:** navy "New chat", search by title, newest first, the open one gold. Opening another conversation slides the gold to it, and while one is open the others are dimmed (values in THEME.md, "Chat"); the conversation fades in. "New chat" removes the gold and the dimming. Each row has an edit button (pencil, "Rename conversation: <title>") beside Delete: the row itself becomes the field, with no box of its own: the title stays in place at the same size and weight with the date under it, the row keeps its height and colour, and only a 2 px ink outline around the row shows it is being edited. The text starts selected; Enter or leaving the field saves, Escape cancels (in the phone drawer only the field closes, not the drawer), and an empty or unchanged title changes nothing. Enter and Escape give the focus back to the edit button. The result is a toast: "Conversation renamed." or "We could not rename the conversation. Try again." (the old title stays). The route is a proposal (`docs/ENDPOINTS.md`). Delete asks first ("Delete conversation?", Cancel, red Delete). Empty: "No conversations yet", "Start a new chat to see it here."
 
-**Not final:** only `POST /api/chat` exists, and it neither streams nor keeps history. Streaming, citation places other than PDF pages, history, sources and ratings run on the local mock with **proposed** contracts (see `docs/ENDPOINTS.md`). The Markdown renderer is a small stand-in until PBI-011 (#90). The dialogs use Base UI directly, not shadcn's dialog.
+**Not final:** of the chat routes only `POST /api/chat` and `GET /api/citations/:id` are real, and the chat neither streams nor keeps history. Streaming, citation places other than PDF pages, history, sources and ratings run on the local mock with **proposed** contracts (see `docs/ENDPOINTS.md`). The Markdown renderer is a small stand-in until PBI-011 (#90). The dialogs use Base UI directly, not shadcn's dialog.
 
 ### Admin area, `/admin`
 
@@ -423,10 +423,10 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 
 **Batch upload states:** Queued, Uploading, Indexing (the documents list calls the same status Processing), Ready, Failed with Retry, Duplicate (flagged, the first copy kept), Refused with the reason (type, over 20 MB, empty, already in the list, more than 20 files). The statuses are asked again every 1.5 s, and announced when the batch is sent and finished.
 
-**Flows (#211 item 5):** upload a batch, watch it, retry the failed file; create an account, then deactivate it. Both run on the local mock.
+**Flows (#211 item 5):** upload a batch, watch it, retry the failed file; create an account, then deactivate it. Both run on the local mock, except creating the account, which calls the real route.
 
 **Not final:**
-- Every admin route is a local mock with proposed shapes. No file content reaches the mock.
+- `GET /api/audit` (#134) and `POST /api/users` (creating an account) are real. The document routes, the rest of the account routes and the roster import are still a local mock with proposed shapes. No file content reaches the mock.
 - The roster upload format is open; the mock reads CSV only, though PBI-031 also asks for .xlsx.
 - **Unanswered questions needs a decision:** no issue or route defines it, and `docs/MODELS.md` lets Admins see monitoring numbers, not question text. There is no contract, route or data until the Project Leader decides, including what the privacy notice must say.
-- Pages are guarded only by the local mock. The real check belongs in the `(admin)` layout (#126, #138).
+- Pages are guarded on the server by the `(admin)` route-group layout (#126); with the local mock on, the mock's redirects decide instead.

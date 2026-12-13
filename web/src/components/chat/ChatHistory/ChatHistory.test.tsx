@@ -32,6 +32,14 @@ describe("ChatHistory", () => {
     await screen.findByText("No conversations yet");
   });
 
+  it("closes the drawer on leaving, such as through the Admin link in it", () => {
+    reply(ONE);
+    const { unmount } = render(<ChatHistory />);
+    act(() => useChatStore.getState().setHistoryOpen(true));
+    unmount();
+    expect(useChatStore.getState().historyOpen).toBe(false);
+  });
+
   it("reopens a conversation", async () => {
     reply(ONE);
     render(<ChatHistory />);

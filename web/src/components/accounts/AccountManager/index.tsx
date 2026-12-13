@@ -100,10 +100,17 @@ export function AccountManager() {
                     </div>
                   ),
                 },
-                { header: "Role", cell: (user) => ROLE_NAMES[user.role] },
                 {
-                  header: "Semester",
-                  cell: (user) => user.semester ?? <span className="text-ink-muted">Not set</span>,
+                  header: "Role",
+                  // The semester sits under the role: a column of its own broke words at 1024 px.
+                  cell: (user) => (
+                    <div className="flex flex-col whitespace-nowrap">
+                      <span>{ROLE_NAMES[user.role]}</span>
+                      <span className="text-xs text-ink-muted">
+                        {user.semester ?? "No semester"}
+                      </span>
+                    </div>
+                  ),
                 },
                 {
                   header: "Status",

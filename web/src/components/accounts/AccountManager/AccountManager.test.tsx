@@ -72,10 +72,9 @@ describe("AccountManager table", () => {
     render(<AccountManager />);
 
     const table = await screen.findByRole("table", { name: "Accounts" });
-    expect(within(table).getByRole("columnheader", { name: "Semester" })).toBeInTheDocument();
     const [, first, second] = within(table).getAllByRole("row");
     expect(first).toHaveTextContent("2026C");
-    expect(second).toHaveTextContent("Not set");
+    expect(second).toHaveTextContent("No semester");
   });
 });
 

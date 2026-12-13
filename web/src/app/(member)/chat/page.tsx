@@ -15,7 +15,10 @@ export default function ChatPage() {
       {/* This page follows the look chosen in Settings. */}
       <AppearanceScope />
       {/* The page hands the profile button to the sidebar: a package never imports another. */}
-      <ChatHistory account={<ProfileMenu />} compactAccount={<ProfileMenu compact />} />
+      <ChatHistory
+        account={<ProfileMenu adminLink />}
+        compactAccount={<ProfileMenu compact adminLink />}
+      />
       <main className="flex min-h-0 min-w-0 flex-1">
         <ChatWindow />
         <CitationViewer />

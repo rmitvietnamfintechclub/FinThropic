@@ -9,7 +9,7 @@ import { ACTION_OPTIONS, ROLE_OPTIONS, TagFilter } from "./sub-components/AuditT
 
 const BAD_RANGE = "“To” is before “From”, so it is not applied.";
 
-// Package entry: view only. Owner: Frontend 1 in the README; #138 gives the screen to Frontend 3.
+// Package entry: view only. Owner: Frontend 3 (#138).
 // PBI-023.3, wireframe screen 10 (#211). Read only: nothing here changes the log. The events are a
 // line list grouped by day (React Bits Line Sidebar style), not a table.
 export function AuditLog() {

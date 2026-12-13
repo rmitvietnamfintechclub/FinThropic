@@ -21,6 +21,7 @@ import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/common/ui/data/styles";
 import { ACCOUNT_NAME_MAX_LENGTH, type UserRoleDto } from "@/contracts/accounts.dto";
 import type { UserFilters } from "./services/accountManager.service";
 import { ROLE_NAMES, useAccountManager } from "./hooks/useAccountManager.hook";
+import { FormField } from "./sub-components/FormField";
 
 const ROLE_OPTIONS = Object.entries(ROLE_NAMES).map(([value, label]) => ({ value, label }));
 
@@ -99,7 +100,18 @@ export function AccountManager() {
                     </div>
                   ),
                 },
-                { header: "Role", cell: (user) => ROLE_NAMES[user.role] },
+                {
+                  header: "Role",
+                  // The semester sits under the role: a column of its own broke words at 1024 px.
+                  cell: (user) => (
+                    <div className="flex flex-col whitespace-nowrap">
+                      <span>{ROLE_NAMES[user.role]}</span>
+                      <span className="text-xs text-ink-muted">
+                        {user.semester ?? "No semester"}
+                      </span>
+                    </div>
+                  ),
+                },
                 {
                   header: "Status",
                   cell: (user) =>
@@ -183,7 +195,7 @@ export function AccountManager() {
         onClose={screen.closeForm}
       >
         <form ref={formRef} noValidate onSubmit={screen.create} className="flex flex-col gap-4">
-          <TextField
+          <FormField
             label="Name"
             autoComplete="off"
             maxLength={ACCOUNT_NAME_MAX_LENGTH}
@@ -191,7 +203,7 @@ export function AccountManager() {
             value={screen.form.name}
             onChange={(event) => screen.setForm({ name: event.target.value })}
           />
-          <TextField
+          <FormField
             label="Email"
             type="email"
             autoComplete="off"
@@ -205,6 +217,15 @@ export function AccountManager() {
             options={ROLE_OPTIONS}
             value={screen.form.role}
             onChange={(event) => screen.setForm({ role: event.target.value as UserRoleDto })}
+          />
+          <FormField
+            label="Semester"
+            hint="The year, then A, B or C, for example 2026C."
+            autoComplete="off"
+            autoCapitalize="characters"
+            error={screen.errorOf("semester")}
+            value={screen.form.semester}
+            onChange={(event) => screen.setForm({ semester: event.target.value })}
           />
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className={SECONDARY_BUTTON} onClick={screen.closeForm}>

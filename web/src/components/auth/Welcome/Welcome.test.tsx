@@ -10,7 +10,9 @@ describe("Welcome", () => {
     render(<Welcome />);
     const headings = screen.getAllByRole("heading", { level: 1 });
     expect(headings).toHaveLength(1);
-    expect(headings[0].textContent?.trim()).toBe("Ask FinThropic Get answers From justify sources");
+    expect(headings[0].textContent?.trim()).toBe(
+      "Ask FinThropic Get answers From justified sources",
+    );
     expect(screen.getByRole("main")).toBeInTheDocument();
   });
 

@@ -123,8 +123,8 @@ if (import.meta.main) {
     (report) => process.stdout.write(JSON.stringify(report, null, 2) + "\n"),
     () => {
       // Errors from validation and SQL can include private document names or text.
-      console.error(
-        "Ranking benchmark failed. Check the JSONL inputs, model and cached vectors. No network fallback.",
+      process.stderr.write(
+        "Ranking benchmark failed. Check the JSONL inputs, model and cached vectors. No network fallback.\n",
       );
       process.exitCode = 1;
     },

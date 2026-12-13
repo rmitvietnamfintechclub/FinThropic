@@ -15,6 +15,24 @@ function server(create: () => Response) {
   );
 }
 
+const EMAIL_RULE = "Use an @rmit.edu.vn address.";
+const SEMESTER_RULE = "Enter a semester like 2026C.";
+
+/** What the form shows on screen under a field, apart from the words read to screen readers. */
+const shownUnder = (input: HTMLElement) =>
+  input.parentElement?.parentElement?.querySelector("p[aria-hidden]")?.textContent;
+
+function fill(dialog: HTMLElement, values: Record<string, string>) {
+  for (const [label, value] of Object.entries(values)) {
+    fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+  }
+}
+
+const submit = (dialog: HTMLElement) =>
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create account" }));
+
+const SAMPLE = { Name: "Sample Person", Email: "sample.person@rmit.edu.vn", Semester: "2026C" };
+
 async function openForm() {
   render(<AccountManager />);
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
@@ -38,27 +56,79 @@ describe("AccountManager create form", () => {
     const email = within(dialog).getByLabelText("Email");
     await waitFor(() => expect(email).toHaveFocus());
     expect(email).toHaveAttribute("aria-invalid", "true");
-    expect(email).toHaveAccessibleDescription("Enter a valid email address.");
+    expect(email).toHaveAccessibleDescription(EMAIL_RULE);
+    expect(shownUnder(email)).toBe(EMAIL_RULE);
     expect(within(dialog).getByLabelText("Name")).not.toHaveAttribute("aria-invalid");
     expect(create).not.toHaveBeenCalled();
   });
 
-  // Skipped until #358 adds the semester field. #105 made `semester` required, and the form has no
-  // field for it yet, so the form never sends and this 409 can't be reached. #358: fill in the
-  // semester here and turn this test back on.
-  it.skip("marks the email when an account with it already exists", async () => {
+  it("puts a missing semester under its own field, not under the name", async () => {
+    const create = vi.fn(() => Response.json({}));
+    server(create);
+    const dialog = await openForm();
+    fill(dialog, { ...SAMPLE, Semester: "" });
+    submit(dialog);
+
+    const semester = within(dialog).getByLabelText("Semester");
+    await waitFor(() => expect(semester).toHaveFocus());
+    expect(semester).toHaveAttribute("aria-invalid", "true");
+    expect(semester).toHaveAccessibleDescription(new RegExp(SEMESTER_RULE));
+    expect(shownUnder(semester)).toBe(SEMESTER_RULE);
+    expect(within(dialog).getByLabelText("Name")).not.toHaveAttribute("aria-invalid");
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("shows every error under its own field and focuses the first", async () => {
+    server(() => Response.json({}));
+    const dialog = await openForm();
+    fill(dialog, { Email: "sample.person@example.com", Semester: "2026D" });
+    submit(dialog);
+
+    const name = within(dialog).getByLabelText("Name");
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(shownUnder(name)).toBe("Enter a name.");
+    expect(shownUnder(within(dialog).getByLabelText("Email"))).toBe(EMAIL_RULE);
+    expect(shownUnder(within(dialog).getByLabelText("Semester"))).toBe(SEMESTER_RULE);
+    expect(within(dialog).getByLabelText("Role")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("sends a lowercase semester as the contract reads it", async () => {
+    const create = vi.fn(() =>
+      Response.json(
+        {
+          id: "00000000-0000-4000-8000-000000000001",
+          name: "Sample Person",
+          email: "sample.person@rmit.edu.vn",
+          role: "member",
+          status: "active",
+          semester: "2026C",
+          lastSignInAt: null,
+          createdAt: "2026-12-01T00:00:00Z",
+        },
+        { status: 201 },
+      ),
+    );
+    server(create);
+    const dialog = await openForm();
+    fill(dialog, { ...SAMPLE, Semester: "2026c" });
+    submit(dialog);
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const post = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ semester: "2026C" });
+  });
+
+  it("marks the email when an account with it already exists", async () => {
     server(() => Response.json({ error: "conflict" }, { status: 409 }));
     const dialog = await openForm();
-    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Sample Person" } });
-    fireEvent.change(within(dialog).getByLabelText("Email"), {
-      target: { value: "sample.person@rmit.edu.vn" },
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Create account" }));
+    fill(dialog, SAMPLE);
+    submit(dialog);
 
     const email = within(dialog).getByLabelText("Email");
     await waitFor(() =>
       expect(email).toHaveAccessibleDescription("An account with this email already exists."),
     );
+    expect(shownUnder(email)).toBe("An account with this email already exists.");
     expect(email).toHaveFocus();
   });
 
@@ -71,5 +141,6 @@ describe("AccountManager create form", () => {
     fireEvent.change(name, { target: { value: "S" } });
     expect(name).not.toHaveAttribute("aria-invalid");
     expect(name).not.toHaveAccessibleDescription();
+    expect(shownUnder(name)).toBeUndefined();
   });
 });

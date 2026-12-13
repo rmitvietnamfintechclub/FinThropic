@@ -132,3 +132,18 @@ From the repository **Actions** tab, open **Evaluation** (`.github/workflows/eva
 - **`mode` (`fake` or `gateway`, default `fake`):** `fake` runs offline against the synthetic `example/` fixtures with zero secrets; `gateway` runs the live AI gateway on the same synthetic fixtures and requires repository secrets `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEY`, and `GEMINI_API_KEY` (optional repository variables: `AI_CHAT_MODEL`, `AI_EMBEDDING_MODEL`).
 - **`no_rewrite` (`false` or `true`, default `false`):** passes `--no-rewrite` to skip `rewriteFollowUp`.
 - **Privacy & artifacts:** the workflow runs only on committed synthetic `example/` fixtures so uploaded artifacts (`eval-results-<mode>-<run_id>`, storing `fixtures/private/eval/results/*.json` for 30 days) never contain club documents or private question prose on this public repository.
+
+### Compare keyword ranking after deduplication (#302)
+
+From `web/`, run `bun --conditions=react-server src/server/eval/keywordRanking.ts` for the bundled synthetic smoke test. To measure an approved private set offline, supply all four flags. The cache must already contain document and query vectors with the exact model identifier used by the evaluation runner. Missing vectors stop the comparison. It never requests embeddings or writes a cache.
+
+```sh
+dir=../fixtures/private/eval
+bun --conditions=react-server src/server/eval/keywordRanking.ts \
+  --chunks "$dir/chunks.jsonl" --questions "$dir/tuning/questions.jsonl" \
+  --cache "$dir/embedding-cache.json" --model 'google:gemini-embedding-001@768'
+```
+
+This benchmark opts into the #149 migrations in memory. It compares `ts_rank_cd` with normalization 0, 1 and 5 (1 | 4), then `ts_rank` with 0 and 1. It keeps the same exact cosine results for all five, merges the lists with the chat module's reciprocal rank fusion, and scores the first gold location. Recall@5 and MRR cover answerable questions only. MRR uses up to 20 keyword matches or 6 fused matches. Keyword time in milliseconds measures the local SQL call after one warm-up. It excludes setup, embeddings and generation.
+
+Keep the final question set with its authorized evaluator. Record aggregate results separately for each set. Do not choose a production ranking from synthetic scores.

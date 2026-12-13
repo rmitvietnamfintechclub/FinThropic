@@ -123,3 +123,38 @@ describe("sqlEvalSearchRepository (Postgres 0006_search_keyword)", () => {
     );
   });
 });
+
+it("uses one canonical copy and its best score in both benchmark lists", async () => {
+  const source = chunks[1];
+  const duplicate = {
+    ...source,
+    chunkId: "duplicate",
+    documentName: "copy.docx",
+    text: source.text.normalize("NFD"),
+  };
+  const local = await createSqlEvalSearchRepository(
+    [source, duplicate, chunks[0]],
+    [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ],
+  );
+  try {
+    for (const rank of ["cd0", "cd1", "cd5", "rank0", "rank1"] as const) {
+      await local.useRanking(rank);
+      const lexical = await local.searchKeyword("kinh phi", 10);
+      expect(lexical).toHaveLength(1);
+      for (const query of [
+        [1, 0],
+        [0, 1],
+      ]) {
+        const matches = await local.searchVector(query, 2);
+        expect(matches.map((m) => m.chunkId)).toEqual([lexical[0].chunkId, "c-kpi"]);
+        expect(matches[0].score).toBe(1);
+      }
+    }
+  } finally {
+    await local.close();
+  }
+}, 20000);

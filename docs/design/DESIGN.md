@@ -22,7 +22,7 @@ This document guides design. It does not replace the project's sources of truth:
 
 - **Guests cannot chat.** There is no guest chat, free trial or sign-up button. Accounts are created by an Admin.
 - Chat needs a signed-in, active account that has accepted the privacy notice.
-- **Open:** whether an Admin can open the chat page. Do not add a "Chat" link to admin navigation until this is decided.
+- **An Admin can chat** (Project Leader, 10 December 2026), to check answers after uploading documents and when handling unanswered questions. The admin menu links to the chat, and the chat sidebar links back to the admin area.
 - The server decides access. Hiding a link is not protection.
 
 ## Pages
@@ -362,7 +362,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
   - **Below 1024 px:** a slim top bar with "Open sidebar" and "New chat", without the logo. The sidebar opens as a drawer with the same content.
   - A failed sign-out keeps the person on the page and says so.
 - **Deleting from the drawer:** the question opens nested in it. Focus returns to the button that asked, or to "New chat" when its row is gone.
-- **Profile button, like Claude's web app (Frontend 3):** avatar, name and role at the bottom of the sidebar (the avatar alone when closed). It opens a menu with the email, **Settings** and **Sign out**. The avatar is the person's photo, or their initials without one.
+- **Profile button, like Claude's web app (Frontend 3):** avatar, name and role at the bottom of the sidebar (the avatar alone when closed). It opens a menu with the email, **Settings** and **Sign out**. The avatar is the person's photo, or their initials without one. On the chat page an Admin also has an **Admin** link to `/admin` just above it (the icon alone when closed; in the drawer below 1024 px); a Member and EBMB never see it.
 - **Settings dialog:** full screen below 640 px; otherwise 704 px wide with the tabs on the left.
   - **Profile photo (member and Admin):** at the top of the Account tab, "Upload photo" or "Change photo", and "Remove photo". Choosing a file saves it at once. JPG, PNG or WebP up to 5 MB; no SVG. The browser keeps the centre square, makes it 256 px and re-saves it as JPEG, which drops hidden details such as where it was taken. It shows on the profile button; lists of accounts do not show it.
   - **Account:** the person may change the **display name** and the **password** (at least 15 characters and at most 72 bytes, typed twice, different from the current one; a letter with a mark counts as 2 or 3 bytes, and a password over the limit gets its own message). **Email and role are read-only:** an Admin manages them. Problems follow the field rule: red border, with the words in a toast. Closing the dialog forgets what was typed. Status and semester are not shown.
@@ -401,7 +401,7 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 
 **Open point of #211, tabs or routes. Proposal: separate routes with a side navigation.** Each screen has its own link to share, the back button returns to the last screen, and each route can be guarded and loaded on its own. `/admin` opens Documents. The Project Leader decides. (The two checks in "judge by" have not been tried in a browser yet.)
 
-**Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one on a gold marker with `aria-current`) and the profile button. It behaves like the chat sidebar too: the gold slides to the page just opened and the other links fade back (full ink on hover or focus); its right edge drags from 256 px up to 384 px, and dragged far to the left it fades and closes when let go. The closed icon strip keeps a plain gold current icon. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. No Chat link (open point). After signing in, and after accepting the notice, an Admin lands here.
+**Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one on a gold marker with `aria-current`) and the profile button. It behaves like the chat sidebar too: the gold slides to the page just opened and the other links fade back (full ink on hover or focus); its right edge drags from 256 px up to 384 px, and dragged far to the left it fades and closes when let go. The closed icon strip keeps a plain gold current icon. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. The last item of the menu is **Chat**, in the open sidebar, the icon strip and the drawer. After signing in, and after accepting the notice, an Admin lands here.
 
 **Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button; the item reached with the arrow keys has a ring as well as a fill. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
 

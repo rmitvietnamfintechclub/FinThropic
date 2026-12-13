@@ -102,6 +102,10 @@ export function AccountManager() {
                 },
                 { header: "Role", cell: (user) => ROLE_NAMES[user.role] },
                 {
+                  header: "Semester",
+                  cell: (user) => user.semester ?? <span className="text-ink-muted">Not set</span>,
+                },
+                {
                   header: "Status",
                   cell: (user) =>
                     user.status === "active" ? (

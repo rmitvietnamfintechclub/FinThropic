@@ -44,6 +44,41 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("AccountManager table", () => {
+  it("shows each account's semester, and says when there is none", async () => {
+    const row = (n: number, semester: string | null) => ({
+      id: `00000000-0000-4000-8000-00000000000${n}`,
+      name: `Sample ${n}`,
+      email: `sample${n}@rmit.edu.vn`,
+      role: "member",
+      status: "active",
+      semester,
+      lastSignInAt: null,
+      createdAt: "2026-12-01T00:00:00Z",
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (url) =>
+        String(url).includes("/api/users")
+          ? Response.json({
+              items: [row(1, "2026C"), row(2, null)],
+              page: 1,
+              pageSize: 20,
+              total: 2,
+            })
+          : Response.json({ error: "not_found" }, { status: 404 }),
+      ),
+    );
+    render(<AccountManager />);
+
+    const table = await screen.findByRole("table", { name: "Accounts" });
+    expect(within(table).getByRole("columnheader", { name: "Semester" })).toBeInTheDocument();
+    const [, first, second] = within(table).getAllByRole("row");
+    expect(first).toHaveTextContent("2026C");
+    expect(second).toHaveTextContent("Not set");
+  });
+});
+
 describe("AccountManager create form", () => {
   it("moves the focus to the field in error, described by what is wrong", async () => {
     const create = vi.fn(() => Response.json({}));

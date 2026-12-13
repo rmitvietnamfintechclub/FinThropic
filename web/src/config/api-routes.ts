@@ -11,7 +11,7 @@ export const API_ROUTES = {
   accountAvatar: "/api/account/avatar", // proposed, not built yet
   documents: "/api/documents", // planned, not built yet (#128 to #136)
   users: "/api/users", // planned, not built yet (#105, #106, #246)
-  audit: "/api/audit", // planned, not built yet (#134)
+  audit: "/api/audit", // #134
   chat: "/api/chat",
   conversations: "/api/conversations", // planned, not built yet (PBI-029)
   citations: "/api/citations",

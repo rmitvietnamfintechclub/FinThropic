@@ -792,3 +792,97 @@ def test_a_first_attempt_duplicate_is_still_an_error() -> None:
     transport = FlakyUploads((400, {"statusCode": "409", "error": "Duplicate"}))
     with pytest.raises(loader.LoadError, match="409"):
         _supabase(transport).upload("id/a.pdf", b"%PDF", "pdf")
+
+
+def test_notes_are_not_files_but_a_partial_file_still_requires_a_level(
+    tmp_path: Path, drive: Path
+) -> None:
+    tab = tmp_path / "Social content.csv"
+    tab.write_text(
+        "Folder path,Name,Type,Level,Note\n"
+        "Executive Board / Budget,budget.xlsx,XLSX,EBMB,\n"
+        ",,,,an operator note\n"
+        ",,,,\n"
+    )
+    args = _args(tmp_path, drive, tab, "--owner", OWNER)
+    client = FakeTransport()
+    assert loader.run(args, env=ENV, transport=client) == 0
+    assert len(client.inserts()) == 1
+    with tab.open("a") as handle:
+        handle.write(",another.docx,,,needs review\n")
+    assert loader.run(args, env=ENV, transport=NoNetwork()) == 2
+
+
+def test_drive_can_be_the_downloaded_folder_itself(tmp_path: Path, drive: Path) -> None:
+    rows = [_row("Member Assets 2026 / Resources", "Học phí.pdf", "PDF", "Member")]
+    plan = _plan(tmp_path, drive / "Member Assets 2026", rows)
+    assert len(plan.loadable) == 1
+
+
+def test_retrying_a_sample_does_not_select_more_files(tmp_path: Path, drive: Path) -> None:
+    rows = [
+        _row("Executive Board / Budget", "budget.xlsx", "XLSX", "EBMB"),
+        _row("Executive Board / Plans", "plan.docx", "DOCX", "EBMB"),
+    ]
+    args = _args(
+        tmp_path, drive, _tab(tmp_path / "Files.csv", rows), "--owner", OWNER, "--sample", "1"
+    )
+    first, retry = FakeTransport(), FakeTransport()
+    assert loader.run(args, env=ENV, transport=first) == 0
+    assert len(first.inserts()) == 1
+    assert loader.run(args, env=ENV, transport=retry) == 0
+    assert retry.inserts() == []
+
+
+def test_oversize_copies_are_not_savings(
+    tmp_path: Path, drive: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(loader, "MAX_FILE_BYTES", 1)
+    rows = []
+    for name in ("a.csv", "b.csv"):
+        _file(drive, name, b"same")
+        rows.append(_row("", name, "CSV", "Member"))
+    metrics = tmp_path / "metrics.json"
+    args = _args(
+        tmp_path, drive, _tab(tmp_path / "Member.csv", rows), "--dry-run", "--json", str(metrics)
+    )
+    assert loader.run(args, env={}, transport=NoNetwork()) == 0
+    report = json.loads(metrics.read_text())
+    assert report["bytes_saved_by_dedupe"] == 0
+    assert report["files_over_20_mb"] == 2
+
+
+def test_manifest_ignores_trailing_slash_on_undo(tmp_path: Path, drive: Path) -> None:
+    rows = [_row("Executive Board / Budget", "budget.xlsx", "XLSX", "EBMB")]
+    manifest = str(tmp_path / "sample.json")
+    args = _args(
+        tmp_path,
+        drive,
+        _tab(tmp_path / "Files.csv", rows),
+        "--owner",
+        OWNER,
+        "--manifest",
+        manifest,
+    )
+    assert loader.run(args, env=ENV, transport=FakeTransport()) == 0
+    client = FakeTransport()
+    env = {**ENV, "SUPABASE_URL": ENV["SUPABASE_URL"] + "/"}
+    assert loader.run(["--undo", manifest], env=env, transport=client) == 0
+    assert client.methods("/storage/v1/object/") == ["DELETE"]
+
+
+def test_each_run_keeps_its_own_results(
+    tmp_path: Path, drive: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = loader.datetime.now(loader.UTC)
+
+    class Clock:
+        @staticmethod
+        def now(zone: object) -> Any:
+            return now
+
+    monkeypatch.setattr(loader, "datetime", Clock)
+    for name in ("lost1.pdf", "lost2.pdf"):
+        tab = _tab(tmp_path / "Files.csv", [_row("", name, "PDF", "EBMB")])
+        assert loader.run(_args(tmp_path, drive, tab, "--dry-run"), env={}) == 0
+    assert len(list((tmp_path / "out").glob("results-*.csv"))) == 2

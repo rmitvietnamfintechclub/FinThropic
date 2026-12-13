@@ -210,6 +210,8 @@ def read_tab(path: Path) -> list[Row]:
                 year=_norm(record.get("Year") or ""),
             )
             for line, record in enumerate(reader, start=2)
+            # The Social content tab ends with notes. Never skip a partial file row.
+            if any(str(value or "").strip() for key, value in record.items() if key != "Note")
         ]
 
 
@@ -222,7 +224,10 @@ def index_tree(
     on_disk: dict[tuple[str, ...], Path] = {}
     for path in root.rglob("*"):
         if path.is_file() and not path.name.startswith("."):
-            parts = tuple(_norm(part) for part in path.relative_to(root).parts)
+            parts = (
+                _norm(root.absolute().name),
+                *(_norm(part) for part in path.relative_to(root).parts),
+            )
             index.setdefault(parts[-1], []).append(parts)
             on_disk[parts] = path
     return index, on_disk
@@ -562,7 +567,8 @@ class Manifest:
         self._lock = threading.Lock()
         if path.is_file():
             data = json.loads(path.read_text(encoding="utf-8"))
-            if supabase_url and data.get("supabase_url") != supabase_url:
+            stored_url = data.get("supabase_url") or ""
+            if supabase_url and stored_url.rstrip("/") != supabase_url.rstrip("/"):
                 raise LoadError(f"{path} belongs to {data.get('supabase_url')}, not {supabase_url}")
             for entry in data.get("files", []):
                 self.files[_entry_key(entry)] = entry
@@ -842,20 +848,24 @@ def run(
         manifest: Manifest | None = None
         if not args.dry_run or url:
             manifest = Manifest(args.manifest or _manifest_path(args.out_dir, url), url)
+        candidates = [measure(p) for p in found.loadable]
+        if args.sample is not None:
+            # Select before checking the manifest so a retry keeps the same sample.
+            unique, _ = dedupe(candidates)
+            selected = {
+                (c.sha256, c.planned.access_level) for c in choose_sample(unique, args.sample)
+            }
+            candidates = [c for c in candidates if (c.sha256, c.planned.access_level) in selected]
         # Check every file against the manifest before dedupe, so a loaded file whose level
         # changed is reported even when it now matches a copy.
         fresh: list[Candidate] = []
-        for candidate in (measure(p) for p in found.loadable):
+        for candidate in candidates:
             previous = already_loaded(candidate, manifest) if manifest else None
             if previous is None:
                 fresh.append(candidate)
             else:
                 outcomes.append(previous)
         to_load, copies = dedupe(fresh)
-        if args.sample is not None:
-            to_load = choose_sample(to_load, args.sample)
-            copies = [(copy, first) for copy, first in copies if first in to_load]
-        outcomes += [duplicate_outcome(copy, first, args.drive) for copy, first in copies]
         client = None if args.dry_run else _start(args, found, url, key, transport, metrics)
         with tempfile.TemporaryDirectory() as temp_dir:
             job = Job(
@@ -873,10 +883,19 @@ def run(
                     outcomes.append(outcome)
                     if client is not None:
                         print(f"[{number}/{len(to_load)}] {outcome.outcome}: {outcome.row.name}")
+        by_row = {o.row: o for o in outcomes}
+        for copy, first in copies:
+            original = by_row[first.planned.row]
+            if original.outcome in ("loaded", "would load"):
+                outcomes.append(duplicate_outcome(copy, first, args.drive))
+            else:
+                outcomes.append(
+                    Outcome(copy.planned.row, original.outcome, original.reason, size=copy.size)
+                )
     except LoadError as exc:
         print(f"Stopped: {exc}", file=sys.stderr)
         return 2
-    results = args.out_dir / f"results-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.csv"
+    results = args.out_dir / f"results-{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}-{uuid.uuid4().hex}.csv"
     write_results(
         [o for o in outcomes if o.outcome not in ("loaded", "would load", "skipped")], results
     )

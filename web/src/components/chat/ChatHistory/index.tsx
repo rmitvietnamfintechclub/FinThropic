@@ -49,6 +49,9 @@ export function ChatHistory({
     (hidden ? openRef : closeRef).current?.querySelector("button")?.focus();
   }, [hidden]);
 
+  // Next.js keeps a page you leave: the drawer must not be open on coming back.
+  useEffect(() => () => setOpen(false), [setOpen]);
+
   const drawerOpen = open && !wide;
   // Opened from the drawer, the question is nested in it. As a second dialog beside it, the
   // drawer would be hidden from screen readers while it still held the focus.

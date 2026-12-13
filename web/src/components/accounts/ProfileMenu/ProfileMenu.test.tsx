@@ -120,3 +120,29 @@ describe("ProfileMenu", () => {
     expect(fetchMock.mock.calls.at(-1)?.[0]).toBe("/api/account/avatar");
   });
 });
+
+describe("ProfileMenu Admin link", () => {
+  const signedInAs = (role: string) =>
+    fetchMock.mockImplementation(async () => Response.json({ ...ACCOUNT, role }));
+  const loaded = () => screen.findByRole("button", { name: "Account menu for Sample Person" });
+
+  it.each([false, true])("opens /admin for an admin (compact: %s)", async (compact) => {
+    signedInAs("admin");
+    render(<ProfileMenu adminLink compact={compact} />);
+    expect(await screen.findByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
+  });
+
+  it.each(["member", "ebmb"])("is not shown to the role %s", async (role) => {
+    signedInAs(role);
+    render(<ProfileMenu adminLink />);
+    await loaded();
+    expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
+  });
+
+  it("is not shown where the page does not ask for it, such as the admin area", async () => {
+    signedInAs("admin");
+    render(<ProfileMenu />);
+    await loaded();
+    expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
+  });
+});

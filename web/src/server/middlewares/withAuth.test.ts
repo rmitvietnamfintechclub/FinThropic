@@ -28,7 +28,7 @@ function adminRoute(session: Session | null) {
 }
 
 describe("withAuth", () => {
-  it("answers 401 unauthorized with the request id when there is no session", async () => {
+  it("answers 401 unauthenticated with the request id when there is no session", async () => {
     const withAuth = createWithAuth({ getSession: async () => null });
     const { handler, seen } = recordingHandler();
     const response = await withAuth(handler)(request, { requestId: "r1" });

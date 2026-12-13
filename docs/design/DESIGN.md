@@ -201,7 +201,7 @@ Source: PBI-043 in the club's backlog document (Role: Frontend 2, Priority: Shou
 | Section | Content |
 | --- | --- |
 | Header | **Clear glass bar, no gold** (THEME.md): the mark and the three-colour "RMIT Vietnam FinTech Club" on the left; date and time on the right, at every width (second row, right aligned, if too narrow). **No tab bar and no Sign in button** |
-| Hero | Two columns from 1024 px. Left: headline in three lines in the Masked Heading style, "Ask FinThropic / Get answers / From justify sources" (colours in THEME.md; **open:** confirm the wording of the third line), and **the page's only Sign in button** (React Bits Specular Button). Right: **a large FinThropic logo, floating in 3D**. No information card beside it. **No introduction paragraph**; About explains the product. Bottom: status bar, "For club members" on the left and "English and Vietnamese" on the right, at every width. No "Scroll to explore" link. **No background word** |
+| Hero | Two columns from 1024 px. Left: headline in three lines in the Masked Heading style, "Ask FinThropic / Get answers / From justified sources" (colours in THEME.md; **open:** confirm the wording of the third line), and **the page's only Sign in button** (React Bits Specular Button). Right: **a large FinThropic logo, floating in 3D**. No information card beside it. **No introduction paragraph**; About explains the product. Bottom: status bar, "For club members" on the left and "English and Vietnamese" on the right, at every width. No "Scroll to explore" link. **No background word** |
 | About | **On the gold block** (rounded top): one large statement revealed word by word, and who gets an account. The only section after the hero; it closes the page. No footer |
 
 **Removed (Frontend 3, 1 December):** the header tabs, "What you can rely on", "From question to source" ("How it works") with the hero button that led to it, the Ask, Read, Check band, and both background watermarks. Later the same day: the file types list, the server status badge and the gold footer ("Have a question about the club?"), whose gold moved behind About. Do not add them back without a new decision.
@@ -353,12 +353,15 @@ Source: #210 items 1 to 3 and the member part of item 4; #70, #71, #118. Wirefra
 | below 640 px | full-screen drawer from "History" | full screen |
 | 640 to 1023 px | 320 px drawer | 448 px sheet over the chat |
 
+On screens past 1920 by 1080 these widths grow with the rest of the page (THEME.md, "Screen scale").
+
 This answers the #210 open point with its recommendation (overlay below 1024 px). **Checked (#118)** at 360 by 740, 768 by 1024 and 1280 by 800: no page scrolls sideways in any state (wide table, long words, source open, history drawer, delete question, profile menu, settings), and every action works. Focus never falls to the page: closing the drawer by choosing or deleting a conversation returns it to "Open sidebar"; Retry moves it to the conversation, not the question box, so a phone keyboard does not open; a rated answer keeps it on the thumb pressed, and "Delete" keeps it while the delete runs. The inline `[n]` markers are smaller than 44 px, as text links in a sentence may be; the chip below the answer is the full-size way to open the same source.
 
 - **Left sidebar, like Claude's web app (Frontend 3):** there is no header across the page.
   - **Open (from 1024 px, 288 px wide):** logo and "FinThropic" with a close button at the top; "New chat", search and history in the middle; the profile button at the bottom.
   - **Closed:** a 64 px strip with "Open sidebar", "New chat" and the avatar. **No logo.** It starts open, and the choice lasts until the page is reloaded.
   - **Resizing (from 1024 px):** the right edge of the open sidebar is a handle ("Resize sidebar", a vertical separator) to show more of long titles: drag it, or focus it and use the arrow keys (16 px a step; Home and End for the narrowest and widest). 288 px to 448 px, so it never takes over the page. Dragged well past the narrowest (the edge left of 160 px), the sidebar fades to 40% as a warning, and letting go there closes it, as the close button does (the focus moves to "Open sidebar"; it reopens at 288 px). Dragging back before letting go cancels. The arrow keys never close it. A double click goes back to 288 px. The width lasts until the page is reloaded. Phones and tablets keep the drawer.
+  - **Short screens (560 px high or less):** "New chat" and the search scroll away with the list; the logo row and the profile button stay. The admin menu drops its top and bottom padding.
   - **Below 1024 px:** a slim top bar with "Open sidebar" and "New chat", without the logo. The sidebar opens as a drawer with the same content.
   - A failed sign-out keeps the person on the page and says so.
 - **Deleting from the drawer:** the question opens nested in it. Focus returns to the button that asked, or to "New chat" when its row is gone.

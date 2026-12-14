@@ -22,5 +22,6 @@ export function toChatAnswerDto(answer: ChatAnswer, requestId: string): ChatAnsw
     })),
     outcome: answer.outcome,
     requestId,
+    conversationId: answer.conversationId,
   };
 }

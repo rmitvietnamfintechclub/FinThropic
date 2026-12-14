@@ -4,6 +4,7 @@ import { getEnv } from "@/server/config/env";
 import type { Handler } from "@/server/middlewares/withErrorHandler";
 import { createChatController, withChatEnabled } from "./controllers/chat.controller";
 import { runPipeline } from "./rag/pipeline";
+import { SupabaseConversationRepository } from "./repositories/conversation.repository";
 import { DefaultChatService } from "./services/chat.service";
 
 export type * from "./interfaces/chat.interface";
@@ -27,7 +28,7 @@ export { PROMPT_VERSION } from "./rag/prompt";
 export type { KeywordMatch, RagChunk, RagCitation, RagContext, RagStep } from "./rag/types";
 
 export const chatController = createChatController(
-  new DefaultChatService((input) => runPipeline(input)),
+  new DefaultChatService((input) => runPipeline(input), new SupabaseConversationRepository()),
 );
 
 // The flag is read on each request, not at import, so importing this module never needs the

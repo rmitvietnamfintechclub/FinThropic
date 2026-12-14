@@ -3,6 +3,7 @@ import { ProviderError } from "@/server/ai/errors";
 import type { AuthedHandler } from "@/server/middlewares/withAuth";
 import type { Handler } from "@/server/middlewares/withErrorHandler";
 import { toChatAnswerDto } from "../dtos/chat.dto";
+import { ConversationNotFoundError } from "../errors";
 import type { ChatService } from "../interfaces/chat.interface";
 import { readChatRequest } from "../validators/chat.validator";
 
@@ -29,6 +30,10 @@ export function createChatController(service: ChatService): AuthedHandler {
       const answer = await service.ask({ ...input, session });
       return Response.json(toChatAnswerDto(answer, requestId));
     } catch (error) {
+      // Not the caller's conversation, or deleted meanwhile (#400): the same answer either way.
+      if (error instanceof ConversationNotFoundError) {
+        return Response.json({ error: "not_found", requestId }, { status: 404 });
+      }
       // The AI provider failed or timed out: a dependency is down (503), never the fallback reply,
       // so a member is not told "not in the documents" when the answer may well be there.
       if (error instanceof ProviderError) {

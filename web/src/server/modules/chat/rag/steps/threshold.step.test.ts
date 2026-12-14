@@ -178,10 +178,14 @@ describe("PBI-017 AC1: a Member asks a question answered only in an EBMB documen
       languageModel,
     });
 
-    const service = new DefaultChatService(async (input) => {
-      capturedCtx = await runPipeline(input, steps);
-      return capturedCtx;
-    });
+    // Saving the turn is not this test's concern (#400): every turn "saves".
+    const service = new DefaultChatService(
+      async (input) => {
+        capturedCtx = await runPipeline(input, steps);
+        return capturedCtx;
+      },
+      { assertOwn: async () => {}, saveTurn: async () => "5f0c2d7e-8b1a-4c3d-9e2f-0a1b2c3d4e5f" },
+    );
 
     return {
       service,
@@ -214,6 +218,7 @@ describe("PBI-017 AC1: a Member asks a question answered only in an EBMB documen
       citations: [],
       outcome: "not_available",
       requestId: "req-ac1-member",
+      conversationId: "5f0c2d7e-8b1a-4c3d-9e2f-0a1b2c3d4e5f",
     });
     expect(generateCalls).toHaveLength(0);
     expect(seenSearches).toEqual([{ token: "member-jwt", accessLevel: "member" }]);

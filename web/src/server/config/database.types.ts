@@ -388,6 +388,17 @@ export type Database = {
         };
         Returns: undefined;
       };
+      save_chat_turn: {
+        Args: {
+          p_answer: string;
+          p_citations: Json;
+          p_conversation_id?: string;
+          p_question: string;
+          p_title?: string;
+          p_user_id: string;
+        };
+        Returns: string;
+      };
       search_chunks_keyword: {
         Args: { match_count?: number; query: string };
         Returns: {

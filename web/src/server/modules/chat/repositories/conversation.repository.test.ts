@@ -50,7 +50,10 @@ const turn: ChatTurn = {
 
 describe("SupabaseConversationRepository.assertOwn", () => {
   it("reads the conversation with the caller's own token, so Row Level Security decides", async () => {
-    const { repo, user, admin, tokens } = repository({ data: { id: CONVERSATION_ID }, error: null });
+    const { repo, user, admin, tokens } = repository({
+      data: { id: CONVERSATION_ID },
+      error: null,
+    });
     await repo.assertOwn(CONVERSATION_ID, "member-jwt");
 
     expect(tokens).toEqual(["member-jwt"]);
@@ -116,13 +119,16 @@ describe("SupabaseConversationRepository.saveTurn", () => {
       data: null,
       error: { message: "conversation not found for this user", code: "P0002" },
     });
-    await expect(repo.saveTurn({ ...turn, conversationId: CONVERSATION_ID })).rejects.toBeInstanceOf(
-      ConversationNotFoundError,
-    );
+    await expect(
+      repo.saveTurn({ ...turn, conversationId: CONVERSATION_ID }),
+    ).rejects.toBeInstanceOf(ConversationNotFoundError);
   });
 
   it("fails as an error on any other database error", async () => {
-    const { repo } = repository({ data: null, error: { message: "check violation", code: "23514" } });
+    const { repo } = repository({
+      data: null,
+      error: { message: "check violation", code: "23514" },
+    });
     await expect(repo.saveTurn(turn)).rejects.toThrow("save_chat_turn failed: check violation");
   });
 });

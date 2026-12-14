@@ -15,7 +15,9 @@ const NO_DATA_FOUND = "P0002";
 //   id of the server-verified session, never one from the request (ADR 0005, like the audit log).
 export class SupabaseConversationRepository implements ConversationRepository {
   constructor(
-    private readonly userClient: (accessToken: string) => SupabaseClient<Database> = createUserClient,
+    private readonly userClient: (
+      accessToken: string,
+    ) => SupabaseClient<Database> = createUserClient,
     private readonly adminClient: () => SupabaseClient<Database> = createAdminClient,
   ) {}
 

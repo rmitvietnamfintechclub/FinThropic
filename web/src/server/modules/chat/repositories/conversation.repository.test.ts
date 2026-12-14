@@ -46,6 +46,8 @@ const turn: ChatTurn = {
   question: "What is the fee?",
   answer: "Paid each semester [1].",
   citations: [{ number: 1, chunkId: CHUNK_ID, documentName: "Club handbook", page: 3 }],
+  outcome: "answered",
+  requestId: "req-1",
 };
 
 describe("SupabaseConversationRepository.assertOwn", () => {
@@ -98,6 +100,8 @@ describe("SupabaseConversationRepository.saveTurn", () => {
             p_question: "What is the fee?",
             p_answer: "Paid each semester [1].",
             p_citations: turn.citations,
+            p_outcome: "answered",
+            p_request_id: "req-1",
             p_title: "What is the fee?",
           },
         ],

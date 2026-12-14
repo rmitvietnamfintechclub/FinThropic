@@ -14,7 +14,13 @@ export interface Citation {
 }
 
 export interface ChatService {
-  ask(input: { conversationId?: string; question: string; session: Session }): Promise<{
+  ask(input: {
+    conversationId?: string;
+    question: string;
+    session: Session;
+    /** The reply's request id, kept with the saved answer so a reopened one carries it too. */
+    requestId: string;
+  }): Promise<{
     text: string;
     citations: Citation[];
     outcome: "answered" | "not_available";
@@ -34,6 +40,10 @@ export interface ChatTurn {
   question: string;
   answer: string;
   citations: Citation[];
+  /** Shown again when the conversation is reopened (#401). */
+  outcome: "answered" | "not_available";
+  /** The request id of the reply that carried the answer; a rating names the answer by it. */
+  requestId: string;
 }
 
 export interface ConversationRepository {

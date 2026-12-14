@@ -76,6 +76,7 @@ describe("POST /api/chat", () => {
     expect(service.ask).toHaveBeenCalledWith({
       question: "What is the fee?",
       session: MEMBER_SESSION,
+      requestId: "req-1",
     });
   });
 
@@ -141,6 +142,7 @@ describe("POST /api/chat", () => {
       question: "When is it due?",
       conversationId: CONVERSATION_ID,
       session: MEMBER_SESSION,
+      requestId: expect.any(String),
     });
     expect(body.conversationId).toBe(CONVERSATION_ID);
   });
@@ -203,7 +205,11 @@ describe("POST /api/chat", () => {
         userId: "someone-else",
       }),
     );
-    expect(service.ask).toHaveBeenCalledWith({ question: "Hi", session: MEMBER_SESSION });
+    expect(service.ask).toHaveBeenCalledWith({
+      question: "Hi",
+      session: MEMBER_SESSION,
+      requestId: expect.any(String),
+    });
   });
 
   it("returns 503, not the fallback reply, when the AI provider fails", async () => {
@@ -270,7 +276,11 @@ describe("POST /api/chat permissions (PBI-017.1 #110)", () => {
         post({ question: "What is the fee?" }),
       );
       expect(response.status).toBe(200);
-      expect(service.ask).toHaveBeenCalledWith({ question: "What is the fee?", session });
+      expect(service.ask).toHaveBeenCalledWith({
+        question: "What is the fee?",
+        session,
+        requestId: expect.any(String),
+      });
     },
   );
 

@@ -8,6 +8,7 @@ import { conversationTitle, DefaultChatService, type PipelineRunner } from "./ch
 
 const CHUNK_ID = "0b7c1a52-9a3e-4f43-8d0e-6f1d2c3b4a51";
 const CONVERSATION_ID = "5f0c2d7e-8b1a-4c3d-9e2f-0a1b2c3d4e5f";
+const REQUEST_ID = "req-1";
 const MEMBER_SESSION: Session = { userId: "u-member", role: "member", accessToken: "member-jwt" };
 
 function context(fields: Partial<RagContext>): RagContext {
@@ -32,7 +33,11 @@ describe("DefaultChatService", () => {
     const { run, service } = serviceReturning(
       context({ answer: "No answer.", outcome: "not_available" }),
     );
-    await service.ask({ question: "What is the fee?", session: MEMBER_SESSION });
+    await service.ask({
+      question: "What is the fee?",
+      session: MEMBER_SESSION,
+      requestId: REQUEST_ID,
+    });
     expect(run).toHaveBeenCalledWith({
       question: "What is the fee?",
       history: [],
@@ -45,7 +50,13 @@ describe("DefaultChatService", () => {
     const { service } = serviceReturning(
       context({ answer: "Paid each semester [1].", citations, outcome: "answered" }),
     );
-    expect(await service.ask({ question: "What is the fee?", session: MEMBER_SESSION })).toEqual({
+    expect(
+      await service.ask({
+        question: "What is the fee?",
+        session: MEMBER_SESSION,
+        requestId: REQUEST_ID,
+      }),
+    ).toEqual({
       text: "Paid each semester [1].",
       citations,
       outcome: "answered",
@@ -61,16 +72,20 @@ describe("DefaultChatService", () => {
         citations: [{ number: 1, chunkId: CHUNK_ID, documentName: "Club handbook", page: 3 }],
       }),
     );
-    const result = await service.ask({ question: "Who won in 1998?", session: MEMBER_SESSION });
+    const result = await service.ask({
+      question: "Who won in 1998?",
+      session: MEMBER_SESSION,
+      requestId: REQUEST_ID,
+    });
     expect(result.outcome).toBe("not_available");
     expect(result.citations).toEqual([]);
   });
 
   it("fails loudly if the pipeline ends without an answer, and saves nothing", async () => {
     const { service, conversations } = serviceReturning(context({}));
-    await expect(service.ask({ question: "Hi", session: MEMBER_SESSION })).rejects.toThrow(
-      "without an answer",
-    );
+    await expect(
+      service.ask({ question: "Hi", session: MEMBER_SESSION, requestId: REQUEST_ID }),
+    ).rejects.toThrow("without an answer");
     expect(conversations.saveTurn).not.toHaveBeenCalled();
   });
 });
@@ -82,7 +97,11 @@ describe("DefaultChatService saving the turn", () => {
 
   it("starts a conversation for the session's user, titled from the question", async () => {
     const { service, conversations } = serviceReturning(answered);
-    await service.ask({ question: "What is the fee?", session: MEMBER_SESSION });
+    await service.ask({
+      question: "What is the fee?",
+      session: MEMBER_SESSION,
+      requestId: REQUEST_ID,
+    });
 
     expect(conversations.assertOwn).not.toHaveBeenCalled();
     expect(conversations.saveTurn).toHaveBeenCalledWith({
@@ -92,6 +111,8 @@ describe("DefaultChatService saving the turn", () => {
       question: "What is the fee?",
       answer: "Paid each semester [1].",
       citations,
+      outcome: "answered",
+      requestId: REQUEST_ID,
     });
   });
 
@@ -105,6 +126,7 @@ describe("DefaultChatService saving the turn", () => {
       question: "When is it due?",
       conversationId: CONVERSATION_ID,
       session: MEMBER_SESSION,
+      requestId: REQUEST_ID,
     });
 
     expect(order).toEqual(["assertOwn", "pipeline"]);
@@ -120,7 +142,12 @@ describe("DefaultChatService saving the turn", () => {
     conversations.assertOwn.mockRejectedValue(new ConversationNotFoundError());
 
     await expect(
-      service.ask({ question: "Hi", conversationId: CONVERSATION_ID, session: MEMBER_SESSION }),
+      service.ask({
+        question: "Hi",
+        conversationId: CONVERSATION_ID,
+        session: MEMBER_SESSION,
+        requestId: REQUEST_ID,
+      }),
     ).rejects.toBeInstanceOf(ConversationNotFoundError);
     expect(run).not.toHaveBeenCalled();
     expect(conversations.saveTurn).not.toHaveBeenCalled();
@@ -130,9 +157,9 @@ describe("DefaultChatService saving the turn", () => {
     const { run, service, conversations } = serviceReturning(answered);
     run.mockRejectedValue(new ProviderError("timeout", "the model timed out"));
 
-    await expect(service.ask({ question: "Hi", session: MEMBER_SESSION })).rejects.toBeInstanceOf(
-      ProviderError,
-    );
+    await expect(
+      service.ask({ question: "Hi", session: MEMBER_SESSION, requestId: REQUEST_ID }),
+    ).rejects.toBeInstanceOf(ProviderError);
     expect(conversations.saveTurn).not.toHaveBeenCalled();
   });
 
@@ -140,9 +167,17 @@ describe("DefaultChatService saving the turn", () => {
     const { service, conversations } = serviceReturning(
       context({ answer: "Not in the documents.", citations, outcome: "not_available" }),
     );
-    await service.ask({ question: "Who won in 1998?", session: MEMBER_SESSION });
+    await service.ask({
+      question: "Who won in 1998?",
+      session: MEMBER_SESSION,
+      requestId: REQUEST_ID,
+    });
     expect(conversations.saveTurn).toHaveBeenCalledWith(
-      expect.objectContaining({ answer: "Not in the documents.", citations: [] }),
+      expect.objectContaining({
+        answer: "Not in the documents.",
+        citations: [],
+        outcome: "not_available",
+      }),
     );
   });
 
@@ -150,7 +185,12 @@ describe("DefaultChatService saving the turn", () => {
     const { service, conversations } = serviceReturning(answered);
     conversations.saveTurn.mockRejectedValue(new ConversationNotFoundError());
     await expect(
-      service.ask({ question: "Hi", conversationId: CONVERSATION_ID, session: MEMBER_SESSION }),
+      service.ask({
+        question: "Hi",
+        conversationId: CONVERSATION_ID,
+        session: MEMBER_SESSION,
+        requestId: REQUEST_ID,
+      }),
     ).rejects.toBeInstanceOf(ConversationNotFoundError);
   });
 });

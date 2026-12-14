@@ -47,6 +47,14 @@ grant update (title) on public.conversations to authenticated;
 
 
 -- messages ------------------------------------------------------------------------
+-- The answer's request id (#401): reopening a conversation returns it with each
+-- answer, and a rating (PBI-019) names an answer by it. Null on questions. The
+-- same shape withErrorHandler keeps; a caller may send its own id, so it is not
+-- unique, and a rating must look for it in the caller's own messages only.
+alter table public.messages add column request_id text;
+alter table public.messages
+  add constraint messages_request_id_check check (request_id ~ '^[A-Za-z0-9-]{1,64}$');
+
 create policy messages_select_own
   on public.messages
   for select
@@ -64,11 +72,13 @@ create policy messages_select_own
 -- No insert, update or delete policy: a member writes no message (see above),
 -- rating comes with PBI-019, and deleting a conversation removes its messages.
 --
--- The monitoring columns (PBI-036.1) are for admins only (docs/MODELS.md), and
+-- The monitoring numbers (PBI-036.1) are for admins only (docs/MODELS.md), and
 -- Row Level Security picks rows, not columns. So a member's token reads only
 -- these columns; asking for any other one, or for *, is refused (42501).
+-- outcome and request_id are in the list: the member saw both in the reply, and
+-- reopening a conversation shows them again (#401).
 revoke select on public.messages from authenticated;
-grant select (id, conversation_id, role, content, citations, rating, created_at)
+grant select (id, conversation_id, role, content, citations, rating, created_at, outcome, request_id)
   on public.messages to authenticated;
 
 
@@ -81,6 +91,8 @@ grant select (id, conversation_id, role, content, citations, rating, created_at)
 --   it to the top of the history (updated_at); p_title is not used. If it does
 --   not belong to p_user_id (deleted, or someone else's), raises no_data_found
 --   (P0002) and saves nothing.
+-- The answer keeps its outcome ('answered' or 'not_available') and the request
+-- id of the reply that carried it, so reopening shows it the same way (#401).
 -- Returns the conversation id. The question gets the earlier created_at
 -- (clock_timestamp, not the transaction's now()), so the two messages keep their
 -- order. The two optional arguments come last, with defaults, so the generated
@@ -90,6 +102,8 @@ create function public.save_chat_turn(
   p_question        text,
   p_answer          text,
   p_citations       jsonb,
+  p_outcome         text,
+  p_request_id      text,
   p_conversation_id uuid default null,
   p_title           text default null
 ) returns uuid
@@ -120,14 +134,16 @@ begin
   insert into public.messages (conversation_id, role, content, created_at)
   values (v_conversation_id, 'user', p_question, clock_timestamp());
 
-  insert into public.messages (conversation_id, role, content, citations, created_at)
-  values (v_conversation_id, 'assistant', p_answer, p_citations, clock_timestamp());
+  insert into public.messages
+    (conversation_id, role, content, citations, outcome, request_id, created_at)
+  values
+    (v_conversation_id, 'assistant', p_answer, p_citations, p_outcome, p_request_id, clock_timestamp());
 
   return v_conversation_id;
 end;
 $$;
 
-revoke execute on function public.save_chat_turn(uuid, text, text, jsonb, uuid, text)
+revoke execute on function public.save_chat_turn(uuid, text, text, jsonb, text, text, uuid, text)
   from public, anon, authenticated;
-grant execute on function public.save_chat_turn(uuid, text, text, jsonb, uuid, text)
+grant execute on function public.save_chat_turn(uuid, text, text, jsonb, text, text, uuid, text)
   to service_role;

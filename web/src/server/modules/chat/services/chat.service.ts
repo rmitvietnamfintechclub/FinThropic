@@ -32,10 +32,12 @@ export class DefaultChatService implements ChatService {
     conversationId,
     question,
     session,
+    requestId,
   }: {
     conversationId?: string;
     question: string;
     session: Session;
+    requestId: string;
   }) {
     // Before the pipeline, so an id that is not the caller's costs no AI call.
     if (conversationId !== undefined) {
@@ -60,6 +62,8 @@ export class DefaultChatService implements ChatService {
       question,
       answer: ctx.answer,
       citations,
+      outcome: ctx.outcome,
+      requestId,
     });
 
     return { text: ctx.answer, citations, outcome: ctx.outcome, conversationId: savedId };

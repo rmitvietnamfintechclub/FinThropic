@@ -210,6 +210,7 @@ describe("PBI-017 AC1: a Member asks a question answered only in an EBMB documen
     const answer = await service.ask({
       question: "What is executive stipend approval code ZQ-841?",
       session: memberSession,
+      requestId: "req-ac1-member",
     });
     const response = toChatAnswerDto(answer, "req-ac1-member");
 
@@ -294,6 +295,7 @@ describe("PBI-017 AC1: a Member asks a question answered only in an EBMB documen
     const answer = await service.ask({
       question: "What is executive stipend approval code ZQ-841?",
       session: ebmbSession,
+      requestId: "req-ac1-ebmb",
     });
     const response = toChatAnswerDto(answer, "req-ac1-ebmb");
 

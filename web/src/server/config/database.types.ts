@@ -230,6 +230,7 @@ export type Database = {
           id: string;
           outcome: string | null;
           rating: number | null;
+          request_id: string | null;
           retrieved_chunk_ids: string[] | null;
           role: string;
           tokens_in: number | null;
@@ -247,6 +248,7 @@ export type Database = {
           id?: string;
           outcome?: string | null;
           rating?: number | null;
+          request_id?: string | null;
           retrieved_chunk_ids?: string[] | null;
           role: string;
           tokens_in?: number | null;
@@ -263,6 +265,7 @@ export type Database = {
           id?: string;
           outcome?: string | null;
           rating?: number | null;
+          request_id?: string | null;
           retrieved_chunk_ids?: string[] | null;
           role?: string;
           tokens_in?: number | null;
@@ -393,7 +396,9 @@ export type Database = {
           p_answer: string;
           p_citations: Json;
           p_conversation_id?: string;
+          p_outcome: string;
           p_question: string;
+          p_request_id: string;
           p_title?: string;
           p_user_id: string;
         };

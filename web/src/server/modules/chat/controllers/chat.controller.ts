@@ -27,7 +27,7 @@ export function createChatController(service: ChatService): AuthedHandler {
     const input = await readChatRequest(request);
 
     try {
-      const answer = await service.ask({ ...input, session });
+      const answer = await service.ask({ ...input, session, requestId });
       return Response.json(toChatAnswerDto(answer, requestId));
     } catch (error) {
       // Not the caller's conversation, or deleted meanwhile (#400): the same answer either way.

@@ -38,6 +38,8 @@ export class SupabaseConversationRepository implements ConversationRepository {
       p_answer: turn.answer,
       // Kept as the API returns them, so reopening a conversation (#401) shows the same sources.
       p_citations: turn.citations.map((citation) => ({ ...citation })),
+      p_outcome: turn.outcome,
+      p_request_id: turn.requestId,
       ...(turn.conversationId === undefined
         ? { p_title: turn.title }
         : { p_conversation_id: turn.conversationId }),

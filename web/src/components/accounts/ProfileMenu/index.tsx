@@ -3,6 +3,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { ChevronsUpDown, LogOut, Settings } from "lucide-react";
 import { ROLE_NAMES } from "./sub-components/AccountTab";
+import { AdminLink } from "./sub-components/AdminLink";
 import { Avatar } from "./sub-components/Avatar";
 import { SettingsDialog } from "./sub-components/SettingsDialog";
 import { useProfileMenu } from "./hooks/useProfileMenu.hook";
@@ -15,12 +16,21 @@ const ITEM =
 // Package entry: view only. Owner: Frontend 3. The profile button of the member shell, laid out
 // like Claude's web app: avatar and name at the bottom of the sidebar, opening a menu with
 // Settings and Sign out. `compact` is the avatar alone, for the closed sidebar.
-export function ProfileMenu({ compact = false }: { compact?: boolean }) {
+export function ProfileMenu({
+  compact = false,
+  adminLink = false,
+}: {
+  compact?: boolean;
+  /** Put a link to the admin area above the button, for an Admin only. The chat page asks for it. */
+  adminLink?: boolean;
+}) {
   const profile = useProfileMenu();
   const name = profile.account?.name ?? "";
 
   return (
     <>
+      {/* Display only: the server decides who may open the admin area. */}
+      {adminLink && profile.account?.role === "admin" ? <AdminLink compact={compact} /> : null}
       <Menu.Root>
         <Menu.Trigger
           aria-label={name ? `Account menu for ${name}` : "Account menu"}

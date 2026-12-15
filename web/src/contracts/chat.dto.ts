@@ -59,7 +59,10 @@ export const chatAnswerDtoSchema = z
     outcome: z.enum(["answered", "not_available"]),
     /** The same id as the x-request-id header, so a member can quote it when reporting a problem. */
     requestId: z.string().min(1),
-    /** PROPOSED (open in docs/ENDPOINTS.md, #147): set when the server keeps the conversation. */
+    /**
+     * The conversation the question and answer were saved in (#400); send it with the next
+     * question to continue. The real route always sets it; the local chat mock leaves it out.
+     */
     conversationId: z.uuid().optional(),
   })
   // A fallback reply never cites anything: a citation there would point at a source that was

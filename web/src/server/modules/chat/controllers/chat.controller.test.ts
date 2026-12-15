@@ -8,13 +8,21 @@ import { withRole } from "@/server/middlewares/withRole";
 import type { Role, Session } from "@/server/modules/auth";
 import type { AccessLevel, ChunkMatch, SearchRepository } from "@/server/modules/documents";
 import { CHAT_ALLOWED_ROLES, FALLBACK_REPLY } from "../constants/chat.constants";
-import type { ChatService } from "../interfaces/chat.interface";
+import { ConversationNotFoundError } from "../errors";
+import type { ChatService, ConversationRepository } from "../interfaces/chat.interface";
 import { createRagSteps, runPipeline } from "../rag/pipeline";
 import { DefaultChatService } from "../services/chat.service";
 import { createChatController, withChatEnabled } from "./chat.controller";
 
 const CHUNK_ID = "0b7c1a52-9a3e-4f43-8d0e-6f1d2c3b4a51";
 const EBMB_CHUNK_ID = "1a2b3c4d-5e6f-4789-8abc-def012345678";
+const CONVERSATION_ID = "5f0c2d7e-8b1a-4c3d-9e2f-0a1b2c3d4e5f";
+
+/** Saving is the repository's job (conversation.repository.test.ts); here every turn "saves". */
+const savingConversations: ConversationRepository = {
+  assertOwn: async () => {},
+  saveTurn: async () => CONVERSATION_ID,
+};
 
 function sessionOf(role: Role, accessToken = `${role}-jwt`): Session {
   return { userId: `user-${role}`, role, accessToken };
@@ -26,6 +34,7 @@ const answered: Awaited<ReturnType<ChatService["ask"]>> = {
   text: "The membership fee is paid each semester [1].",
   citations: [{ number: 1, chunkId: CHUNK_ID, documentName: "Club handbook", page: 3 }],
   outcome: "answered",
+  conversationId: CONVERSATION_ID,
 };
 
 /** The route stack as Next.js runs it: error handler -> enabled gate -> auth -> role -> controller. */
@@ -67,6 +76,7 @@ describe("POST /api/chat", () => {
     expect(service.ask).toHaveBeenCalledWith({
       question: "What is the fee?",
       session: MEMBER_SESSION,
+      requestId: "req-1",
     });
   });
 
@@ -98,6 +108,7 @@ describe("POST /api/chat", () => {
         },
       ],
       outcome: "answered" as const,
+      conversationId: CONVERSATION_ID,
     };
     const response = await route(fakeService(structured)).handler(
       post({ question: "Where is budget?" }, { "x-request-id": "req-cit" }),
@@ -112,11 +123,39 @@ describe("POST /api/chat", () => {
       text: FALLBACK_REPLY,
       citations: [],
       outcome: "not_available",
+      conversationId: CONVERSATION_ID,
     });
     const body = await (
       await route(service).handler(post({ question: "Who won in 1998?" }))
     ).json();
     expect(body).toMatchObject({ outcome: "not_available", citations: [] });
+  });
+
+  it("passes the conversation id on and returns the conversation the turn was saved in (#400)", async () => {
+    const service = fakeService();
+    const body = await (
+      await route(service).handler(
+        post({ question: "When is it due?", conversationId: CONVERSATION_ID }),
+      )
+    ).json();
+    expect(service.ask).toHaveBeenCalledWith({
+      question: "When is it due?",
+      conversationId: CONVERSATION_ID,
+      session: MEMBER_SESSION,
+      requestId: expect.any(String),
+    });
+    expect(body.conversationId).toBe(CONVERSATION_ID);
+  });
+
+  it("answers 404 not_found for a conversation that is not the caller's (#400, TC3 of #399)", async () => {
+    const service = {
+      ask: vi.fn<ChatService["ask"]>().mockRejectedValue(new ConversationNotFoundError()),
+    };
+    const response = await route(service).handler(
+      post({ question: "Hi", conversationId: CONVERSATION_ID }, { "x-request-id": "req-404" }),
+    );
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "not_found", requestId: "req-404" });
   });
 
   it("never sends fields the contract does not name (including session or accessLevel)", async () => {
@@ -128,7 +167,13 @@ describe("POST /api/chat", () => {
       accessLevel: "member",
     };
     const body = await (await route(fakeService(leaky)).handler(post({ question: "Hi" }))).json();
-    expect(Object.keys(body).sort()).toEqual(["citations", "outcome", "requestId", "text"]);
+    expect(Object.keys(body).sort()).toEqual([
+      "citations",
+      "conversationId",
+      "outcome",
+      "requestId",
+      "text",
+    ]);
   });
 
   it.each([
@@ -160,7 +205,11 @@ describe("POST /api/chat", () => {
         userId: "someone-else",
       }),
     );
-    expect(service.ask).toHaveBeenCalledWith({ question: "Hi", session: MEMBER_SESSION });
+    expect(service.ask).toHaveBeenCalledWith({
+      question: "Hi",
+      session: MEMBER_SESSION,
+      requestId: expect.any(String),
+    });
   });
 
   it("returns 503, not the fallback reply, when the AI provider fails", async () => {
@@ -227,7 +276,11 @@ describe("POST /api/chat permissions (PBI-017.1 #110)", () => {
         post({ question: "What is the fee?" }),
       );
       expect(response.status).toBe(200);
-      expect(service.ask).toHaveBeenCalledWith({ question: "What is the fee?", session });
+      expect(service.ask).toHaveBeenCalledWith({
+        question: "What is the fee?",
+        session,
+        requestId: expect.any(String),
+      });
     },
   );
 
@@ -289,7 +342,10 @@ describe("POST /api/chat permissions (PBI-017.1 #110)", () => {
       languageModel,
     });
 
-    const service = new DefaultChatService((input) => runPipeline(input, steps));
+    const service = new DefaultChatService(
+      (input) => runPipeline(input, steps),
+      savingConversations,
+    );
 
     const plainMemberRes = await route(service, { session: sessionOf("member") }).handler(
       post({ question: "How does budget funding work?" }, { "x-request-id": "req-plain" }),
@@ -323,6 +379,7 @@ describe("POST /api/chat permissions (PBI-017.1 #110)", () => {
       ],
       outcome: "answered",
       requestId: "req-spoof",
+      conversationId: CONVERSATION_ID,
     });
     expect({ ...spoofedBody, requestId: "same" }).toEqual({ ...plainBody, requestId: "same" });
     expect(JSON.stringify(spoofedBody)).not.toContain("EBMB Reserve Minutes");

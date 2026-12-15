@@ -57,7 +57,7 @@ This breaks rules 1 and 4 for this name only. The small gold "Fin" in the header
 | --- | --- | --- | --- |
 | Ask FinThropic | Ask | Navy `#020D65` | Ink |
 | Get answers | Get | Gold `#E4B550` | Ink |
-| From justify sources | From | Ink (black) | Ink |
+| From justified sources | From | Ink (black) | Ink |
 
 **Masked Heading:** the headline is adapted from React Bits (`MaskedHeading.tsx`). Letters are windows onto moving bands in shades of their colour:
 
@@ -129,6 +129,7 @@ Style: **clean and minimal**.
 
 - **Spacing scale:** 4, 8, 12, 16, 24, 32, 48, 64 px.
 - **Page padding:** 16 px on phones, 32 px from 768 px.
+- **Screen scale:** every size is in rem and the root size follows the screen: 16 px up to 1920 by 1080, then `min(0.8333vw, 1.4815vh)` up to 32 px (21.3 px at 2560 by 1440). The whole page grows as one piece, so nothing moves against anything else. The px values in these two files are at a 16 px root. Never give a box a fixed px size; use rem (`useRootScale` where a size is a number in code).
 - **Radius:** the shadcn base `--radius: 0.625rem` (10 px) for buttons and inputs; 14 px for cards and panels.
 - **Borders:** 1 px. A gold card needs no border.
 - **Shadows:** none on cards. Only floating layers (dialog, menu, side sheet) have a shadow.

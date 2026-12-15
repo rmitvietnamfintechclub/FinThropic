@@ -163,7 +163,8 @@ describe("AccountManager create form", () => {
       expect(email).toHaveAccessibleDescription("An account with this email already exists."),
     );
     expect(shownUnder(email)).toBe("An account with this email already exists.");
-    expect(email).toHaveFocus();
+    // The focus moves in an effect after the error renders, so wait for it too.
+    await waitFor(() => expect(email).toHaveFocus());
   });
 
   it("clears the error when the field is edited", async () => {

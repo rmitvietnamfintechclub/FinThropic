@@ -6,6 +6,9 @@ export const CHAT_ALLOWED_ROLES: Role[] = ["member", "ebmb", "admin"];
 
 export const FALLBACK_REPLY = "I could not find this in the club documents.";
 
+/** Shown for a conversation saved without a title (#401); save_chat_turn always gives one. */
+export const UNTITLED_CONVERSATION = "Untitled conversation";
+
 /**
  * Lowest top vector similarity (cosine similarity, -1 to 1, higher is closer) that still counts as relevant. Below it the pipeline
  * returns FALLBACK_REPLY and never calls the model.

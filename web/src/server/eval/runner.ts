@@ -7,6 +7,7 @@ import {
   computeEvalMetrics,
   countCitedSentences,
   scoreAnswerCorrectness,
+  scoreAnswerLanguage,
   scoreCitations,
   scoreFallback,
   type EvalMetricsReport,
@@ -32,6 +33,7 @@ export interface EvalQuestionScores {
   citationValid: boolean;
   citesGold: boolean;
   fallbackCorrect: boolean | null;
+  languageMatch?: boolean | null;
 }
 
 export interface EvalQuestionResult {
@@ -39,6 +41,7 @@ export interface EvalQuestionResult {
   gold: EvalGold | null;
   answerable: boolean;
   language?: "en" | "vi" | "mixed";
+  expectedLanguage?: "en" | "vi";
   typedWithoutDiacritics?: boolean;
   expectedAnswer: string | null;
   expectedFacts: string[];
@@ -273,6 +276,15 @@ export async function runEvaluation(
         citationValid: citeScore.correct,
         citesGold: citeScore.citesGold,
         fallbackCorrect: scoreFallback({ answerable, outcome, answer, citations }),
+        ...(question.expectedLanguage !== undefined
+          ? {
+              languageMatch: scoreAnswerLanguage({
+                answer,
+                expectedLanguage: question.expectedLanguage,
+                retrievedChunks,
+              }),
+            }
+          : {}),
       };
 
       results.push({
@@ -280,6 +292,9 @@ export async function runEvaluation(
         gold: question.gold,
         answerable,
         language: question.language,
+        ...(question.expectedLanguage !== undefined
+          ? { expectedLanguage: question.expectedLanguage }
+          : {}),
         typedWithoutDiacritics: question.typedWithoutDiacritics,
         expectedAnswer,
         expectedFacts,

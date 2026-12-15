@@ -6,6 +6,10 @@ export const CHAT_ALLOWED_ROLES: Role[] = ["member", "ebmb", "admin"];
 
 export const FALLBACK_REPLY = "I could not find this in the club documents.";
 
+export const FALLBACK_REPLY_VI = "Mình không tìm thấy thông tin này trong tài liệu của CLB.";
+
+export const FALLBACK_REPLIES = [FALLBACK_REPLY, FALLBACK_REPLY_VI] as const;
+
 /**
  * Lowest top vector similarity (cosine similarity, -1 to 1, higher is closer) that still counts as relevant. Below it the pipeline
  * returns FALLBACK_REPLY and never calls the model.

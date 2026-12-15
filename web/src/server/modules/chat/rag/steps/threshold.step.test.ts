@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
 import type { Session } from "@/server/modules/auth";
 import type { AccessLevel, ChunkMatch, SearchRepository } from "@/server/modules/documents";
-import { FALLBACK_REPLY, RELEVANCE_THRESHOLD } from "../../constants/chat.constants";
+import {
+  FALLBACK_REPLY,
+  FALLBACK_REPLY_VI,
+  RELEVANCE_THRESHOLD,
+} from "../../constants/chat.constants";
 import { toChatAnswerDto } from "../../dtos/chat.dto";
 import { DefaultChatService } from "../../services/chat.service";
 import { createRagSteps, runPipeline } from "../pipeline";
@@ -72,6 +76,24 @@ describe("threshold step", () => {
     });
     expect(below.outcome).toBe("not_available");
     expect(below.answer).toBe(FALLBACK_REPLY);
+  });
+
+  it("TC4 (AC3): returns the Vietnamese fallback when a Vietnamese question misses the threshold", async () => {
+    const withToneMarks = await thresholdStep.run({
+      ...contextWith([RELEVANCE_THRESHOLD - 0.1]),
+      question: "Thủ đô của nước Úc là thành phố nào?",
+    });
+    expect(withToneMarks.outcome).toBe("not_available");
+    expect(withToneMarks.answer).toBe(FALLBACK_REPLY_VI);
+    expect(withToneMarks.citations).toEqual([]);
+
+    const informal = await thresholdStep.run({
+      ...contextWith([]),
+      question: "phi tham du bn tien v ad",
+    });
+    expect(informal.outcome).toBe("not_available");
+    expect(informal.answer).toBe(FALLBACK_REPLY_VI);
+    expect(informal.citations).toEqual([]);
   });
 });
 

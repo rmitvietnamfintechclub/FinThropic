@@ -2,6 +2,7 @@ import "server-only";
 import { auditService } from "@/server/modules/audit";
 import { createConsentController } from "./controllers/consent.controller";
 import { createUsersController } from "./controllers/users.controller";
+import { SupabaseAccountReader } from "./repositories/accountReader.repository";
 import { SupabaseAuthUserRepository } from "./repositories/authUser.repository";
 import { SupabaseConsentRepository } from "./repositories/consent.repository";
 import { SupabaseProfileRepository } from "./repositories/profile.repository";
@@ -15,13 +16,14 @@ export type * from "./interfaces/accounts.interface";
 // The caller's own profile, read with their token (Row Level Security applies). The auth module uses it.
 export const profileReader = new SupabaseProfileRepository();
 
-// POST /api/users. The repositories build their admin client on each call, so importing this door
-// never needs the environment.
+// POST /api/users and PATCH /api/users/:id. The repositories build their admin client on each call,
+// so importing this door never needs the environment.
 export const usersController = createUsersController(
   new DefaultAccountsService(
     new SupabaseAuthUserRepository(),
     new SupabaseProfileWriter(),
     auditService,
+    new SupabaseAccountReader(),
   ),
 );
 

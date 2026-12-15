@@ -1,8 +1,10 @@
 import "server-only";
 import type { AuditService } from "@/server/modules/audit";
 import { logger } from "@/server/utils/logger";
+import { AccountNotFoundError, NotAdminError, OwnAccountError } from "../errors";
 import type {
   Account,
+  AccountReader,
   AccountsService,
   AuthUserRepository,
   NewAccount,
@@ -19,11 +21,15 @@ import type {
 // Known gap: if Supabase sends the email but its answer never reaches us (a timeout), the account is
 // still deleted, so the person holds a link to an account that is gone. The link then fails and the
 // Admin creates the account again; nothing is left half-made.
-export class DefaultAccountsService implements Pick<AccountsService, "createAccount"> {
+export class DefaultAccountsService implements Pick<
+  AccountsService,
+  "createAccount" | "deactivateAccount"
+> {
   constructor(
     private readonly authUsers: AuthUserRepository,
     private readonly profiles: ProfileWriter,
     private readonly audit: AuditService,
+    private readonly accounts: AccountReader,
   ) {}
 
   async createAccount(actorId: string, input: NewAccount): Promise<Account> {
@@ -44,6 +50,49 @@ export class DefaultAccountsService implements Pick<AccountsService, "createAcco
     } catch (error) {
       await this.undo(userId);
       throw error;
+    }
+  }
+
+  // Deactivating (#106): the status change and the end of the person's sessions happen together in one
+  // database function (migration 20261208095705_deactivate_account.sql), which also re-checks, under a
+  // row lock, that the actor is still an active Admin. This method decides what to check first and when to log.
+  async deactivateAccount(actorId: string, userId: string): Promise<Account> {
+    // Refusals that need no change come first, so a refused request leaves no audit row.
+    if (actorId === userId) throw new OwnAccountError();
+    // Both reads before any change: if one fails, nothing has happened yet.
+    const [target, lastSignInAt] = await Promise.all([
+      this.accounts.findById(userId),
+      this.authUsers.lastSignInAt(userId),
+    ]);
+    if (!target) throw new AccountNotFoundError();
+
+    // Logged before the change, so a deactivation is never missing from the log. If the function
+    // then fails, the row stays for an attempt that did not happen (the trade-off of #294).
+    // Already deactivated: nothing new to log; the function still ends any session made since.
+    if (target.status !== "deactivated") {
+      // Minimal version for #105. Full module: #134 (Backend 3).
+      await this.audit.record({
+        actorId,
+        action: "account.deactivate",
+        target: userId,
+        metadata: { role: target.role },
+      });
+    }
+
+    const outcome = await this.profiles.deactivate(userId, actorId);
+    switch (outcome) {
+      case "deactivated":
+      case "already_deactivated":
+        return { ...target, status: "deactivated", lastSignInAt };
+      case "not_found":
+        // The account went between the read and the change.
+        throw new AccountNotFoundError();
+      case "not_admin":
+        // Another Admin deactivated this one a moment ago (two Admins at once).
+        throw new NotAdminError();
+      case "own_account":
+        // Checked above already; kept so every answer of the function is handled.
+        throw new OwnAccountError();
     }
   }
 

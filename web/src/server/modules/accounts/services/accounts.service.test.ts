@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { AuditEvent, AuditService } from "@/server/modules/audit";
-import { EmailTakenError } from "../errors";
+import { AccountNotFoundError, EmailTakenError, NotAdminError, OwnAccountError } from "../errors";
 import type {
+  AccountReader,
   AuthUserRepository,
+  DeactivateOutcome,
   NewAccount,
   ProfileWriter,
   StoredAccount,
@@ -26,10 +28,20 @@ const stored: StoredAccount = {
   createdAt: "2026-12-02T03:04:05.000Z",
 };
 
-type Step = "create" | "insert" | "invite" | "audit" | "remove";
+type Step =
+  "create" | "insert" | "invite" | "audit" | "remove" | "read" | "lastSignIn" | "deactivate";
 
-// Fakes that record every step in order; `fail` makes one step throw.
-function service(fail: Partial<Record<Step, Error>> = {}) {
+interface Setup {
+  /** Makes one step throw. */
+  fail?: Partial<Record<Step, Error>>;
+  /** What the account read finds; the stored member by default. */
+  target?: StoredAccount | null;
+  /** What deactivate_account answers; "deactivated" by default. */
+  outcome?: DeactivateOutcome;
+}
+
+// Fakes that record every step in order.
+function service({ fail = {}, target = stored, outcome = "deactivated" }: Setup = {}) {
   const steps: string[] = [];
   const audits: AuditEvent[] = [];
   const step = (name: Step, detail: string) => {
@@ -47,11 +59,25 @@ function service(fail: Partial<Record<Step, Error>> = {}) {
     async remove(userId) {
       step("remove", userId);
     },
+    async lastSignInAt(userId) {
+      step("lastSignIn", userId);
+      return "2026-12-04T09:00:00.000Z";
+    },
   };
   const profiles: ProfileWriter = {
     async insert(userId) {
       step("insert", userId);
       return stored;
+    },
+    async deactivate(userId, actorId) {
+      step("deactivate", `${userId} by ${actorId}`);
+      return outcome;
+    },
+  };
+  const reader: AccountReader = {
+    async findById(userId) {
+      step("read", userId);
+      return target;
     },
   };
   const audit: AuditService = {
@@ -60,7 +86,11 @@ function service(fail: Partial<Record<Step, Error>> = {}) {
       audits.push(event);
     },
   };
-  return { accounts: new DefaultAccountsService(authUsers, profiles, audit), steps, audits };
+  return {
+    accounts: new DefaultAccountsService(authUsers, profiles, audit, reader),
+    steps,
+    audits,
+  };
 }
 
 describe("DefaultAccountsService.createAccount", () => {
@@ -94,7 +124,7 @@ describe("DefaultAccountsService.createAccount", () => {
 
   it("stops at once when the email is taken: nothing to undo", async () => {
     const taken = new EmailTakenError();
-    const { accounts, steps } = service({ create: taken });
+    const { accounts, steps } = service({ fail: { create: taken } });
     await expect(accounts.createAccount("admin-1", input)).rejects.toBe(taken);
     expect(steps).toEqual(["create s3999001@rmit.edu.vn"]);
   });
@@ -107,7 +137,7 @@ describe("DefaultAccountsService.createAccount", () => {
     "deletes the new user again when %s fails, and rethrows",
     async (_what, failing, expected) => {
       const boom = new Error(`${failing} failed`);
-      const { accounts, steps } = service({ [failing]: boom });
+      const { accounts, steps } = service({ fail: { [failing]: boom } });
       await expect(accounts.createAccount("admin-1", input)).rejects.toBe(boom);
       expect(steps.map((s) => s.split(" ")[0])).toEqual(expected);
       expect(steps.at(-1)).toBe("remove u2");
@@ -116,7 +146,92 @@ describe("DefaultAccountsService.createAccount", () => {
 
   it("still rethrows the first error when the undo itself fails", async () => {
     const boom = new Error("insert failed");
-    const { accounts } = service({ insert: boom, remove: new Error("delete failed") });
+    const { accounts } = service({ fail: { insert: boom, remove: new Error("delete failed") } });
     await expect(accounts.createAccount("admin-1", input)).rejects.toBe(boom);
+  });
+});
+
+describe("DefaultAccountsService.deactivateAccount", () => {
+  it("reads the account, logs, then deactivates", async () => {
+    const { accounts, steps } = service();
+    await accounts.deactivateAccount("admin-1", "u2");
+    expect(steps).toEqual([
+      "read u2",
+      "lastSignIn u2",
+      "audit account.deactivate",
+      "deactivate u2 by admin-1",
+    ]);
+  });
+
+  it("returns the account as deactivated, with when the person last signed in", async () => {
+    const { accounts } = service();
+    await expect(accounts.deactivateAccount("admin-1", "u2")).resolves.toEqual({
+      ...stored,
+      status: "deactivated",
+      lastSignInAt: "2026-12-04T09:00:00.000Z",
+    });
+  });
+
+  it("records the acting Admin, the person and their role, and no email", async () => {
+    const { accounts, audits } = service();
+    await accounts.deactivateAccount("admin-1", "u2");
+    expect(audits).toEqual([
+      {
+        actorId: "admin-1",
+        action: "account.deactivate",
+        target: "u2",
+        metadata: { role: "member" },
+      },
+    ]);
+    expect(JSON.stringify(audits)).not.toContain(stored.email);
+  });
+
+  it("refuses the Admin's own account before reading or logging anything", async () => {
+    const { accounts, steps } = service();
+    await expect(accounts.deactivateAccount("u2", "u2")).rejects.toBeInstanceOf(OwnAccountError);
+    expect(steps).toEqual([]);
+  });
+
+  it("answers not found for an unknown id, with no audit row and no change", async () => {
+    const { accounts, steps } = service({ target: null });
+    await expect(accounts.deactivateAccount("admin-1", "u9")).rejects.toBeInstanceOf(
+      AccountNotFoundError,
+    );
+    expect(steps).toEqual(["read u9", "lastSignIn u9"]);
+  });
+
+  it("logs nothing new for an account already deactivated, but still ends its sessions", async () => {
+    const { accounts, steps } = service({
+      target: { ...stored, status: "deactivated" },
+      outcome: "already_deactivated",
+    });
+    await expect(accounts.deactivateAccount("admin-1", "u2")).resolves.toMatchObject({
+      status: "deactivated",
+    });
+    expect(steps).toEqual(["read u2", "lastSignIn u2", "deactivate u2 by admin-1"]);
+  });
+
+  it("changes nothing when a read fails", async () => {
+    const boom = new Error("auth down");
+    const { accounts, steps } = service({ fail: { lastSignIn: boom } });
+    await expect(accounts.deactivateAccount("admin-1", "u2")).rejects.toBe(boom);
+    expect(steps.map((s) => s.split(" ")[0])).not.toContain("audit");
+    expect(steps.map((s) => s.split(" ")[0])).not.toContain("deactivate");
+  });
+
+  it("does not deactivate when the audit write fails", async () => {
+    const boom = new Error("audit failed");
+    const { accounts, steps } = service({ fail: { audit: boom } });
+    await expect(accounts.deactivateAccount("admin-1", "u2")).rejects.toBe(boom);
+    expect(steps.map((s) => s.split(" ")[0])).not.toContain("deactivate");
+  });
+
+  it.each([
+    ["not_admin", NotAdminError],
+    ["not_found", AccountNotFoundError],
+    ["own_account", OwnAccountError],
+  ] as const)("turns the database answer %s into %s", async (outcome, ErrorType) => {
+    const { accounts } = service({ outcome });
+    await expect(accounts.deactivateAccount("admin-1", "u2")).rejects.toBeInstanceOf(ErrorType);
   });
 });

@@ -44,7 +44,7 @@ describe("SupabaseSessionRepository.verifyAccessToken", () => {
     },
   );
 
-  it("returns null when the token's session has ended, as after a password reset (#238)", async () => {
+  it("returns null when the token's session has ended (#106 deactivation, #238 password reset)", async () => {
     // The real supabase-js client against a fake Auth that answers as Auth does for a session that
     // was signed out everywhere: 403 session_not_found. supabase-js reports it as
     // AuthSessionMissingError with status 400, so a check on the status alone would miss it.

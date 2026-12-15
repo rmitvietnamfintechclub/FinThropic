@@ -34,9 +34,20 @@ export interface Account extends StoredAccount {
   lastSignInAt: string | null;
 }
 
+/** What public.deactivate_account answers (migration 20261208095705_deactivate_account.sql). */
+export type DeactivateOutcome =
+  "deactivated" | "already_deactivated" | "own_account" | "not_admin" | "not_found";
+
 export interface ProfileWriter {
   /** Inserts the profile of a new auth user. Throws EmailTakenError when a profile has this email. */
   insert(userId: string, account: NewAccount): Promise<StoredAccount>;
+  /** Sets the status to deactivated and deletes the person's sessions, in one transaction. */
+  deactivate(userId: string, actorId: string): Promise<DeactivateOutcome>;
+}
+
+export interface AccountReader {
+  /** Anyone's profile, read as the server (an Admin's request only); null when there is none. */
+  findById(userId: string): Promise<StoredAccount | null>;
 }
 
 export interface AuthUserRepository {
@@ -46,12 +57,15 @@ export interface AuthUserRepository {
   sendInvitation(email: string): Promise<void>;
   /** Deletes the auth user; its profile goes with it (on delete cascade). */
   remove(userId: string): Promise<void>;
+  /** When the person last signed in, or null if never (or no such auth user). */
+  lastSignInAt(userId: string): Promise<string | null>;
 }
 
 export interface AccountsService {
   /** Creates the account as the given Admin, invites the person and writes the audit event. */
   createAccount(actorId: string, input: NewAccount): Promise<Account>;
-  deactivateAccount(id: string): Promise<void>;
+  /** Deactivates the account as the given Admin and ends the person's sessions (#106). */
+  deactivateAccount(actorId: string, userId: string): Promise<Account>;
   /**
    * Saves that the person accepted the privacy notice, and returns when they did (#108). The first
    * time is kept: accepting again returns the time already saved.

@@ -1,6 +1,9 @@
+import { withAuth } from "@/server/middlewares/withAuth";
 import { withErrorHandler } from "@/server/middlewares/withErrorHandler";
-import { mockUpdateUser } from "@/server/mock/adminHandlers";
+import { withRole } from "@/server/middlewares/withRole";
+import { usersController } from "@/server/modules/accounts";
 
-// TEMPORARY MOCK (server/mock), Admin only. 404 unless MOCK_AUTH_ENABLED=true outside
-// production. The real route replaces this file (#106, #237).
-export const PATCH = withErrorHandler(mockUpdateUser);
+// Route: a thin file. PATCH /api/users/:id with {status: "deactivated"}: an Admin deactivates an
+// account and the person's sessions end at once (PBI-015.2, docs/ENDPOINTS.md). Signed out: 401.
+// Member or EBMB: 403, and nothing changes. #237 adds reactivation here.
+export const PATCH = withErrorHandler(withAuth(withRole(["admin"], usersController.deactivate)));

@@ -2,11 +2,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FALLBACK_REPLY } from "@/server/modules/chat";
+import { FALLBACK_REPLY, FALLBACK_REPLY_VI } from "@/server/modules/chat";
 import {
   computeEvalMetrics,
   countCitedSentences,
   scoreAnswerCorrectness,
+  scoreAnswerLanguage,
   scoreCitations,
   scoreFallback,
   type MetricInputs,
@@ -697,5 +698,69 @@ describe("eval metrics (PBI-013.2)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("accepts both English and Vietnamese fallback replies and scores expectedLanguage (#424)", () => {
+    expect(
+      scoreFallback({
+        answerable: false,
+        outcome: "not_available",
+        answer: FALLBACK_REPLY_VI,
+        citations: [],
+      }),
+    ).toBe(true);
+
+    expect(
+      scoreAnswerLanguage({
+        answer: FALLBACK_REPLY_VI,
+        expectedLanguage: "vi",
+      }),
+    ).toBe(true);
+    expect(
+      scoreAnswerLanguage({
+        answer: "According to Báo cáo tài chính.pdf [1], the fee is 50,000 VND [1].",
+        expectedLanguage: "en",
+        retrievedChunks: [{ documentName: "Báo cáo tài chính.pdf" }],
+      }),
+    ).toBe(true);
+    expect(
+      scoreAnswerLanguage({
+        answer: "The fee is 50,000 VND [1].",
+        expectedLanguage: "vi",
+      }),
+    ).toBe(false);
+
+    const metrics = computeEvalMetrics([
+      makeItem({
+        id: "en-1",
+        expectedLanguage: "en",
+        answer: "The fee is 50,000 VND [1].",
+      }),
+      makeItem({
+        id: "vi-1",
+        answerable: false,
+        outcome: "not_available",
+        expectedLanguage: "vi",
+        answer: FALLBACK_REPLY_VI,
+        citations: [],
+      }),
+      makeItem({
+        id: "vi-miss",
+        expectedLanguage: "vi",
+        answer: "The fee is 50,000 VND [1].",
+      }),
+    ]);
+
+    expect(metrics.correctFallbacks).toEqual({
+      correct: 1,
+      noAnswerCount: 1,
+      rate: 1,
+      falseFallbackCount: 0,
+    });
+    expect(metrics.answerLanguage).toEqual({
+      matched: 2,
+      evaluable: 3,
+      rate: 2 / 3,
+    });
   });
 });

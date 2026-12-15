@@ -1,8 +1,9 @@
 import "server-only";
 import { ProviderError } from "@/server/ai/errors";
 import type { LanguageModel } from "@/server/ai/ports";
-import { FALLBACK_REPLY } from "../../constants/chat.constants";
+import { FALLBACK_REPLY, FALLBACK_REPLY_VI } from "../../constants/chat.constants";
 import { citationsForText } from "../citations";
+import { fallbackReplyFor, questionLanguage } from "../language";
 import { buildPrompt, SYSTEM_PROMPT } from "../prompt";
 import type { RagContext, RagStep } from "../types";
 import { canAttemptInformalRewrite } from "./rewriteInformal.step";
@@ -13,6 +14,9 @@ export interface InformalFallbackRetryResult {
   shouldGenerate: boolean;
 }
 
+const BARE_FALLBACK_EN = bareSentence(FALLBACK_REPLY);
+const BARE_FALLBACK_VI = bareSentence(FALLBACK_REPLY_VI);
+
 /**
  * Ask the model to answer only from the retrieved chunks, with numbered citations.
  * A provider failure or timeout surfaces as ProviderError (a service error), never as the fallback reply.
@@ -20,7 +24,7 @@ export interface InformalFallbackRetryResult {
  * reply, retries retrieval and generation once with a rewritten standalone query; retry errors fall
  * back safely instead of throwing.
  *
- * Owner: AI/RAG 3 while AI/RAG 1 is away until 14/12. PBI-004, PBI-052.
+ * Owner: AI/RAG 3 while AI/RAG 1 is away until 14/12. PBI-004, PBI-052, PBI-054.
  */
 export function createGenerateStep(
   model: LanguageModel,
@@ -62,9 +66,19 @@ export function createGenerateStep(
               // Retry generation failure must not turn an already-completed turn into a 503 (#416 AC3).
             }
           }
-          return { ...retried, answer: FALLBACK_REPLY, citations: [], outcome: "not_available" };
+          return {
+            ...retried,
+            answer: fallbackReplyFor(questionLanguage(retried.rewritten ?? retried.question)),
+            citations: [],
+            outcome: "not_available",
+          };
         }
-        return { ...ctx, answer: FALLBACK_REPLY, citations: [], outcome: "not_available" };
+        return {
+          ...ctx,
+          answer: fallbackReplyFor(questionLanguage(ctx.rewritten ?? ctx.question)),
+          citations: [],
+          outcome: "not_available",
+        };
       }
       return {
         ...ctx,
@@ -78,14 +92,16 @@ export function createGenerateStep(
 
 /**
  * The model may drop the full stop, quote the sentence or tack a citation onto it.
- * Compare with those stripped, so a near-miss is still a refusal and never an answer.
+ * Compare with those stripped against both the English and Vietnamese fallback sentences (#424),
+ * so a near-miss is still a refusal and never an answer.
  */
-function isFallback(text: string): boolean {
-  return bareSentence(text) === bareSentence(FALLBACK_REPLY);
+export function isFallback(text: string): boolean {
+  const bare = bareSentence(text);
+  return bare === BARE_FALLBACK_EN || bare === BARE_FALLBACK_VI;
 }
 
 function bareSentence(text: string): string {
-  let current = text;
+  let current = text.normalize("NFC");
   let previous;
   do {
     previous = current;

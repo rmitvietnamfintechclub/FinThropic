@@ -1,9 +1,10 @@
 import "server-only";
 import {
   CITATION_MARKER_REGEX,
-  FALLBACK_REPLY,
   MERGED_CONTEXT_LIMIT,
+  detectAnswerLanguage,
   extractCitationNumbers,
+  isFallbackReplyText,
 } from "@/server/modules/chat";
 import { splitAnswerSentences } from "./sentenceSplit";
 import { rankingMetrics, type RankingMetrics } from "./retrieval/metrics";
@@ -39,12 +40,13 @@ export interface MetricInputs {
   answerable: boolean;
   outcome: "answered" | "not_available";
   answer: string;
+  expectedLanguage?: "en" | "vi";
   expectedAnswer: string | null;
   expectedFacts: string[];
   firstHitRank: number | null;
   top1VectorSimilarity: number;
   keywordResultCount: number;
-  retrievedChunks: { chunkId: string; matchesGold: boolean }[];
+  retrievedChunks: { chunkId: string; documentName?: string; matchesGold: boolean }[];
   citations: { number: number; chunkId: string; matchesGold: boolean }[];
   manualCorrect?: boolean | null;
   faithfulnessReview?: FaithfulnessReview;
@@ -64,6 +66,11 @@ export interface EvalMetricsReport {
     noAnswerCount: number;
     rate: number | null;
     falseFallbackCount: number;
+  };
+  answerLanguage?: {
+    matched: number;
+    evaluable: number;
+    rate: number | null;
   };
   ranking: RankingMetrics;
   keywordZeroResultRate: {
@@ -90,6 +97,7 @@ export interface RescorableQuestion extends MetricInputs {
     citationValid: boolean;
     citesGold: boolean;
     fallbackCorrect: boolean | null;
+    languageMatch?: boolean | null;
   };
 }
 
@@ -234,16 +242,35 @@ export function scoreCitations(
   };
 }
 
-/** Strict AC2 check: a no-answer question passes ONLY when returning exact `FALLBACK_REPLY` with zero citations. */
+/**
+ * Strict AC2 check: a no-answer question passes ONLY when returning an exact fallback sentence
+ * (English `FALLBACK_REPLY` or Vietnamese `FALLBACK_REPLY_VI`, #424) with zero citations.
+ */
 export function scoreFallback(
   item: Pick<MetricInputs, "answerable" | "outcome" | "answer" | "citations">,
 ): boolean | null {
   if (item.answerable) return null;
   return (
     item.outcome === "not_available" &&
-    item.answer === FALLBACK_REPLY &&
+    isFallbackReplyText(item.answer) &&
     item.citations.length === 0
   );
+}
+
+/**
+ * Check whether the answer prose matches `expectedLanguage` (#424, PBI-054).
+ * Returns `null` when `expectedLanguage` is not specified on the question row.
+ */
+export function scoreAnswerLanguage(
+  item: Pick<MetricInputs, "answer" | "expectedLanguage"> & {
+    retrievedChunks?: readonly { documentName?: string }[];
+  },
+): boolean | null {
+  if (!item.expectedLanguage) return null;
+  const documentNames = (item.retrievedChunks ?? [])
+    .map((chunk) => chunk.documentName)
+    .filter((name): name is string => typeof name === "string" && name.length > 0);
+  return detectAnswerLanguage(item.answer, documentNames) === item.expectedLanguage;
 }
 
 export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsReport {
@@ -274,6 +301,16 @@ export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsR
   let correctFallbackCount = 0;
   for (const item of noAnswer) {
     if (scoreFallback(item)) correctFallbackCount += 1;
+  }
+
+  let languageEvaluable = 0;
+  let languageMatched = 0;
+  for (const item of items) {
+    const langMatch = scoreAnswerLanguage(item);
+    if (langMatch !== null) {
+      languageEvaluable += 1;
+      if (langMatch) languageMatched += 1;
+    }
   }
 
   const ranking = rankingMetrics(
@@ -336,6 +373,15 @@ export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsR
       rate: noAnswer.length === 0 ? null : correctFallbackCount / noAnswer.length,
       falseFallbackCount,
     },
+    ...(languageEvaluable > 0
+      ? {
+          answerLanguage: {
+            matched: languageMatched,
+            evaluable: languageEvaluable,
+            rate: languageMatched / languageEvaluable,
+          },
+        }
+      : {}),
     ranking,
     keywordZeroResultRate: {
       zeroCount: zeroTotal,
@@ -371,6 +417,9 @@ export function rescoreEvalPayload<
         citationValid: citeScore.correct,
         citesGold: citeScore.citesGold,
         fallbackCorrect: scoreFallback(question),
+        ...(question.expectedLanguage !== undefined
+          ? { languageMatch: scoreAnswerLanguage(question) }
+          : {}),
       },
     };
   });

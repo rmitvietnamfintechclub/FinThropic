@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
 import type { Session } from "@/server/modules/auth";
 import type { SearchRepository } from "@/server/modules/documents";
-import { FALLBACK_REPLY, RELEVANCE_THRESHOLD } from "../../constants/chat.constants";
+import {
+  FALLBACK_REPLY,
+  FALLBACK_REPLY_VI,
+  RELEVANCE_THRESHOLD,
+} from "../../constants/chat.constants";
 import type { ChatTurn, ConversationRepository } from "../../interfaces/chat.interface";
 import { DefaultChatService } from "../../services/chat.service";
 import { createRagSteps, runPipeline } from "../pipeline";
@@ -205,7 +209,7 @@ describe("informal first-question rewrite in RAG pipeline (PBI-052, #416)", () =
     );
 
     expect(ctx.outcome).toBe("not_available");
-    expect(ctx.answer).toBe(FALLBACK_REPLY);
+    expect(ctx.answer).toBe(FALLBACK_REPLY_VI);
     expect(rewriteCalls).toHaveLength(1);
     expect(generateCalls).toHaveLength(0);
   });
@@ -283,7 +287,7 @@ describe("informal first-question rewrite in RAG pipeline (PBI-052, #416)", () =
     );
 
     expect(ctx.outcome).toBe("not_available");
-    expect(ctx.answer).toBe(FALLBACK_REPLY);
+    expect(ctx.answer).toBe(FALLBACK_REPLY_VI);
     expect(ctx.rewritten).toBeUndefined();
     warnSpy.mockRestore();
   });
@@ -522,7 +526,7 @@ describe("informal first-question rewrite in RAG pipeline (PBI-052, #416)", () =
     );
 
     expect(ctx.outcome).toBe("not_available");
-    expect(ctx.answer).toBe(FALLBACK_REPLY);
+    expect(ctx.answer).toBe(FALLBACK_REPLY_VI);
     expect(ctx.citations).toEqual([]);
     expect(generateCalls).toBe(2);
   });

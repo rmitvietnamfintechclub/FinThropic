@@ -12,6 +12,7 @@ const rescorableQuestionSchema = z.looseObject({
   answerable: z.boolean(),
   outcome: z.enum(["answered", "not_available"]),
   answer: z.string(),
+  expectedLanguage: z.enum(["en", "vi"]).optional(),
   expectedAnswer: z.string().nullable(),
   expectedFacts: z.array(z.string()),
   firstHitRank: z.int().positive().nullable(),
@@ -35,6 +36,7 @@ const rescorableQuestionSchema = z.looseObject({
     citationValid: z.boolean(),
     citesGold: z.boolean(),
     fallbackCorrect: z.boolean().nullable(),
+    languageMatch: z.boolean().nullable().optional(),
   }),
 });
 

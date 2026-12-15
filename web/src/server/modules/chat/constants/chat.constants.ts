@@ -6,6 +6,10 @@ export const CHAT_ALLOWED_ROLES: Role[] = ["member", "ebmb", "admin"];
 
 export const FALLBACK_REPLY = "I could not find this in the club documents.";
 
+export const FALLBACK_REPLY_VI = "Mình không tìm thấy thông tin này trong tài liệu của CLB.";
+
+export const FALLBACK_REPLIES = [FALLBACK_REPLY, FALLBACK_REPLY_VI] as const;
+
 /** Shown for a conversation saved without a title (#401); save_chat_turn always gives one. */
 export const UNTITLED_CONVERSATION = "Untitled conversation";
 

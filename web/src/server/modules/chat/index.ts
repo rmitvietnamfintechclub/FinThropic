@@ -14,10 +14,19 @@ export {
   CHAT_ALLOWED_ROLES,
   VECTOR_SEARCH_LIMIT,
   KEYWORD_SEARCH_LIMIT,
+  FALLBACK_REPLIES,
   FALLBACK_REPLY,
+  FALLBACK_REPLY_VI,
   MERGED_CONTEXT_LIMIT,
   RELEVANCE_THRESHOLD,
 } from "./constants/chat.constants";
+export {
+  detectAnswerLanguage,
+  fallbackReplyFor,
+  isFallbackReplyText,
+  questionLanguage,
+  type QuestionLanguage,
+} from "./rag/language";
 export {
   buildCitation,
   CITATION_MARKER_REGEX,

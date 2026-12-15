@@ -179,6 +179,16 @@ describe("CitationStreamFilter (PBI-028.1 #405)", () => {
       "Here is a `typo [7].\n\nSecond paragraph [1].",
       "Here is a `typo.\n\nSecond paragraph [1].",
     ],
+    [
+      "long citation list over 32 characters",
+      "Rules apply [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 7, 8].",
+      "Rules apply [1, 2, 1, 2, 1, 2, 1, 2, 1, 2].",
+    ],
+    [
+      "brackets with leading and trailing spaces",
+      "Keep [ 7 ] literal and drop [7].",
+      "Keep [ 7 ] literal and drop.",
+    ],
   ])("matches checkCitationsStep char-by-char on edge case: %s", async (_label, raw, expected) => {
     const { deltas, joined } = runFilter(charChunks(raw), 2);
     for (const delta of deltas) {

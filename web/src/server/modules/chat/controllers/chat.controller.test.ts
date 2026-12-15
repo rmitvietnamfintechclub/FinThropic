@@ -3,6 +3,7 @@ import { chatAnswerDtoSchema, chatStreamEventDtoSchema } from "@/contracts/chat.
 import { ProviderError } from "@/server/ai/errors";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
 import { createWithAuth } from "@/server/middlewares/withAuth";
+import { withConsent } from "@/server/middlewares/withConsent";
 import { withErrorHandler } from "@/server/middlewares/withErrorHandler";
 import { withRole } from "@/server/middlewares/withRole";
 import type { Role, Session } from "@/server/modules/auth";
@@ -712,4 +713,57 @@ describe("POST /api/chat streaming (PBI-028.1 #405)", () => {
     expect(savedTurns).toHaveLength(0);
     warnSpy.mockRestore();
   });
+
+  it.each([
+    ["null", null],
+    ["undefined", undefined],
+  ])(
+    "returns 403 consent_required JSON before any stream starts when consentAt is %s (#108)",
+    async (_label, consentAt) => {
+      let modelCalled = false;
+      const savedTurns: Parameters<ConversationRepository["saveTurn"]>[0][] = [];
+      const steps = createRagSteps({
+        embedder: { embed: vi.fn().mockResolvedValue([[0.6, 0.8]]) },
+        getSearchRepository: () => ({
+          searchVector: async () => [HANDBOOK_CHUNK],
+          searchKeyword: async () => [],
+        }),
+        languageModel: {
+          generate: vi.fn().mockResolvedValue({ text: "unused", tokens: 1 }),
+          async *stream() {
+            modelCalled = true;
+            yield "Should never stream [1].";
+          },
+        },
+        rewriteOnMiss: false,
+      });
+      const service = new DefaultChatService((input) => runPipeline(input, steps), {
+        assertOwn: async () => {},
+        saveTurn: async (turn) => {
+          savedTurns.push(turn);
+          return CONVERSATION_ID;
+        },
+      });
+      const getSession = vi.fn().mockResolvedValue({ ...MEMBER_SESSION, consentAt });
+      const withAuth = createWithAuth({ getSession });
+      const handler = withErrorHandler(
+        withChatEnabled(
+          () => true,
+          withAuth(withRole(CHAT_ALLOWED_ROLES, withConsent(createChatController(service)))),
+        ),
+      );
+
+      const response = await handler(
+        post({ question: "What is the fee?" }, { "x-request-id": "req-no-consent" }),
+      );
+      expect(response.status).toBe(403);
+      expect(response.headers.get("content-type")).toContain("application/json");
+      expect(await response.json()).toEqual({
+        error: "consent_required",
+        requestId: "req-no-consent",
+      });
+      expect(modelCalled).toBe(false);
+      expect(savedTurns).toHaveLength(0);
+    },
+  );
 });

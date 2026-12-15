@@ -766,4 +766,142 @@ describe("gatewayLanguageModel.stream (PBI-028.1 #405)", () => {
     }).rejects.toMatchObject({ name: "ProviderError", kind: "failure" });
     expect(received).toEqual([]);
   });
+
+  it("throws ProviderError failure when the provider emits an error stream part mid-answer and logs no secrets", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const leakyMsg = `${QUESTION} ${SYSTEM} ${FAKE_COMPAT_URL} ${FAKE_KEY}`;
+    mocks.getEnv.mockReturnValue(compatWithFallbackEnv);
+    mocks.compat.doStream.mockResolvedValueOnce({
+      stream: new ReadableStream({
+        start(controller) {
+          controller.enqueue({ type: "text-start", id: "t1" });
+          controller.enqueue({ type: "text-delta", id: "t1", delta: "Half " });
+          controller.enqueue({
+            type: "error",
+            error: apiError(502, FAKE_COMPAT_URL, leakyMsg),
+          });
+          controller.close();
+        },
+      }),
+    });
+
+    const received: string[] = [];
+    const caught = await (async () => {
+      for await (const delta of gatewayLanguageModel.stream!({
+        system: SYSTEM,
+        prompt: QUESTION,
+      })) {
+        received.push(delta);
+      }
+    })().catch((err) => err);
+
+    expect(caught).toBeInstanceOf(ProviderError);
+    expect(caught).toMatchObject({ name: "ProviderError", kind: "failure" });
+    expect(received).toEqual(["Half "]);
+    expect(mocks.google.doStream).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
+    const allLogs = logged();
+    for (const secret of [QUESTION, SYSTEM, FAKE_COMPAT_URL, FAKE_KEY]) {
+      expect(allLogs).not.toContain(secret);
+    }
+    errorSpy.mockRestore();
+  });
+
+  it("throws ProviderError timeout (and falls back pre-delta) when primary hangs past AI_TIMEOUT_MS", async () => {
+    vi.useFakeTimers();
+    mocks.getEnv.mockReturnValue(compatWithFallbackEnv);
+    mocks.compat.doStream.mockReturnValueOnce(new Promise(() => {}));
+    mocks.google.doStream.mockResolvedValueOnce(streamResult(["Fallback ", "ok [1]."]));
+
+    const received: string[] = [];
+    const run = (async () => {
+      for await (const delta of gatewayLanguageModel.stream!({
+        system: SYSTEM,
+        prompt: QUESTION,
+      })) {
+        received.push(delta);
+      }
+    })();
+    await vi.advanceTimersByTimeAsync(AI_TIMEOUT_MS);
+    await run;
+
+    expect(received).toEqual(["Fallback ", "ok [1]."]);
+    expect(warnEntries()).toEqual([
+      expect.objectContaining({
+        message: "ai chat fallback",
+        kind: "timeout",
+      }),
+    ]);
+  });
+
+  it("throws ProviderError timeout when a stream hangs mid-answer instead of returning truncated text", async () => {
+    vi.useFakeTimers();
+    let step = 0;
+    mocks.google.doStream.mockResolvedValueOnce({
+      stream: new ReadableStream({
+        pull(controller) {
+          if (step === 0) {
+            controller.enqueue({ type: "text-start", id: "t1" });
+            controller.enqueue({ type: "text-delta", id: "t1", delta: "Half answer " });
+            step = 1;
+            return;
+          }
+          return new Promise(() => {});
+        },
+      }),
+    });
+
+    const received: string[] = [];
+    const run = (async () => {
+      for await (const delta of gatewayLanguageModel.stream!({
+        system: SYSTEM,
+        prompt: QUESTION,
+      })) {
+        received.push(delta);
+      }
+    })().catch((err) => err);
+
+    await vi.advanceTimersByTimeAsync(AI_TIMEOUT_MS);
+    const caught = await run;
+
+    expect(received).toEqual(["Half answer "]);
+    expect(caught).toBeInstanceOf(ProviderError);
+    expect(caught).toMatchObject({ name: "ProviderError", kind: "timeout" });
+  });
+
+  it("throws AbortError when the caller aborts mid-stream instead of completing with a half answer", async () => {
+    const callerAbort = new AbortController();
+    let step = 0;
+    mocks.getEnv.mockReturnValue(compatWithFallbackEnv);
+    mocks.compat.doStream.mockResolvedValueOnce({
+      stream: new ReadableStream({
+        pull(controller) {
+          if (step === 0) {
+            controller.enqueue({ type: "text-start", id: "t1" });
+            controller.enqueue({ type: "text-delta", id: "t1", delta: "Half answer " });
+            step = 1;
+            return;
+          }
+          return new Promise(() => {});
+        },
+      }),
+    });
+
+    const received: string[] = [];
+    const caught = await (async () => {
+      for await (const delta of gatewayLanguageModel.stream!({
+        system: SYSTEM,
+        prompt: QUESTION,
+        signal: callerAbort.signal,
+      })) {
+        received.push(delta);
+        callerAbort.abort();
+      }
+    })().catch((err) => err);
+
+    expect(received).toEqual(["Half answer "]);
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as Error).name).toBe("AbortError");
+    expect(mocks.google.doStream).not.toHaveBeenCalled();
+  });
 });

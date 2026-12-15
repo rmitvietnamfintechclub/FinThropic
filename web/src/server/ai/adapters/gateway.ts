@@ -234,8 +234,21 @@ async function* streamWithModel(
       prompt: input.prompt,
       maxRetries: 0,
       abortSignal: controller.signal,
+      // Suppress the SDK's default console.error so raw provider errors (which may include URLs or
+      // prompt text) never bypass our structured redacting logger; fullStream surfaces them below.
+      onError: () => {},
     });
-    for await (const delta of result.textStream) {
+    for await (const part of result.fullStream) {
+      if (part.type === "error") {
+        throw part.error;
+      }
+      if (part.type === "abort") {
+        const abortError = new Error("AI stream aborted");
+        abortError.name = "AbortError";
+        throw abortError;
+      }
+      if (part.type !== "text-delta") continue;
+      const delta = part.text;
       if (delta.length === 0) continue;
       if (!hasNonWhitespace) {
         if (delta.trim() === "") {
@@ -248,6 +261,11 @@ async function* streamWithModel(
         continue;
       }
       yield delta;
+    }
+    if (timedOut || input.signal?.aborted) {
+      const abortError = new Error("AI stream aborted");
+      abortError.name = "AbortError";
+      throw abortError;
     }
     if (!hasNonWhitespace) {
       options?.onFailure?.({ kind: "failure", error: "EmptyResponse" });

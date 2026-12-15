@@ -8,7 +8,7 @@ const TRAILING_PUNCTUATION = /^[.,;:!?)\r\n]/;
 const CITATION_INNER_CHAR = /[\d,\s]/;
 const CITATION_LIST_PATTERN = /^\d+(?:\s*,\s*\d+)*$/;
 const BLANK_LINE_PATTERN = /\r?\n[ \t]*\r?\n/;
-const MAX_CITATION_INNER_LENGTH = 32;
+const MAX_CITATION_INNER_LENGTH = 128;
 
 /**
  * Strip surrounding quotes, trailing citation markers, and ending punctuation so fallback
@@ -291,7 +291,7 @@ export class CitationStreamFilter {
         }
 
         // `closed` is true and `this.pending[scan] === "]"`.
-        const inner = this.pending.slice(bracketStart + 1, scan).trim();
+        const inner = this.pending.slice(bracketStart + 1, scan);
         if (!CITATION_LIST_PATTERN.test(inner)) {
           emit(this.pending.slice(i, scan + 1));
           i = scan + 1;

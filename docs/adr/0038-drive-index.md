@@ -1,7 +1,7 @@
 # 0038 Index approved Drive files without storing a second copy
 
-Status: proposed
-Date: 2026-12-15
+Status: accepted
+Date: 2026-12-15   Decided by: Project Leader
 
 ## Context
 

@@ -1,6 +1,7 @@
 import "server-only";
+import { CONVERSATION_TITLE_MAX_LENGTH } from "@/contracts/conversations.dto";
 import type { Session } from "@/server/modules/auth";
-import type { ChatService } from "../interfaces/chat.interface";
+import type { ChatService, ConversationRepository } from "../interfaces/chat.interface";
 import type { RagContext } from "../rag/types";
 
 /** Runs the answering pipeline. runPipeline in production, a fake in tests. */
@@ -8,20 +9,42 @@ export type PipelineRunner = (
   input: Pick<RagContext, "question" | "history" | "session">,
 ) => Promise<RagContext>;
 
-// Service: business rules. Receives the pipeline runner, so a test can pass a fake.
-export class DefaultChatService implements ChatService {
-  constructor(private readonly runPipeline: PipelineRunner) {}
+/**
+ * A new conversation's title: its first question, at most CONVERSATION_TITLE_MAX_LENGTH, the
+ * rename limit. A character made of two UTF-16 units (an emoji) is never cut in half.
+ */
+export function conversationTitle(question: string): string {
+  const cut = question.trim().slice(0, CONVERSATION_TITLE_MAX_LENGTH);
+  return (/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut).trimEnd();
+}
 
-  // conversationId is accepted but not used yet: Sprint 1 saves no conversations, so every question
-  // starts with an empty history. Conversations and follow-up questions come with PBI-030.
+// Service: business rules. Receives the pipeline runner and the conversations repository, so a test
+// can pass fakes.
+export class DefaultChatService implements ChatService {
+  constructor(
+    private readonly runPipeline: PipelineRunner,
+    private readonly conversations: ConversationRepository,
+  ) {}
+
+  // Every question starts with an empty history for now: loading the earlier turns of the
+  // conversation from `messages` comes with #147.
   async ask({
+    conversationId,
     question,
     session,
+    requestId,
   }: {
     conversationId?: string;
     question: string;
     session: Session;
+    requestId: string;
   }) {
+    // Before the pipeline, so an id that is not the caller's costs no AI call.
+    if (conversationId !== undefined) {
+      await this.conversations.assertOwn(conversationId, session.accessToken);
+    }
+
+    // A provider failure throws here, before anything is saved: a retry leaves no half turn.
     const ctx = await this.runPipeline({ question, history: [], session });
 
     // The pipeline always ends with an outcome and an answer: the threshold step gives the fallback
@@ -30,10 +53,19 @@ export class DefaultChatService implements ChatService {
       throw new Error("the answering pipeline ended without an answer");
     }
 
-    return {
-      text: ctx.answer,
-      citations: ctx.outcome === "answered" ? ctx.citations : [],
+    const citations = ctx.outcome === "answered" ? ctx.citations : [];
+    // The fallback reply is saved too: it is what the member saw.
+    const savedId = await this.conversations.saveTurn({
+      userId: session.userId,
+      conversationId,
+      title: conversationTitle(question),
+      question,
+      answer: ctx.answer,
+      citations,
       outcome: ctx.outcome,
-    };
+      requestId,
+    });
+
+    return { text: ctx.answer, citations, outcome: ctx.outcome, conversationId: savedId };
   }
 }

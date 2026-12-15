@@ -83,8 +83,13 @@ select is_empty(
 select is_empty($$select * from public.upload_batches$$, 'authenticated sees no upload batches yet');
 select is_empty($$select * from public.documents$$,      'a member sees no EBMB document');
 select is_empty($$select * from public.chunks$$,         'a member sees no chunk of an EBMB document');
-select is_empty($$select * from public.conversations$$,  'authenticated sees no conversations yet, not even their own');
-select is_empty($$select * from public.messages$$,       'authenticated sees no messages yet');
+-- conversations and messages: their owner reads them (#400, 10_rls_conversations and 10_rls_messages).
+select results_eq($$select id from public.conversations$$,
+  $$values ('00000000-0000-0000-0000-0000000000c1'::uuid)$$,
+  'a signed-in person sees their own conversation');
+select results_eq($$select content from public.messages$$,
+  $$values ('What is the fee?'::text)$$,
+  'a signed-in person sees the messages of their own conversation');
 select is_empty($$select * from public.audit_logs$$,     'authenticated sees no audit logs');
 
 -- The policy only allows reading; changing a profile is refused.

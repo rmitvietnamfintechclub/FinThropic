@@ -32,6 +32,9 @@ order by relname;
 --   profiles_select_own        0003, tested in 02_anon_sees_nothing
 --   documents_select_by_level  0005, tested in 05_read_by_level
 --   chunks_select_by_level     0005, tested in 05_read_by_level
+--   conversations_select_own, conversations_update_own, conversations_delete_own
+--                              20261214064445, tested in 10_rls_conversations
+--   messages_select_own        20261214064445, tested in 10_rls_messages
 -- pg_policies uses the "name" type, which has its own collation; casting to
 -- text with an explicit collation keeps the comparison unambiguous.
 -- Sorted by the policy itself: inside array_agg, "order by 1" would sort by
@@ -42,10 +45,14 @@ select is(
          from pg_policies where schemaname = 'public') as policies),
   array[
     'chunks.chunks_select_by_level',
+    'conversations.conversations_delete_own',
+    'conversations.conversations_select_own',
+    'conversations.conversations_update_own',
     'documents.documents_select_by_level',
+    'messages.messages_select_own',
     'profiles.profiles_select_own'
   ]::text[],
-  'the only policies in public are the three expected ones');
+  'the only policies in public are the seven expected ones');
 
 -- Negative case: the check really detects a table without RLS -------------
 create table public.rls_probe (id int);

@@ -35,7 +35,7 @@ export const auditEventDtoSchema = z.object({
    * is just the one in `target`.
    */
   targets: z.array(z.string()).optional(),
-  time: z.iso.datetime(),
+  time: z.iso.datetime({ offset: true }),
 });
 
 export const auditListDtoSchema = pageOf(auditEventDtoSchema);

@@ -12,7 +12,7 @@ export const conversationQueryDtoSchema = z.object(pageQueryShape);
 export const conversationSummaryDtoSchema = z.object({
   id: z.uuid(),
   title: z.string().min(1),
-  updatedAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime({ offset: true }),
 });
 
 /** GET /api/conversations: the caller's own, newest first, paged like every list. */

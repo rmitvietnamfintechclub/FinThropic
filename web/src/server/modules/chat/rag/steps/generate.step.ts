@@ -6,6 +6,13 @@ import { citationsForText } from "../citations";
 import { fallbackReplyFor, questionLanguage } from "../language";
 import { buildPrompt, SYSTEM_PROMPT } from "../prompt";
 import type { RagContext, RagStep } from "../types";
+import { canAttemptInformalRewrite } from "./rewriteInformal.step";
+
+export interface InformalFallbackRetryResult {
+  ctx: RagContext;
+  /** True when the rewritten search produced at least one chunk above RELEVANCE_THRESHOLD. */
+  shouldGenerate: boolean;
+}
 
 const BARE_FALLBACK_EN = bareSentence(FALLBACK_REPLY);
 const BARE_FALLBACK_VI = bareSentence(FALLBACK_REPLY_VI);
@@ -13,10 +20,16 @@ const BARE_FALLBACK_VI = bareSentence(FALLBACK_REPLY_VI);
 /**
  * Ask the model to answer only from the retrieved chunks, with numbered citations.
  * A provider failure or timeout surfaces as ProviderError (a service error), never as the fallback reply.
+ * When `onFallback` is supplied (#416) and an unrewritten first question receives the fallback
+ * reply, retries retrieval and generation once with a rewritten standalone query; retry errors fall
+ * back safely instead of throwing.
  *
- * Owner: AI/RAG 3 while AI/RAG 1 is away until 14/12. PBI-004, PBI-054.
+ * Owner: AI/RAG 3 while AI/RAG 1 is away until 14/12. PBI-004, PBI-052, PBI-054.
  */
-export function createGenerateStep(model: LanguageModel): RagStep {
+export function createGenerateStep(
+  model: LanguageModel,
+  options?: { onFallback?: (ctx: RagContext) => Promise<InformalFallbackRetryResult> },
+): RagStep {
   return {
     name: "generate",
     async run(ctx: RagContext): Promise<RagContext> {
@@ -25,9 +38,47 @@ export function createGenerateStep(model: LanguageModel): RagStep {
       if (text.trim() === "") {
         throw new ProviderError("failure", "language model returned no text");
       }
-      const matchedFallback = matchFallback(text, ctx.question);
-      if (matchedFallback !== null) {
-        return { ...ctx, answer: matchedFallback, citations: [], outcome: "not_available" };
+      if (isFallback(text)) {
+        if (options?.onFallback && canAttemptInformalRewrite(ctx)) {
+          const { ctx: retried, shouldGenerate } = await options.onFallback({
+            ...ctx,
+            informalRewriteAttempted: true,
+          });
+          if (shouldGenerate) {
+            try {
+              const retryPrompt = buildPrompt(
+                retried.rewritten ?? retried.question,
+                retried.chunks,
+              );
+              const { text: retryText } = await callModel(model, {
+                system: SYSTEM_PROMPT,
+                prompt: retryPrompt,
+              });
+              if (retryText.trim() !== "" && !isFallback(retryText)) {
+                return {
+                  ...retried,
+                  answer: retryText,
+                  citations: citationsForText(retryText, retried.chunks),
+                  outcome: "answered",
+                };
+              }
+            } catch {
+              // Retry generation failure must not turn an already-completed turn into a 503 (#416 AC3).
+            }
+          }
+          return {
+            ...retried,
+            answer: fallbackReplyFor(questionLanguage(retried.rewritten ?? retried.question)),
+            citations: [],
+            outcome: "not_available",
+          };
+        }
+        return {
+          ...ctx,
+          answer: fallbackReplyFor(questionLanguage(ctx.rewritten ?? ctx.question)),
+          citations: [],
+          outcome: "not_available",
+        };
       }
       return {
         ...ctx,
@@ -44,21 +95,13 @@ export function createGenerateStep(model: LanguageModel): RagStep {
  * Compare with those stripped against both the English and Vietnamese fallback sentences (#424),
  * so a near-miss is still a refusal and never an answer.
  */
-function matchFallback(text: string, question: string): string | null {
-  const bare = bareSentence(text);
-  if (bare === BARE_FALLBACK_VI || bare === BARE_FALLBACK_EN) {
-    return fallbackReplyFor(questionLanguage(question));
-  }
-  return null;
-}
-
 export function isFallback(text: string): boolean {
   const bare = bareSentence(text);
   return bare === BARE_FALLBACK_EN || bare === BARE_FALLBACK_VI;
 }
 
 function bareSentence(text: string): string {
-  let current = text;
+  let current = text.normalize("NFC");
   let previous;
   do {
     previous = current;

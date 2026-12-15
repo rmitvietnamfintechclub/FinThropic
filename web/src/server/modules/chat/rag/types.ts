@@ -61,6 +61,10 @@ export interface RagContext {
   /** Caller Access Level derived server-side from `session.role` by `sessionStep`. */
   accessLevel?: AccessLevel;
   rewritten?: string;
+  /** True after a single informal-question rewrite attempt (#416) so no request pays twice. */
+  informalRewriteAttempted?: boolean;
+  /** Duration in ms of the informal-question rewrite call when it ran (#416), reported in eval. */
+  informalRewriteMs?: number;
   /** The question as a normalized vector (task "query"), set by the embedQuestion step for vector search. */
   questionEmbedding?: number[];
   /** Ranked vector matches produced by the search step before RRF fusion (#85). */

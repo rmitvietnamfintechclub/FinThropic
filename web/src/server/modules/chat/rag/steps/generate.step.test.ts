@@ -194,6 +194,7 @@ describe("generate step", () => {
 
   it.each([
     ["exact sentence", `${FALLBACK_REPLY_VI}\n`],
+    ["NFD-normalized", FALLBACK_REPLY_VI.normalize("NFD")],
     ["without its full stop", FALLBACK_REPLY_VI.slice(0, -1)],
     ["in double quotes", `"${FALLBACK_REPLY_VI}"`],
     ["followed by a citation", `${FALLBACK_REPLY_VI} [1]`],

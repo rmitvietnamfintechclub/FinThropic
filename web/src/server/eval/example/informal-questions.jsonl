@@ -1,0 +1,10 @@
+{"id":"inf-01","question":"yo, co j lien quan den fiannce k br","language":"vi","typedWithoutDiacritics":true,"gold":{"documentName":"five-page-text.pdf","page":2}}
+{"id":"inf-02","question":"clb hop o dau z, thu may, may h","language":"vi","typedWithoutDiacritics":true,"gold":{"documentName":"five-page-text.pdf","page":1},"expectedFacts":["B2.14","18:00","20:00"]}
+{"id":"inf-03","question":"moi vo thi phai dong tien k hay free","language":"vi","typedWithoutDiacritics":true,"gold":{"documentName":"five-page-text.pdf","page":1},"expectedFacts":["50,000 VND"]}
+{"id":"inf-04","question":"e mua do 350k r thi tu tra xong xin lai dc k ae","language":"vi","typedWithoutDiacritics":true,"gold":{"documentName":"five-page-text.pdf","page":2},"expectedFacts":["200,000 VND"]}
+{"id":"inf-05","question":"hoa don giu sao, de lau qua co bi j k","language":"vi","typedWithoutDiacritics":true,"gold":{"documentName":"five-page-text.pdf","page":2},"expectedFacts":["7"]}
+{"id":"inf-06","question":"bao h thi dc tra tien lai v","language":"vi","typedWithoutDiacritics":true,"gold":{"documentName":"five-page-text.pdf","page":2}}
+{"id":"inf-07","question":"sk cua e ngay 20/3, gui proposal tre nhat la hom nao, can ghi nhung j","language":"vi","typedWithoutDiacritics":true,"gold":{"documentName":"five-page-text.pdf","page":3},"expectedFacts":["3"]}
+{"id":"inf-08","question":"team reseach nam nay vt ve cai gi z","language":"vi","typedWithoutDiacritics":true,"gold":{"documentName":"five-page-text.pdf","page":4},"expectedFacts":["QR"]}
+{"id":"inf-09","question":"share doc cua clb cho dua ban ngoai dc hong","language":"vi","typedWithoutDiacritics":true,"gold":{"documentName":"five-page-text.pdf","page":5}}
+{"id":"inf-10","question":"phi tham du bn tien v ad","language":"vi","typedWithoutDiacritics":true,"gold":{"documentName":"headings.docx","section":"2. Events"},"expectedFacts":["120"]}

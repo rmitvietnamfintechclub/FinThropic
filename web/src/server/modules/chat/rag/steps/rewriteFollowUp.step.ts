@@ -25,12 +25,12 @@ const ENTITY_VALUES: Record<string, string> = {
   "&#39;": "'",
 };
 
-type FallbackReason = "empty" | "multiline" | "markup" | "too_long" | "timeout" | "error";
+export type FallbackReason = "empty" | "multiline" | "markup" | "too_long" | "timeout" | "error";
 
-type RewriteValidation =
+export type RewriteValidation =
   { ok: true; value: string } | { ok: false; reason: Exclude<FallbackReason, "timeout" | "error"> };
 
-type TimedResult<T> =
+export type TimedResult<T> =
   { kind: "ok"; value: T } | { kind: "timeout" } | { kind: "error"; error: unknown };
 
 function unescapeMarkupOnce(value: string): string {
@@ -40,7 +40,7 @@ function unescapeMarkupOnce(value: string): string {
   );
 }
 
-function validateRewriteOutput(rawText: string): RewriteValidation {
+export function validateRewriteOutput(rawText: string): RewriteValidation {
   const trimmedRaw = rawText.trim();
   const candidate = unescapeMarkupOnce(trimmedRaw).trim();
   if (candidate.length === 0) {
@@ -58,7 +58,10 @@ function validateRewriteOutput(rawText: string): RewriteValidation {
   return { ok: true, value: candidate };
 }
 
-async function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<TimedResult<T>> {
+export async function withTimeout<T>(
+  operation: Promise<T>,
+  timeoutMs: number,
+): Promise<TimedResult<T>> {
   // Attach handlers before racing so a rejection arriving after timeout never goes unhandled.
   const settled = operation.then(
     (value): TimedResult<T> => ({ kind: "ok", value }),

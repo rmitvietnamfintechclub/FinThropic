@@ -1,0 +1,62 @@
+name: deploy
+
+# Continuous deployment of production (ADR 0039, PBI-025.1). Vercel's own Git deployments stay off
+# (web/vercel.json), so a merge reaches production only through this workflow, and never before its
+# migrations: the app would otherwise call tables or functions production does not have yet.
+#
+# - CI passes on a push to main: deploy, unless that commit adds a migration or a db-deploy run is
+#   still open (waiting for approval or running). Then the db-deploy run deploys when it finishes.
+# - db-deploy succeeds on main: deploy.
+# The deploy hook always builds the newest main, so a skipped run loses nothing.
+on:
+  workflow_run:
+    workflows: [CI, db-deploy]
+    types: [completed]
+    branches: [main]
+
+# Hook calls are instant; a newer call builds the same newest main.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      (github.event.workflow_run.name == 'db-deploy' || github.event.workflow_run.event == 'push')
+    # Holds only the deploy hook URL; deployment branches main only, no reviewer.
+    environment: vercel-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      TRIGGER: ${{ github.event.workflow_run.name }}
+    steps:
+      - name: wait for migrations if any are pending
+        id: gate
+        if: github.event.workflow_run.name == 'CI'
+        run: |
+          added=$(gh api "repos/$GH_REPO/commits/$SHA" --jq '[.files[].filename | select(startswith("supabase/migrations/"))] | length')
+          open=$(gh run list --workflow db-deploy.yml --branch main --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$added" != "0" ] || [ "$open" != "0" ]; then
+            echo "Skipped: this commit adds $added migration file(s), $open db-deploy run(s) open. db-deploy deploys when it succeeds."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: trigger the Vercel production build of main
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then
+            echo "::error::VERCEL_DEPLOY_HOOK is missing from the vercel-production environment (docs/OPERATIONS.md)"
+            exit 1
+          fi
+          curl -fsS -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null
+          echo "Production build of main started after $TRIGGER on $SHA. Check it: docs/OPERATIONS.md, Check a deployment."

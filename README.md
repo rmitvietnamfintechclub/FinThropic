@@ -63,7 +63,7 @@ Working examples to copy: `web/src/components/health/HealthBadge/` (frontend pac
 
 Read `CONTRIBUTING.md`. In short: take your sub-issue, branch `feat/<issue-number>-short-name` from the latest `main`, keep it to 1 or 2 days, open a small pull request with the template, CI green, one review, squash merge. Merge by Saturday 23:59 (Vietnam time); `main` is tagged `sprint-N` on Sunday.
 
-There are no automatic preview deployments: check your change locally with `bun run dev`. Production (https://finthropic.vercel.app) is deployed from `main` by hand (`docs/OPERATIONS.md`).
+There are no automatic preview deployments: check your change locally with `bun run dev`. Production (https://finthropic.vercel.app) deploys by itself after every green merge to `main`, after its migrations (`docs/OPERATIONS.md`, ADR 0039).
 
 ## Rules that never bend
 

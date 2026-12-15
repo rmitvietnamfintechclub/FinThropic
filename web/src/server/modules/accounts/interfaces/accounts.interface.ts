@@ -6,6 +6,8 @@ export interface StoredProfile {
   userId: string;
   role: string;
   status: string;
+  /** When the person accepted the privacy notice, as stored; null until they do (#108). */
+  consentAt: string | null;
 }
 
 export interface ProfileRepository {
@@ -50,5 +52,17 @@ export interface AccountsService {
   /** Creates the account as the given Admin, invites the person and writes the audit event. */
   createAccount(actorId: string, input: NewAccount): Promise<Account>;
   deactivateAccount(id: string): Promise<void>;
-  recordConsent(userId: string): Promise<void>;
+  /**
+   * Saves that the person accepted the privacy notice, and returns when they did (#108). The first
+   * time is kept: accepting again returns the time already saved.
+   */
+  recordConsent(userId: string): Promise<string>;
+}
+
+export interface ConsentRepository {
+  /**
+   * Saves `at` as the person's consent time if none is saved yet, and returns the time that is
+   * kept: `at`, or the earlier one. Null when there is no such profile.
+   */
+  recordFirst(userId: string, at: string): Promise<string | null>;
 }

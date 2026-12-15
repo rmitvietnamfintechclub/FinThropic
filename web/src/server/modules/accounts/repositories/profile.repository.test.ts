@@ -30,7 +30,7 @@ function fakeFactory(answer: Answer) {
   return { factory, tokens, calls };
 }
 
-const row = { user_id: "u1", role: "member", status: "active" };
+const row = { user_id: "u1", role: "member", status: "active", consent_at: null };
 
 describe("SupabaseProfileRepository.findOwn", () => {
   it("reads the caller's own row with the caller's token", async () => {
@@ -39,7 +39,7 @@ describe("SupabaseProfileRepository.findOwn", () => {
     expect(tokens).toEqual(["tok"]);
     expect(calls).toEqual([
       { method: "from", args: ["profiles"] },
-      { method: "select", args: ["user_id, role, status"] },
+      { method: "select", args: ["user_id, role, status, consent_at"] },
       { method: "eq", args: ["user_id", "u1"] },
       { method: "maybeSingle", args: [] },
     ]);
@@ -51,7 +51,16 @@ describe("SupabaseProfileRepository.findOwn", () => {
       userId: "u1",
       role: "member",
       status: "active",
+      consentAt: null,
     });
+  });
+
+  it("passes on when the person accepted the privacy notice (#108)", async () => {
+    const consentAt = "2026-12-09T06:50:35.123+00:00";
+    const { factory } = fakeFactory({ data: { ...row, consent_at: consentAt }, error: null });
+    await expect(
+      new SupabaseProfileRepository(factory).findOwn("tok", "u1"),
+    ).resolves.toMatchObject({ consentAt });
   });
 
   it("returns null when the person has no profile", async () => {

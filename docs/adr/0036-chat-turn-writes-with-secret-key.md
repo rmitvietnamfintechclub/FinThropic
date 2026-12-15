@@ -18,9 +18,11 @@ Option 2. A member request may use the secret key only to call a `security invok
 may execute, and only with the user id of the server-verified session, never one from the request. All reads in a
 member request stay on `createUserClient(token)`, so Row Level Security still decides what a member sees.
 
-The two cases:
+The cases:
 - `save_chat_turn` (migration `20261214064445_conversation_policies.sql`, #400): saves a question and its answer in one
   transaction, called from `POST /api/chat`.
+- `record_consent` (migration `20261215061715_record_consent.sql`, #108): saves when a person first accepts the privacy
+  notice, called from `POST /api/consent`. `profiles` has no update policy, so nobody changes their own profile.
 - The audit log, the same idea: `audit_logs` has no policy at all, so no token can write or read it, and the server
   writes each event with the secret key and the actor from the verified session. It inserts into the table rather
   than calling a function, and today only Admin requests write it (ADR 0005 already allows those).

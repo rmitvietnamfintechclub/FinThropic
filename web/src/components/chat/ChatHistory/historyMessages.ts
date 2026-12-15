@@ -7,7 +7,7 @@ export interface Problem {
   title: string;
   /** Extra line for the toast, such as the request id to quote when reporting it. */
   lines?: string[];
-  /** The conversation is gone on the server, so the list must be loaded again. */
+  /** The conversation is gone on the server, so its row is dropped. */
   gone: boolean;
 }
 

@@ -114,8 +114,10 @@ export type ChangePasswordRequestDto = z.infer<typeof changePasswordRequestDtoSc
 // Accounts an Admin manages ----------------------------------------------------
 //
 // POST /api/users is built (#105): the request and the account below are the one definition both the
-// route and the admin screen use (ADR 0011). The other routes of this section are still PROPOSED in
-// docs/ENDPOINTS.md (#106, #236, #237, #246).
+// route and the admin screen use (ADR 0011). PATCH /api/users/:id is built for deactivating only
+// (#106): its contract below is the whole change the screen sends, and the route refuses the rest
+// with 400 until #237. The other routes of this section are still PROPOSED in docs/ENDPOINTS.md
+// (#236, #237, #246).
 
 /** A semester as the club writes it: the year, then A, B or C. For example "2026C". */
 export const SEMESTER_PATTERN = /^\d{4}[ABC]$/;

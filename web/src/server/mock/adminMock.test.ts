@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { withErrorHandler, type Handler } from "@/server/middlewares/withErrorHandler";
 import * as admin from "./adminHandlers";
-import { adminState, mockIndexing, resetMockAdmin } from "./adminStore";
+import { mockIndexing, resetMockAdmin } from "./adminStore";
 import { CONSENT_COOKIE, SESSION_COOKIE, setCookie } from "./session";
 
 const env = vi.hoisted(() => ({
@@ -84,23 +84,8 @@ describe("flow: upload a batch, watch it, retry the failed file", () => {
   });
 });
 
-// Creating and listing accounts are real routes now (#105, #246), so the mock has neither handler.
-describe("flow: deactivate an account", () => {
-  it("deactivates a member and records it", async () => {
-    const member = adminState().users.find((user) => user.email.includes("member@"));
-    const changed = await asAdmin(admin.mockUpdateUser, `/api/users/${member?.id}`, {
-      status: "deactivated",
-    });
-    await expect(changed.json()).resolves.toMatchObject({ status: "deactivated" });
-    // The log itself is the real GET /api/audit now (#134); the mock still keeps its own events.
-    expect(adminState().audit[0]?.action).toBe("deactivate");
-  });
-
-  it("never lets an Admin deactivate their own account", async () => {
-    const own = `/api/users/${adminState().users.find((user) => user.email.includes("boss@"))?.id}`;
-    expect((await asAdmin(admin.mockUpdateUser, own, { status: "deactivated" })).status).toBe(409);
-  });
-});
+// Creating, listing and deactivating accounts are real routes now (#105, #246, #106), so the mock
+// has none of them.
 
 describe("roster preview and save", () => {
   it("counts new, existing and invalid rows, and creates only the new ones", async () => {

@@ -3,10 +3,28 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/server/config/database.types";
 import { createAdminClient } from "@/server/config/supabase";
 import { EmailTakenError } from "../errors";
-import type { NewAccount, ProfileWriter, StoredAccount } from "../interfaces/accounts.interface";
+import type {
+  DeactivateOutcome,
+  NewAccount,
+  ProfileWriter,
+  StoredAccount,
+} from "../interfaces/accounts.interface";
 
 /** Postgres: a unique constraint refused the row (profiles_email_key, or the primary key). */
 const UNIQUE_VIOLATION = "23505";
+
+/** Every word public.deactivate_account can answer (20261208095705_deactivate_account.sql). */
+const DEACTIVATE_OUTCOMES: readonly DeactivateOutcome[] = [
+  "deactivated",
+  "already_deactivated",
+  "own_account",
+  "not_admin",
+  "not_found",
+];
+
+function isDeactivateOutcome(value: unknown): value is DeactivateOutcome {
+  return DEACTIVATE_OUTCOMES.includes(value as DeactivateOutcome);
+}
 
 // Repository: writes profiles. profiles has no insert policy (0003_rls.sql: accounts are created by
 // Admins only), so this uses the admin client, reached only from an Admin's request (ADR 0005).
@@ -39,5 +57,17 @@ export class SupabaseProfileWriter implements ProfileWriter {
       semester: data.semester,
       createdAt: data.created_at,
     };
+  }
+
+  async deactivate(userId: string, actorId: string): Promise<DeactivateOutcome> {
+    // One database function does the status and the sessions together; see the migration for why.
+    const { data, error } = await this.client().rpc("deactivate_account", {
+      p_user_id: userId,
+      p_actor_id: actorId,
+    });
+    if (error) throw new Error(`deactivate_account failed: ${error.message}`);
+    // A word this code does not know means the function changed without this file: fail, never guess.
+    if (!isDeactivateOutcome(data)) throw new Error("deactivate_account gave an unknown answer");
+    return data;
   }
 }

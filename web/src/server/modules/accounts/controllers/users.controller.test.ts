@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Session } from "@/server/modules/auth";
-import { EmailTakenError } from "../errors";
+import { AccountNotFoundError, EmailTakenError, NotAdminError, OwnAccountError } from "../errors";
 import type { Account, NewAccount } from "../interfaces/accounts.interface";
 import { createUsersController } from "./users.controller";
 
@@ -29,13 +29,26 @@ function post(body: unknown) {
 // A fake service that records what it was asked and answers with the account, or throws.
 function controller(answer: () => Promise<Account> = async () => account) {
   const calls: { actorId: string; input: NewAccount }[] = [];
+  const deactivations: { actorId: string; userId: string }[] = [];
   const handler = createUsersController({
     async createAccount(actorId, input) {
       calls.push({ actorId, input });
       return answer();
     },
+    async deactivateAccount(actorId, userId) {
+      deactivations.push({ actorId, userId });
+      return answer();
+    },
   });
-  return { create: handler.create, calls };
+  return { create: handler.create, deactivate: handler.deactivate, calls, deactivations };
+}
+
+function patch(id: string, body: unknown) {
+  return new Request(`http://localhost/api/users/${id}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
 }
 
 const body = {
@@ -109,5 +122,68 @@ describe("users controller: create", () => {
       throw new Error("auth down");
     });
     await expect(create(post(body), context)).rejects.toThrow("auth down");
+  });
+});
+
+describe("users controller: deactivate", () => {
+  const deactivated: Account = { ...account, status: "deactivated" };
+  const answer = async () => deactivated;
+
+  it("answers 200 with the account, now deactivated", async () => {
+    const { deactivate } = controller(answer);
+    const response = await deactivate(patch(account.id, { status: "deactivated" }), context);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      id: account.id,
+      status: "deactivated",
+      createdAt: "2026-12-02T03:04:05.123Z",
+    });
+  });
+
+  it("passes the id from the path and the Admin from the session, never one from the body", async () => {
+    const { deactivate, deactivations } = controller(answer);
+    await deactivate(
+      patch(account.id, { status: "deactivated", actorId: "someone-else", id: "other" }),
+      context,
+    );
+    expect(deactivations).toEqual([{ actorId: "admin-1", userId: account.id }]);
+  });
+
+  it.each([
+    ["not found", new AccountNotFoundError(), 404, "not_found"],
+    ["the Admin's own account", new OwnAccountError(), 409, "conflict"],
+    ["an actor no longer an Admin", new NotAdminError(), 403, "forbidden"],
+  ] as const)("answers %s with %i %s", async (_what, error, status, code) => {
+    const { deactivate } = controller(async () => {
+      throw error;
+    });
+    const response = await deactivate(patch(account.id, { status: "deactivated" }), context);
+    expect(response.status).toBe(status);
+    await expect(response.json()).resolves.toEqual({ error: code, requestId: "r1" });
+  });
+
+  it.each([
+    ["an id that is not a uuid", "not-a-uuid", { status: "deactivated" }],
+    ["bad percent-encoding in the id", "%E0%A4%A", { status: "deactivated" }],
+    ["a body that is not JSON", account.id, "{status:"],
+    ["no body", account.id, ""],
+    ["status active (#237, not yet)", account.id, { status: "active" }],
+    ["a role change", account.id, { role: "ebmb" }],
+  ])(
+    "throws a ZodError (400 in the route) for %s, and never calls the service",
+    async (_what, id, bad) => {
+      const { deactivate, deactivations } = controller(answer);
+      await expect(deactivate(patch(id, bad), context)).rejects.toMatchObject({ name: "ZodError" });
+      expect(deactivations).toEqual([]);
+    },
+  );
+
+  it("lets any other error through, so withErrorHandler answers 500", async () => {
+    const { deactivate } = controller(async () => {
+      throw new Error("database down");
+    });
+    await expect(deactivate(patch(account.id, { status: "deactivated" }), context)).rejects.toThrow(
+      "database down",
+    );
   });
 });

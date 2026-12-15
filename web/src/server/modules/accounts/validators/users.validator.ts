@@ -1,7 +1,9 @@
+import { z } from "zod";
 import {
   type CreateUserRequestDto,
   createUserRequestDtoSchema,
   type UserQueryDto,
+  updateUserRequestDtoSchema,
   userQueryDtoSchema,
 } from "@/contracts/accounts.dto";
 
@@ -26,4 +28,35 @@ export async function readCreateUserRequest(request: Request): Promise<CreateUse
  */
 export function readUserQuery(request: Request): UserQueryDto {
   return userQueryDtoSchema.parse(Object.fromEntries(new URL(request.url).searchParams));
+}
+
+const userIdSchema = z.uuid();
+
+/**
+ * The part of the PATCH contract that is built. The contract takes a role or a status, one at a time,
+ * because that is what the Admin screen sends. #106 builds deactivation only: {status: "active"} comes
+ * with #237, and a role change has no issue yet, so both are 400 until then.
+ */
+const deactivateOnlySchema = updateUserRequestDtoSchema.pipe(
+  z.object({ status: z.literal("deactivated") }),
+);
+
+/**
+ * Reads and checks PATCH /api/users/:id: the id from the path, and a body that asks to deactivate.
+ * A path segment that is not a uuid (or not valid percent-encoding), a body that is not JSON, and any
+ * other body all end as a ZodError, so 400 invalid_request, before the service is called.
+ * Returns only the id: the body has nothing else to say until #237.
+ */
+export async function readDeactivateUserRequest(request: Request): Promise<string> {
+  const raw = new URL(request.url).pathname.split("/").pop() ?? "";
+  let decoded: unknown;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    decoded = undefined;
+  }
+  const userId = userIdSchema.parse(decoded);
+  const body: unknown = await request.json().catch(() => undefined);
+  deactivateOnlySchema.parse(body);
+  return userId;
 }

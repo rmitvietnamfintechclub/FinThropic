@@ -231,7 +231,7 @@ describe("proxy: guests on the guarded pages (#126, option b)", () => {
   it.each([
     ["/chat", "member"],
     ["/chat/abc", "member"],
-    ["/consent", "member"],
+    ["/consent", "consent"],
     ["/admin", "admin"],
     ["/admin/accounts", "admin"],
   ])("sends a guest on %s to /sign-in with a real 307", async (path, area) => {

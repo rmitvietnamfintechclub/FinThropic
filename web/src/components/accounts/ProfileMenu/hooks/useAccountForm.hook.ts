@@ -3,8 +3,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "@/common/ui/toast/toastStore";
 import {
+  NEW_PASSWORD_MAX_BYTES,
   NEW_PASSWORD_MIN_LENGTH,
   changePasswordRequestDtoSchema,
+  countPasswordBytes,
+  countPasswordCharacters,
   updateAccountRequestDtoSchema,
   type AccountDto,
 } from "@/contracts/accounts.dto";
@@ -20,6 +23,9 @@ const TOAST_ID = "settings";
 const NO_PASSWORDS = { current: "", next: "", again: "" };
 
 export type PasswordField = keyof typeof NO_PASSWORDS;
+
+// The limit is in bytes (newPasswordSchema), which a person cannot count, so say what it means.
+const PASSWORD_TOO_LONG = `Use a shorter password. The limit is ${NEW_PASSWORD_MAX_BYTES} characters without marks; a letter with a mark counts as 2 or 3.`;
 
 const say = (tone: "success" | "error", title: string) =>
   toast.show({ id: TOAST_ID, tone, title, duration: tone === "success" ? 4000 : 6000 });
@@ -68,8 +74,11 @@ export function useAccountForm(account: AccountDto) {
     event.preventDefault();
     if (sending.current) return;
     if (!passwords.current) return refuse("current", "Enter your current password.");
-    if (passwords.next.length < NEW_PASSWORD_MIN_LENGTH) {
+    if (countPasswordCharacters(passwords.next) < NEW_PASSWORD_MIN_LENGTH) {
       return refuse("next", `Use at least ${NEW_PASSWORD_MIN_LENGTH} characters.`);
+    }
+    if (countPasswordBytes(passwords.next) > NEW_PASSWORD_MAX_BYTES) {
+      return refuse("next", PASSWORD_TOO_LONG);
     }
     if (passwords.next !== passwords.again) {
       return refuse("again", "The two new passwords are not the same.");

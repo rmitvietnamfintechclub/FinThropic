@@ -35,6 +35,20 @@ export interface RagCitation {
   row?: number | null;
 }
 
+export type AnswerBlockKind =
+  "paragraph" | "list_item" | "table_header" | "table_row" | "heading" | "code";
+
+/**
+ * One Markdown-aware block checked by `checkCitationsStep` (#89).
+ * Fact-bearing paragraphs, list items, and table body rows without a valid citation carry
+ * `noSource: true` and remain in the answer text (never removed).
+ */
+export interface AnswerBlock {
+  kind: AnswerBlockKind;
+  text: string;
+  noSource: boolean;
+}
+
 /** What flows through the answering pipeline. Each step reads it and returns it with fields added. */
 export interface RagContext {
   question: string;
@@ -47,6 +61,10 @@ export interface RagContext {
   /** Caller Access Level derived server-side from `session.role` by `sessionStep`. */
   accessLevel?: AccessLevel;
   rewritten?: string;
+  /** True after a single informal-question rewrite attempt (#416) so no request pays twice. */
+  informalRewriteAttempted?: boolean;
+  /** Duration in ms of the informal-question rewrite call when it ran (#416), reported in eval. */
+  informalRewriteMs?: number;
   /** The question as a normalized vector (task "query"), set by the embedQuestion step for vector search. */
   questionEmbedding?: number[];
   /** Ranked vector matches produced by the search step before RRF fusion (#85). */
@@ -57,7 +75,13 @@ export interface RagContext {
   answer?: string;
   /** `number` is the `[n]` marker in the answer; the passage it names is `chunks[number - 1]`. */
   citations: RagCitation[];
+  /** Markdown-aware blocks checked for uncited factual claims by `checkCitationsStep` (#89). */
+  answerBlocks?: AnswerBlock[];
   outcome?: "answered" | "not_available";
+  /** Optional streaming callback invoked with safe, citation-checked text deltas (#405). */
+  onDelta?: (text: string) => void;
+  /** Optional abort signal propagated to streaming generation when the caller disconnects (#405). */
+  signal?: AbortSignal;
   timings: Record<string, number>;
 }
 

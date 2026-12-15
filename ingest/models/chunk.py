@@ -39,6 +39,8 @@ class Chunk:
     embedding: list[float] | None = None
     embedding_model: str | None = None
     pipeline_version: str | None = None
+    # SHA-256 of the normalised text (steps/dedupe.py): the same text in two files, the same hash.
+    text_hash: str | None = None
 
 
 @dataclass

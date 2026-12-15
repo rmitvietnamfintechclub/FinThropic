@@ -23,8 +23,15 @@ class Recorder:
         return ctx
 
 
-def test_default_pipeline_has_the_five_steps_in_order() -> None:
-    assert [s.name for s in default_steps()] == ["parse", "chunk", "enrich", "embed", "store"]
+def test_default_pipeline_has_the_six_steps_in_order() -> None:
+    assert [s.name for s in default_steps()] == [
+        "parse",
+        "chunk",
+        "dedupe",
+        "enrich",
+        "embed",
+        "store",
+    ]
 
 
 def test_runner_calls_steps_in_order_and_returns_the_context() -> None:
@@ -63,6 +70,7 @@ def test_run_batch_continues_past_a_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(pipeline, "EmbedStep", _NoEmbed)
+    monkeypatch.setenv("GEMINI_PAID_API_KEY", "k")
     fake = FakeDocumentWriter()
     result = run_batch(
         [

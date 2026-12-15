@@ -11,6 +11,12 @@ export interface Embedder {
 
 export interface LanguageModel {
   generate(input: { system: string; prompt: string }): Promise<{ text: string; tokens: number }>;
+  /**
+   * Optional streaming generation (#405, PBI-028.1). Yields text deltas as the provider writes
+   * them and throws ProviderError on timeout or failure. Callers fall back to `generate()` when
+   * an adapter or test double does not implement `stream`.
+   */
+  stream?(input: { system: string; prompt: string; signal?: AbortSignal }): AsyncIterable<string>;
 }
 
 export interface Reranker {

@@ -152,6 +152,7 @@ class SupabaseDocumentWriter:
                     "sheet": chunk.sheet,
                     "row": chunk.row,
                     "text": chunk.text,
+                    "text_hash": chunk.text_hash,
                     "embedding": embedding,
                     "embedding_model": chunk.embedding_model,
                     "pipeline_version": chunk.pipeline_version,

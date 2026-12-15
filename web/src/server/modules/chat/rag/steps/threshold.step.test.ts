@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
 import type { Session } from "@/server/modules/auth";
 import type { AccessLevel, ChunkMatch, SearchRepository } from "@/server/modules/documents";
-import { FALLBACK_REPLY, RELEVANCE_THRESHOLD } from "../../constants/chat.constants";
+import {
+  FALLBACK_REPLY,
+  FALLBACK_REPLY_VI,
+  RELEVANCE_THRESHOLD,
+} from "../../constants/chat.constants";
 import { toChatAnswerDto } from "../../dtos/chat.dto";
 import { DefaultChatService } from "../../services/chat.service";
 import { createRagSteps, runPipeline } from "../pipeline";
@@ -72,6 +76,24 @@ describe("threshold step", () => {
     });
     expect(below.outcome).toBe("not_available");
     expect(below.answer).toBe(FALLBACK_REPLY);
+  });
+
+  it("TC4 (AC3): returns the Vietnamese fallback when a Vietnamese question misses the threshold", async () => {
+    const withToneMarks = await thresholdStep.run({
+      ...contextWith([RELEVANCE_THRESHOLD - 0.1]),
+      question: "Thủ đô của nước Úc là thành phố nào?",
+    });
+    expect(withToneMarks.outcome).toBe("not_available");
+    expect(withToneMarks.answer).toBe(FALLBACK_REPLY_VI);
+    expect(withToneMarks.citations).toEqual([]);
+
+    const informal = await thresholdStep.run({
+      ...contextWith([]),
+      question: "phi tham du bn tien v ad",
+    });
+    expect(informal.outcome).toBe("not_available");
+    expect(informal.answer).toBe(FALLBACK_REPLY_VI);
+    expect(informal.citations).toEqual([]);
   });
 });
 
@@ -178,10 +200,14 @@ describe("PBI-017 AC1: a Member asks a question answered only in an EBMB documen
       languageModel,
     });
 
-    const service = new DefaultChatService(async (input) => {
-      capturedCtx = await runPipeline(input, steps);
-      return capturedCtx;
-    });
+    // Saving the turn is not this test's concern (#400): every turn "saves".
+    const service = new DefaultChatService(
+      async (input) => {
+        capturedCtx = await runPipeline(input, steps);
+        return capturedCtx;
+      },
+      { assertOwn: async () => {}, saveTurn: async () => "5f0c2d7e-8b1a-4c3d-9e2f-0a1b2c3d4e5f" },
+    );
 
     return {
       service,
@@ -206,6 +232,7 @@ describe("PBI-017 AC1: a Member asks a question answered only in an EBMB documen
     const answer = await service.ask({
       question: "What is executive stipend approval code ZQ-841?",
       session: memberSession,
+      requestId: "req-ac1-member",
     });
     const response = toChatAnswerDto(answer, "req-ac1-member");
 
@@ -214,6 +241,7 @@ describe("PBI-017 AC1: a Member asks a question answered only in an EBMB documen
       citations: [],
       outcome: "not_available",
       requestId: "req-ac1-member",
+      conversationId: "5f0c2d7e-8b1a-4c3d-9e2f-0a1b2c3d4e5f",
     });
     expect(generateCalls).toHaveLength(0);
     expect(seenSearches).toEqual([{ token: "member-jwt", accessLevel: "member" }]);
@@ -289,6 +317,7 @@ describe("PBI-017 AC1: a Member asks a question answered only in an EBMB documen
     const answer = await service.ask({
       question: "What is executive stipend approval code ZQ-841?",
       session: ebmbSession,
+      requestId: "req-ac1-ebmb",
     });
     const response = toChatAnswerDto(answer, "req-ac1-ebmb");
 

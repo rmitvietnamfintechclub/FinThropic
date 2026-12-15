@@ -59,7 +59,10 @@ export const chatAnswerDtoSchema = z
     outcome: z.enum(["answered", "not_available"]),
     /** The same id as the x-request-id header, so a member can quote it when reporting a problem. */
     requestId: z.string().min(1),
-    /** PROPOSED (open in docs/ENDPOINTS.md, #147): set when the server keeps the conversation. */
+    /**
+     * The conversation the question and answer were saved in (#400); send it with the next
+     * question to continue. The real route always sets it; the local chat mock leaves it out.
+     */
     conversationId: z.uuid().optional(),
   })
   // A fallback reply never cites anything: a citation there would point at a source that was
@@ -75,9 +78,9 @@ export type ChatAnswerDto = z.infer<typeof chatAnswerDtoSchema>;
 // Streaming ------------------------------------------------------------------
 
 /**
- * PROPOSED for PBI-028, not agreed: with Content-Type application/x-ndjson, one event per line.
- * "delta" adds text; "done" carries the final, checked answer. A stream that ends without "done"
- * is broken. Only the local mock sends it today; the real route answers with one JSON object.
+ * Streaming wire contract for POST /api/chat (#405, PBI-028.1): with Content-Type
+ * application/x-ndjson, one event per line. "delta" adds citation-checked text; "done" carries
+ * the final, checked, saved answer. A stream that ends without "done" is broken.
  */
 export const chatStreamEventDtoSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("delta"), text: z.string() }),

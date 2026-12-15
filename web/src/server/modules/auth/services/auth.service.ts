@@ -38,6 +38,7 @@ export class DefaultAuthService implements AuthService {
     // An unknown role in the database is refused, never guessed.
     if (!isRole(profile.role)) return null;
 
-    return { userId, role: profile.role, accessToken };
+    // Passed on as stored; deciding what it allows is the consent check's job (withConsent, #108).
+    return { userId, role: profile.role, accessToken, consentAt: profile.consentAt };
   }
 }

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APPEARANCE_KEY, appearanceStore } from "@/common/ui/appearance/appearanceStore";
+import { toastList } from "@/common/ui/toast/toastStore";
 import { ProfileMenu } from "./index";
 import { useProfileStore } from "./profile.store";
 
@@ -70,11 +71,27 @@ describe("ProfileMenu", () => {
     await openSettings();
     const type = (label: string, value: string) =>
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    type("Current password", "old-test-pass");
-    type("New password", "new-test-pass");
-    type("New password again", "different-pass");
+    // Both new passwords are long enough (15 or more), so only the mismatch stops the change.
+    type("Current password", "old-test-password");
+    type("New password", "new-test-password");
+    type("New password again", "different-password");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a new password is too long when it is over 72 bytes, and sends nothing", async () => {
+    await openSettings();
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    // 87 characters: the contract's 200 allows it, but Supabase Auth refuses more than 72 bytes.
+    const passphrase = "correct horse battery staple ".repeat(3);
+    type("Current password", "old-test-password");
+    type("New password", passphrase);
+    type("New password again", passphrase);
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("New password")).toHaveAttribute("aria-invalid", "true");
+    expect(toastList.get().at(-1)?.title).toMatch(/^Use a shorter password\./);
   });
 
   it("saves the chosen mode from the Appearance tab", async () => {
@@ -101,5 +118,31 @@ describe("ProfileMenu", () => {
     await screen.findByRole("button", { name: "Change photo" });
     expect(screen.getByRole("button", { name: "Remove photo" })).toBeInTheDocument();
     expect(fetchMock.mock.calls.at(-1)?.[0]).toBe("/api/account/avatar");
+  });
+});
+
+describe("ProfileMenu Admin link", () => {
+  const signedInAs = (role: string) =>
+    fetchMock.mockImplementation(async () => Response.json({ ...ACCOUNT, role }));
+  const loaded = () => screen.findByRole("button", { name: "Account menu for Sample Person" });
+
+  it.each([false, true])("opens /admin for an admin (compact: %s)", async (compact) => {
+    signedInAs("admin");
+    render(<ProfileMenu adminLink compact={compact} />);
+    expect(await screen.findByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
+  });
+
+  it.each(["member", "ebmb"])("is not shown to the role %s", async (role) => {
+    signedInAs(role);
+    render(<ProfileMenu adminLink />);
+    await loaded();
+    expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
+  });
+
+  it("is not shown where the page does not ask for it, such as the admin area", async () => {
+    signedInAs("admin");
+    render(<ProfileMenu />);
+    await loaded();
+    expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
   });
 });

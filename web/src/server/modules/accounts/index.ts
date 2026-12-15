@@ -1,10 +1,13 @@
 import "server-only";
 import { auditService } from "@/server/modules/audit";
+import { createConsentController } from "./controllers/consent.controller";
 import { createUsersController } from "./controllers/users.controller";
 import { SupabaseAuthUserRepository } from "./repositories/authUser.repository";
+import { SupabaseConsentRepository } from "./repositories/consent.repository";
 import { SupabaseProfileRepository } from "./repositories/profile.repository";
 import { SupabaseProfileWriter } from "./repositories/profileWriter.repository";
 import { DefaultAccountsService } from "./services/accounts.service";
+import { DefaultConsentService } from "./services/consent.service";
 
 // The only door into the accounts module. Other modules import from here, never from inner folders.
 export type * from "./interfaces/accounts.interface";
@@ -20,4 +23,9 @@ export const usersController = createUsersController(
     new SupabaseProfileWriter(),
     auditService,
   ),
+);
+
+// POST /api/consent (#108): the signed-in person accepts the privacy notice.
+export const consentController = createConsentController(
+  new DefaultConsentService(new SupabaseConsentRepository()),
 );

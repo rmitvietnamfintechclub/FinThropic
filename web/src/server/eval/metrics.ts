@@ -1,10 +1,12 @@
 import "server-only";
 import {
   CITATION_MARKER_REGEX,
-  FALLBACK_REPLY,
   MERGED_CONTEXT_LIMIT,
+  detectAnswerLanguage,
   extractCitationNumbers,
+  isFallbackReplyText,
 } from "@/server/modules/chat";
+import { splitAnswerSentences } from "./sentenceSplit";
 import { rankingMetrics, type RankingMetrics } from "./retrieval/metrics";
 import { foldDiacritics } from "./text";
 
@@ -27,8 +29,10 @@ export { extractCitationNumbers };
 export interface FaithfulnessReview {
   /** Number of `[n]`-cited sentences/claims emitted in `answer`. */
   citedSentences: number;
-  /** Manually verified count of cited sentences supported by their cited chunk (filled for 20-30 answers). */
+  /** Manually verified count of cited sentences fully supported by their cited chunk(s). */
   supportedSentences: number | null;
+  partlySupportedSentences?: number;
+  notSupportedSentences?: number;
 }
 
 export interface MetricInputs {
@@ -36,12 +40,13 @@ export interface MetricInputs {
   answerable: boolean;
   outcome: "answered" | "not_available";
   answer: string;
+  expectedLanguage?: "en" | "vi";
   expectedAnswer: string | null;
   expectedFacts: string[];
   firstHitRank: number | null;
   top1VectorSimilarity: number;
   keywordResultCount: number;
-  retrievedChunks: { chunkId: string; matchesGold: boolean }[];
+  retrievedChunks: { chunkId: string; documentName?: string; matchesGold: boolean }[];
   citations: { number: number; chunkId: string; matchesGold: boolean }[];
   manualCorrect?: boolean | null;
   faithfulnessReview?: FaithfulnessReview;
@@ -62,6 +67,11 @@ export interface EvalMetricsReport {
     rate: number | null;
     falseFallbackCount: number;
   };
+  answerLanguage?: {
+    matched: number;
+    evaluable: number;
+    rate: number | null;
+  };
   ranking: RankingMetrics;
   keywordZeroResultRate: {
     zeroCount: number;
@@ -74,6 +84,9 @@ export interface EvalMetricsReport {
     reviewedAnswers: number;
     totalCitedSentences: number;
     supportedSentences: number;
+    partlySupportedSentences?: number;
+    notSupportedSentences?: number;
+    supportedShare: number | null;
     score: number | null;
   };
 }
@@ -84,6 +97,7 @@ export interface RescorableQuestion extends MetricInputs {
     citationValid: boolean;
     citesGold: boolean;
     fallbackCorrect: boolean | null;
+    languageMatch?: boolean | null;
   };
 }
 
@@ -179,14 +193,10 @@ function containsTokenSequence(haystack: readonly string[], needle: readonly str
   return false;
 }
 
-/** Count sentences/lines carrying `[n]` citations so Faithfulness can be audited manually across 20-30 answers. */
+/** Count sentences/lines carrying `[n]` citations so support share can be audited across 20-30 answers. */
 export function countCitedSentences(answer: string, outcome: MetricInputs["outcome"]): number {
   if (outcome !== "answered") return 0;
-  const segments = answer
-    .split(/(?<=[.!?])\s+|\n+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return segments.filter((s) => extractCitationNumbers(s).length > 0).length;
+  return splitAnswerSentences(answer).filter((s) => extractCitationNumbers(s).length > 0).length;
 }
 
 /**
@@ -232,16 +242,35 @@ export function scoreCitations(
   };
 }
 
-/** Strict AC2 check: a no-answer question passes ONLY when returning exact `FALLBACK_REPLY` with zero citations. */
+/**
+ * Strict AC2 check: a no-answer question passes ONLY when returning an exact fallback sentence
+ * (English `FALLBACK_REPLY` or Vietnamese `FALLBACK_REPLY_VI`, #424) with zero citations.
+ */
 export function scoreFallback(
   item: Pick<MetricInputs, "answerable" | "outcome" | "answer" | "citations">,
 ): boolean | null {
   if (item.answerable) return null;
   return (
     item.outcome === "not_available" &&
-    item.answer === FALLBACK_REPLY &&
+    isFallbackReplyText(item.answer) &&
     item.citations.length === 0
   );
+}
+
+/**
+ * Check whether the answer prose matches `expectedLanguage` (#424, PBI-054).
+ * Returns `null` when `expectedLanguage` is not specified on the question row.
+ */
+export function scoreAnswerLanguage(
+  item: Pick<MetricInputs, "answer" | "expectedLanguage"> & {
+    retrievedChunks?: readonly { documentName?: string }[];
+  },
+): boolean | null {
+  if (!item.expectedLanguage) return null;
+  const documentNames = (item.retrievedChunks ?? [])
+    .map((chunk) => chunk.documentName)
+    .filter((name): name is string => typeof name === "string" && name.length > 0);
+  return detectAnswerLanguage(item.answer, documentNames) === item.expectedLanguage;
 }
 
 export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsReport {
@@ -274,6 +303,16 @@ export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsR
     if (scoreFallback(item)) correctFallbackCount += 1;
   }
 
+  let languageEvaluable = 0;
+  let languageMatched = 0;
+  for (const item of items) {
+    const langMatch = scoreAnswerLanguage(item);
+    if (langMatch !== null) {
+      languageEvaluable += 1;
+      if (langMatch) languageMatched += 1;
+    }
+  }
+
   const ranking = rankingMetrics(
     items.map((item) => ({
       answerable: item.answerable,
@@ -290,14 +329,30 @@ export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsR
   let reviewedAnswers = 0;
   let totalCitedSentences = 0;
   let supportedSentences = 0;
+  let partlySupportedSentences = 0;
+  let notSupportedSentences = 0;
+  let hasBreakdownCounts = false;
   for (const item of items) {
     const review = item.faithfulnessReview;
     if (review && review.supportedSentences !== null) {
       reviewedAnswers += 1;
       totalCitedSentences += review.citedSentences;
       supportedSentences += Math.min(review.supportedSentences, review.citedSentences);
+      if (
+        review.partlySupportedSentences !== undefined ||
+        review.notSupportedSentences !== undefined
+      ) {
+        hasBreakdownCounts = true;
+        partlySupportedSentences += review.partlySupportedSentences ?? 0;
+        notSupportedSentences += review.notSupportedSentences ?? 0;
+      }
     }
   }
+
+  const supportedShare =
+    reviewedAnswers === 0 || totalCitedSentences === 0
+      ? null
+      : supportedSentences / totalCitedSentences;
 
   return {
     correctAnswers: {
@@ -318,6 +373,15 @@ export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsR
       rate: noAnswer.length === 0 ? null : correctFallbackCount / noAnswer.length,
       falseFallbackCount,
     },
+    ...(languageEvaluable > 0
+      ? {
+          answerLanguage: {
+            matched: languageMatched,
+            evaluable: languageEvaluable,
+            rate: languageMatched / languageEvaluable,
+          },
+        }
+      : {}),
     ranking,
     keywordZeroResultRate: {
       zeroCount: zeroTotal,
@@ -330,10 +394,9 @@ export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsR
       reviewedAnswers,
       totalCitedSentences,
       supportedSentences,
-      score:
-        reviewedAnswers === 0 || totalCitedSentences === 0
-          ? null
-          : supportedSentences / totalCitedSentences,
+      ...(hasBreakdownCounts ? { partlySupportedSentences, notSupportedSentences } : {}),
+      supportedShare,
+      score: supportedShare,
     },
   };
 }
@@ -354,6 +417,9 @@ export function rescoreEvalPayload<
         citationValid: citeScore.correct,
         citesGold: citeScore.citesGold,
         fallbackCorrect: scoreFallback(question),
+        ...(question.expectedLanguage !== undefined
+          ? { languageMatch: scoreAnswerLanguage(question) }
+          : {}),
       },
     };
   });

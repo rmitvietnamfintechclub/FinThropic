@@ -22,7 +22,7 @@ This document guides design. It does not replace the project's sources of truth:
 
 - **Guests cannot chat.** There is no guest chat, free trial or sign-up button. Accounts are created by an Admin.
 - Chat needs a signed-in, active account that has accepted the privacy notice.
-- **Open:** whether an Admin can open the chat page. Do not add a "Chat" link to admin navigation until this is decided.
+- **An Admin can chat** (Project Leader, 10 December 2026), to check answers after uploading documents and when handling unanswered questions. The admin menu links to the chat, and the chat sidebar links back to the admin area.
 - The server decides access. Hiding a link is not protection.
 
 ## Pages
@@ -201,7 +201,7 @@ Source: PBI-043 in the club's backlog document (Role: Frontend 2, Priority: Shou
 | Section | Content |
 | --- | --- |
 | Header | **Clear glass bar, no gold** (THEME.md): the mark and the three-colour "RMIT Vietnam FinTech Club" on the left; date and time on the right, at every width (second row, right aligned, if too narrow). **No tab bar and no Sign in button** |
-| Hero | Two columns from 1024 px. Left: headline in three lines in the Masked Heading style, "Ask FinThropic / Get answers / From justify sources" (colours in THEME.md; **open:** confirm the wording of the third line), and **the page's only Sign in button** (React Bits Specular Button). Right: **a large FinThropic logo, floating in 3D**. No information card beside it. **No introduction paragraph**; About explains the product. Bottom: status bar, "For club members" on the left and "English and Vietnamese" on the right, at every width. No "Scroll to explore" link. **No background word** |
+| Hero | Two columns from 1024 px. Left: headline in three lines in the Masked Heading style, "Ask FinThropic / Get answers / From justified sources" (colours in THEME.md; **open:** confirm the wording of the third line), and **the page's only Sign in button** (React Bits Specular Button). Right: **a large FinThropic logo, floating in 3D**. No information card beside it. **No introduction paragraph**; About explains the product. Bottom: status bar, "For club members" on the left and "English and Vietnamese" on the right, at every width. No "Scroll to explore" link. **No background word** |
 | About | **On the gold block** (rounded top): one large statement revealed word by word, and who gets an account. The only section after the hero; it closes the page. No footer |
 
 **Removed (Frontend 3, 1 December):** the header tabs, "What you can rely on", "From question to source" ("How it works") with the hero button that led to it, the Ask, Read, Check band, and both background watermarks. Later the same day: the file types list, the server status badge and the gold footer ("Have a question about the club?"), whose gold moved behind About. Do not add them back without a new decision.
@@ -265,13 +265,45 @@ Success: Member and EBMB go to `/chat`, Admin to `/admin`.
 
 **Testing locally:** a temporary mock (`web/src/server/mock/`, see `docs/ENDPOINTS.md`) stands in for sign-in, sign-out, consent and the redirects between the pages. `/api/mock/reset` starts again.
 
-**Not built:** "Forgot password?" (the wireframe shows it; `/forgot-password` is #238 and does not exist, so there is no link yet). The sign-in route itself (#107) does not exist, so **every real attempt currently shows "Sign-in isn't available"**. Redirecting signed-out visitors from `/chat` and `/admin` is #126.
+"Forgot password?" under the password field opens `/forgot-password` (#238, next section).
+
+**Not built:** the sign-in route itself (#107) does not exist, so **every real attempt currently shows "Sign-in isn't available"**. Redirecting signed-out visitors from `/chat` and `/admin` is #126.
 
 **Open:**
 
 - The request and response in `web/src/contracts/auth.dto.ts` are proposed; agree them with the owner of #107 and the Project Leader.
 - `docs/ENDPOINTS.md` says a deactivated account gets 401; the wireframe expects 403 to show its own message. With 401 the person sees "Email or password is wrong." The server must send 403 only after a correct password.
 - #125 asks for the shadcn `Button`; the page uses the Sling Button (Frontend 3's choice).
+
+## Page specification: forgot password, `/forgot-password`, and set password, `/set-password`
+
+Sources: #238 (PBI-042.4). The wireframe for these two pages was not verified (see Pages), so the words below are the pages' own.
+
+**Layout:** as sign-in, without the logo: the brand header and one white card in the middle (448 px at most) with a Masked Heading, its first words navy. Main buttons are the navy Specular Button of the guest pages, "Back to sign in" the white one. Messages are toasts, as on sign-in; a field in error keeps its red border and description until it changes.
+
+**Forgot password:** "Forgot your password?", one line, the email, "Send the link", and "Remembered it? Sign in".
+
+| State | What the person sees |
+| --- | --- |
+| Malformed email | "Enter an email like name@rmit.edu.vn." for 3 seconds; focus on the field; nothing is sent |
+| Sending | "Sending…" in the button, announced politely; the field read only |
+| Sent (202), **the same for every email** | "Check your email": "If (the email) has an account, a link to set a new password is on its way. It works once, for one hour." Then "Nothing after a few minutes? Check your spam folder, or ask again." ("ask again" goes back to the form) and "Back to sign in" |
+| Too many requests (429) | "Too many requests. Try again in N minutes." from `Retry-After` |
+| Service down | "Password reset isn't available right now. Try again in a minute." |
+
+**Set password:** opened from the reset email (`supabase/templates/recovery.html`); built for the invitation link too. "Set a new password" for a reset link, "Set your password" for an invitation. New password with the rule under it ("At least 15 characters. A few words you will remember make a good one."), the same again, one show and hide control for both, then "Set password". Opening the page checks nothing: the server checks the link only when the password is sent, so an email scanner that opens links cannot use it up. The page is not in the `(guest)` route group: someone signed in to another account in the same browser can still use the link.
+
+| State | What the person sees |
+| --- | --- |
+| Link missing or malformed, or refused by the server (401) | "This link doesn't work": "This link has expired or was already used. A link works once, for one hour." Then "Ask for a new link" (to `/forgot-password`); for an invitation, "Ask a club admin to send you a new invitation." instead |
+| Under 15 characters, over 72 bytes, or the two are not the same | "Use at least 15 characters.", "Use a shorter password. The limit is 72 characters without marks; a letter with a mark counts as 2 or 3." or "The two passwords are not the same." for 3 seconds; focus on that field; nothing is sent |
+| Password refused by Supabase Auth (400), after the link was used | "Password refused": "This password was refused, and the link has now been used. Choose another password." Then the same "Ask for a new link" (or, for an invitation, the admin line) as above |
+| Setting | "Setting…" in the button, announced politely; the fields read only |
+| Too many attempts (429) | "Too many attempts. Try again in N minutes." |
+| Service down | "Setting a password isn't available right now. Try again in a minute." |
+| Done (204) | "Password set": "Your password is set. Sign in with it now." and "Any other device signed in to your account is now signed out.", then "Sign in" |
+
+**Not built:** the invitation email (#105) still uses Supabase's own template, so its link does not open this page yet.
 
 ## Page specification: privacy notice, `/consent`
 
@@ -295,7 +327,7 @@ Sources: #19 (PBI-016), #108, #109, #211. Decline behaviour **approved by Fronte
 
 The decline toast stays until closed or a sign-in field changes. Signing in again shows the notice again.
 
-**Not built:** the real consent route (#108) and sign-out (#107). Locally the temporary mock saves the acceptance in a signed cookie until the browser closes or `/api/mock/reset` is opened; with the mock off, Accept shows the save error.
+**Not built:** the real consent route (#108). Locally the temporary mock saves the acceptance in a signed cookie until the browser closes or `/api/mock/reset` is opened; with the mock off, Accept shows the save error.
 
 **Open:** route paths and responses (`contracts/accounts.dto.ts`, `contracts/auth.dto.ts`) are proposed. `docs/ARCHITECTURE.md` names Frontend 2 for this page; #109 names Frontend 3.
 
@@ -321,19 +353,22 @@ Source: #210 items 1 to 3 and the member part of item 4; #70, #71, #118. Wirefra
 | below 640 px | full-screen drawer from "History" | full screen |
 | 640 to 1023 px | 320 px drawer | 448 px sheet over the chat |
 
+On screens past 1920 by 1080 these widths grow with the rest of the page (THEME.md, "Screen scale").
+
 This answers the #210 open point with its recommendation (overlay below 1024 px). **Checked (#118)** at 360 by 740, 768 by 1024 and 1280 by 800: no page scrolls sideways in any state (wide table, long words, source open, history drawer, delete question, profile menu, settings), and every action works. Focus never falls to the page: closing the drawer by choosing or deleting a conversation returns it to "Open sidebar"; Retry moves it to the conversation, not the question box, so a phone keyboard does not open; a rated answer keeps it on the thumb pressed, and "Delete" keeps it while the delete runs. The inline `[n]` markers are smaller than 44 px, as text links in a sentence may be; the chip below the answer is the full-size way to open the same source.
 
 - **Left sidebar, like Claude's web app (Frontend 3):** there is no header across the page.
   - **Open (from 1024 px, 288 px wide):** logo and "FinThropic" with a close button at the top; "New chat", search and history in the middle; the profile button at the bottom.
   - **Closed:** a 64 px strip with "Open sidebar", "New chat" and the avatar. **No logo.** It starts open, and the choice lasts until the page is reloaded.
   - **Resizing (from 1024 px):** the right edge of the open sidebar is a handle ("Resize sidebar", a vertical separator) to show more of long titles: drag it, or focus it and use the arrow keys (16 px a step; Home and End for the narrowest and widest). 288 px to 448 px, so it never takes over the page. Dragged well past the narrowest (the edge left of 160 px), the sidebar fades to 40% as a warning, and letting go there closes it, as the close button does (the focus moves to "Open sidebar"; it reopens at 288 px). Dragging back before letting go cancels. The arrow keys never close it. A double click goes back to 288 px. The width lasts until the page is reloaded. Phones and tablets keep the drawer.
+  - **Short screens (560 px high or less):** "New chat" and the search scroll away with the list; the logo row and the profile button stay. The admin menu drops its top and bottom padding.
   - **Below 1024 px:** a slim top bar with "Open sidebar" and "New chat", without the logo. The sidebar opens as a drawer with the same content.
   - A failed sign-out keeps the person on the page and says so.
 - **Deleting from the drawer:** the question opens nested in it. Focus returns to the button that asked, or to "New chat" when its row is gone.
-- **Profile button, like Claude's web app (Frontend 3):** avatar, name and role at the bottom of the sidebar (the avatar alone when closed). It opens a menu with the email, **Settings** and **Sign out**. The avatar is the person's photo, or their initials without one.
+- **Profile button, like Claude's web app (Frontend 3):** avatar, name and role at the bottom of the sidebar (the avatar alone when closed). It opens a menu with the email, **Settings** and **Sign out**. The avatar is the person's photo, or their initials without one. On the chat page an Admin also has an **Admin** link to `/admin` just above it (the icon alone when closed; in the drawer below 1024 px); a Member and EBMB never see it.
 - **Settings dialog:** full screen below 640 px; otherwise 704 px wide with the tabs on the left.
   - **Profile photo (member and Admin):** at the top of the Account tab, "Upload photo" or "Change photo", and "Remove photo". Choosing a file saves it at once. JPG, PNG or WebP up to 5 MB; no SVG. The browser keeps the centre square, makes it 256 px and re-saves it as JPEG, which drops hidden details such as where it was taken. It shows on the profile button; lists of accounts do not show it.
-  - **Account:** the person may change the **display name** and the **password** (at least 8 characters, typed twice, different from the current one). **Email and role are read-only:** an Admin manages them. Problems follow the field rule: red border, with the words in a toast. Closing the dialog forgets what was typed. Status and semester are not shown.
+  - **Account:** the person may change the **display name** and the **password** (at least 15 characters and at most 72 bytes, typed twice, different from the current one; a letter with a mark counts as 2 or 3 bytes, and a password over the limit gets its own message). **Email and role are read-only:** an Admin manages them. Problems follow the field rule: red border, with the words in a toast. Closing the dialog forgets what was typed. Status and semester are not shown.
   - **Appearance:** Mode (Light, Dark, System), Theme colour (Club, Ocean, Forest, Plum), Corners (Rounded, Square), Text size (Default, Large), and "Reset to default". Changes apply at once. See THEME.md, "Appearance".
 - **Question box:** React Bits **Prompt Bar**, white with a control border, round navy send button whose arrow becomes a stop square. No keyboard hint under the field (Frontend 3). Enter sends; Shift and Enter adds a line; Enter does nothing while an input method is composing. At most 1000 characters, with a counter from 800. An empty question sends nothing. Its sources, commands, model and effort pickers, attachments and dictation are removed: FinThropic has none of them. Its label is for screen readers only.
 - **Waiting:** React Bits **Thought Line**, "Searching club documents…" with a pulsing sparkle, shimmer and timer; "Writing the answer…" while streaming; afterwards a quiet "Answered in 2.4s" ("Searched for" when nothing was found). No list of thinking steps: the server reports none.
@@ -361,7 +396,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 
 **History:** navy "New chat", search by title, newest first, the open one gold. Opening another conversation slides the gold to it, and while one is open the others are dimmed (values in THEME.md, "Chat"); the conversation fades in. "New chat" removes the gold and the dimming. Each row has an edit button (pencil, "Rename conversation: <title>") beside Delete: the row itself becomes the field, with no box of its own: the title stays in place at the same size and weight with the date under it, the row keeps its height and colour, and only a 2 px ink outline around the row shows it is being edited. The text starts selected; Enter or leaving the field saves, Escape cancels (in the phone drawer only the field closes, not the drawer), and an empty or unchanged title changes nothing. Enter and Escape give the focus back to the edit button. The result is a toast: "Conversation renamed." or "We could not rename the conversation. Try again." (the old title stays). The route is a proposal (`docs/ENDPOINTS.md`). Delete asks first ("Delete conversation?", Cancel, red Delete). Empty: "No conversations yet", "Start a new chat to see it here."
 
-**Not final:** only `POST /api/chat` exists, and it neither streams nor keeps history. Streaming, citation places other than PDF pages, history, sources and ratings run on the local mock with **proposed** contracts (see `docs/ENDPOINTS.md`). The Markdown renderer is a small stand-in until PBI-011 (#90). The dialogs use Base UI directly, not shadcn's dialog.
+**Not final:** of the chat routes only `POST /api/chat` and `GET /api/citations/:id` are real, and the chat neither streams nor keeps history. Streaming, citation places other than PDF pages, history, sources and ratings run on the local mock with **proposed** contracts (see `docs/ENDPOINTS.md`). The Markdown renderer is a small stand-in until PBI-011 (#90). The dialogs use Base UI directly, not shadcn's dialog.
 
 ### Admin area, `/admin`
 
@@ -369,7 +404,7 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 
 **Open point of #211, tabs or routes. Proposal: separate routes with a side navigation.** Each screen has its own link to share, the back button returns to the last screen, and each route can be guarded and loaded on its own. `/admin` opens Documents. The Project Leader decides. (The two checks in "judge by" have not been tried in a browser yet.)
 
-**Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one on a gold marker with `aria-current`) and the profile button. It behaves like the chat sidebar too: the gold slides to the page just opened and the other links fade back (full ink on hover or focus); its right edge drags from 256 px up to 384 px, and dragged far to the left it fades and closes when let go. The closed icon strip keeps a plain gold current icon. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. No Chat link (open point). After signing in, and after accepting the notice, an Admin lands here.
+**Shell:** like the member sidebar. 256 px with the logo and an "Admin" tag, the five links (the current one on a gold marker with `aria-current`) and the profile button. It behaves like the chat sidebar too: the gold slides to the page just opened and the other links fade back (full ink on hover or focus); its right edge drags from 256 px up to 384 px, and dragged far to the left it fades and closes when let go. The closed icon strip keeps a plain gold current icon. Closed: a 64 px strip of icons without the logo. Below 1024 px: a slim bar and a drawer. The last item of the menu is **Chat**, in the open sidebar, the icon strip and the drawer. After signing in, and after accepting the notice, an Admin lands here.
 
 **Shared rules:** one h1 and at most one navy primary action in the page header. Tables from 768 px, cards below. Row actions sit behind a "..." button; the item reached with the arrow keys has a ring as well as a fill. Deleting, deactivating, reactivating and changing access or role are confirmed first. Every list has loading, empty and error with "Try again"; results of actions are toasts. Status is an icon and a word.
 
@@ -377,7 +412,7 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 | --- | --- | --- |
 | Documents | `/admin/documents` | search by name; filters for status, access level, and current or archived versions; name with version and what it replaces; access (EBMB is gold with a lock); status with the failure reason; owner and date. Change access, delete, Retry on failed files. Refreshes while a file is processing |
 | Upload files | `/admin/upload` | **two pills.** The first, in place of the dashed drop zone, takes real files by drop or click: dragged over, it reaches up (it lifts and grows); dropped or chosen, a file icon drops into it and it gulps. The second is the upload button: once sending starts it shows "Uploading 42%" with a file icon riding on the edge of a green fill, and when the files have arrived it fills green and shrinks to "Uploaded" with a tick and a few bubbles. Progress is the share of files finished, with a slow creep toward 90% while waiting and a speed limit (about 2 seconds from empty to full), so a single file or the local mock, which sends nothing, still travels. If a file did not transfer it ends as "Sent with errors" in a red outline, not green. With reduced motion nothing flies or floats and the states change at once. Then: drop or choose; access level (**EBMB by default**); academic year or effective date (one is required); per file, an older version it replaces |
-| Accounts | `/admin/accounts` | search by name or email; role and status filters; create (name, email, role); change role; deactivate; reactivate; resend invitation (only before the first sign-in). Nobody can change their own role or status |
+| Accounts | `/admin/accounts` | search by name or email; role and status filters; create (name, email, role, semester); change role; deactivate; reactivate; resend invitation (only before the first sign-in). Nobody can change their own role or status. The list shows each account's semester under its role, or "No semester". In the create form, what is wrong with a field is also shown under that field, not only in the toast |
 | Import roster | `/admin/accounts/import` | choose a .csv; preview with New, Existing and Invalid counts and rows; create; saved result with the rows not created |
 | Audit log | `/admin/audit` | filters for who, from and to (fields), and for **action** and **role** as rows of tags that look like the tags on the cards (each action in its colour with its icon; Admin, EBMB, Member and System as on the cards): press one to pick it, press it again to go back to all; the picked tag has an ink ring and the others fade; each button has a 44 px hit area and `aria-pressed`; "Clear filters" resets them all; read only; empty with and without filters. The events are a **line list** in the style of React Bits' Line Sidebar, not a table: a heading for each day (newest first), and under it each event as its own **card** (surface fill, thin border, a soft shadow) on a line, with a thin marker line on the left and the time in mono type. Each card has three levels that can be read at a glance: a **coloured tag for the action** with its icon (upload green, delete document red, level change gold, create account blue, role change purple, deactivate red, reactivated teal), a **role tag** at the top right of the card (Admin solid ink, EBMB gold, Member outlined, System dashed; none when the log does not know the role), kept away from the name, and below the action "By <name>" as plain text: a name has no colour and no weight, so it is not read as a role, and the target in a mono box. **An event on several things**, such as a batch upload, is one card: the count ("6 files") in medium weight, the first three names in mono boxes, and a button "Show all 6 (3 more)" that opens the whole list (it scrolls inside the card when long) and then reads "Show fewer"; the button has `aria-expanded`. The words are always there, so colour never carries the meaning alone. Near the pointer, cards glide a few pixels to the right, their shadow deepens and their line grows and darkens; it eases back when the pointer leaves, and with reduced motion it follows without easing. Touch has no such effect. Deleting a document and deactivating an account have a red line, and the action says it in words too. The pager under it is unchanged |
 | Unanswered | `/admin/unanswered` | **only a notice that it waits for a decision; no data** |
@@ -388,10 +423,10 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 
 **Batch upload states:** Queued, Uploading, Indexing (the documents list calls the same status Processing), Ready, Failed with Retry, Duplicate (flagged, the first copy kept), Refused with the reason (type, over 20 MB, empty, already in the list, more than 20 files). The statuses are asked again every 1.5 s, and announced when the batch is sent and finished.
 
-**Flows (#211 item 5):** upload a batch, watch it, retry the failed file; create an account, then deactivate it. Both run on the local mock.
+**Flows (#211 item 5):** upload a batch, watch it, retry the failed file; create an account, then deactivate it. Both run on the local mock, except creating the account, which calls the real route.
 
 **Not final:**
-- Every admin route is a local mock with proposed shapes. No file content reaches the mock.
+- `GET /api/audit` (#134) and `POST /api/users` (creating an account) are real. The document routes, the rest of the account routes and the roster import are still a local mock with proposed shapes. No file content reaches the mock.
 - The roster upload format is open; the mock reads CSV only, though PBI-031 also asks for .xlsx.
 - **Unanswered questions needs a decision:** no issue or route defines it, and `docs/MODELS.md` lets Admins see monitoring numbers, not question text. There is no contract, route or data until the Project Leader decides, including what the privacy notice must say.
-- Pages are guarded only by the local mock. The real check belongs in the `(admin)` layout (#126, #138).
+- Pages are guarded on the server by the `(admin)` route-group layout (#126); with the local mock on, the mock's redirects decide instead.

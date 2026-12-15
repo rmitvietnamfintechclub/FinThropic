@@ -65,6 +65,7 @@ export const evalQuestionRowSchema = z.object({
   /** null marks a no-answer question where only FALLBACK_REPLY passes. */
   gold: evalGoldSchema.nullable(),
   language: z.enum(["en", "vi", "mixed"]).optional(),
+  expectedLanguage: z.enum(["en", "vi"]).optional(),
   typedWithoutDiacritics: z.boolean().optional(),
   expectedAnswer: nonEmptyText.nullable().optional(),
   expectedFacts: z.array(nonEmptyText).optional(),

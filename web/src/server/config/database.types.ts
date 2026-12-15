@@ -66,6 +66,7 @@ export type Database = {
           section: string | null;
           sheet: string | null;
           text: string;
+          text_hash: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -82,6 +83,7 @@ export type Database = {
           section?: string | null;
           sheet?: string | null;
           text: string;
+          text_hash?: string | null;
         };
         Update: {
           chunk_index?: number;
@@ -97,6 +99,7 @@ export type Database = {
           section?: string | null;
           sheet?: string | null;
           text?: string;
+          text_hash?: string | null;
         };
         Relationships: [
           {
@@ -151,7 +154,7 @@ export type Database = {
           status: string;
           storage_path: string;
           supersedes_id: string | null;
-          warnings: Json;
+          warnings: NonNullable<Json>;
         };
         ComputedFields: never;
         Insert: {
@@ -171,7 +174,7 @@ export type Database = {
           status?: string;
           storage_path: string;
           supersedes_id?: string | null;
-          warnings?: Json;
+          warnings?: NonNullable<Json>;
         };
         Update: {
           academic_year?: string | null;
@@ -190,7 +193,7 @@ export type Database = {
           status?: string;
           storage_path?: string;
           supersedes_id?: string | null;
-          warnings?: Json;
+          warnings?: NonNullable<Json>;
         };
         Relationships: [
           {
@@ -227,6 +230,7 @@ export type Database = {
           id: string;
           outcome: string | null;
           rating: number | null;
+          request_id: string | null;
           retrieved_chunk_ids: string[] | null;
           role: string;
           tokens_in: number | null;
@@ -244,6 +248,7 @@ export type Database = {
           id?: string;
           outcome?: string | null;
           rating?: number | null;
+          request_id?: string | null;
           retrieved_chunk_ids?: string[] | null;
           role: string;
           tokens_in?: number | null;
@@ -260,6 +265,7 @@ export type Database = {
           id?: string;
           outcome?: string | null;
           rating?: number | null;
+          request_id?: string | null;
           retrieved_chunk_ids?: string[] | null;
           role?: string;
           tokens_in?: number | null;
@@ -345,32 +351,62 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      audit_events: {
+        Row: {
+          action: string;
+          actor: string | null;
+          actor_name: string | null;
+          actor_role: string | null;
+          id: string;
+          metadata: NonNullable<Json>;
+          target: string | null;
+          target_email: string | null;
+          time: string;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
     };
     Functions: {
       acquire_processing_lock: {
-        Args: {
-          p_document_id: string;
-          p_stale_after_seconds?: number;
-        };
+        Args: { p_document_id: string; p_stale_after_seconds?: number };
         Returns: {
           acquired: boolean;
-          previous_lock_age_seconds: number | null;
+          previous_lock_age_seconds: number;
           reclaimed: boolean;
         }[];
       };
+      chunk_text_hash: { Args: { input: string }; Returns: string };
       current_user_level: { Args: Record<PropertyKey, never>; Returns: string };
       immutable_unaccent: { Args: { input: string }; Returns: string };
       keyword_tsquery: { Args: { question: string }; Returns: unknown };
+      record_consent: {
+        Args: { p_at: string; p_user_id: string };
+        Returns: string;
+      };
       replace_document_chunks: {
         Args: {
           p_chunks: Json;
+          p_content_hash?: string;
           p_document_id: string;
           p_error: string;
           p_status: string;
           p_warnings: Json;
         };
         Returns: undefined;
+      };
+      save_chat_turn: {
+        Args: {
+          p_answer: string;
+          p_citations: Json;
+          p_conversation_id?: string;
+          p_outcome: string;
+          p_question: string;
+          p_request_id: string;
+          p_title?: string;
+          p_user_id: string;
+        };
+        Returns: string;
       };
       search_chunks_keyword: {
         Args: { match_count?: number; query: string };
@@ -380,10 +416,10 @@ export type Database = {
           document_id: string;
           document_name: string;
           keyword_rank: number;
-          page: number | null;
-          row: number | null;
-          section: string | null;
-          sheet: string | null;
+          page: number;
+          row: number;
+          section: string;
+          sheet: string;
         }[];
       };
       search_chunks_vector: {
@@ -393,10 +429,10 @@ export type Database = {
           chunk_text: string;
           document_id: string;
           document_name: string;
-          page: number | null;
-          row: number | null;
-          section: string | null;
-          sheet: string | null;
+          page: number;
+          row: number;
+          section: string;
+          sheet: string;
           similarity: number;
         }[];
       };

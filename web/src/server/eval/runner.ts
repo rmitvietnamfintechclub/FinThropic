@@ -1,12 +1,13 @@
 import "server-only";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
-import { createRagSteps, runPipeline, type RagChunk, type RagContext } from "@/server/modules/chat";
+import { createRagSteps, runPipeline, type RagChunk } from "@/server/modules/chat";
 import type { SearchRepository } from "@/server/modules/documents";
 import { matchesGold, type EvalChunkRow, type EvalGold, type EvalQuestionRow } from "./inputs";
 import {
   computeEvalMetrics,
   countCitedSentences,
   scoreAnswerCorrectness,
+  scoreAnswerLanguage,
   scoreCitations,
   scoreFallback,
   type EvalMetricsReport,
@@ -32,6 +33,7 @@ export interface EvalQuestionScores {
   citationValid: boolean;
   citesGold: boolean;
   fallbackCorrect: boolean | null;
+  languageMatch?: boolean | null;
 }
 
 export interface EvalQuestionResult {
@@ -39,6 +41,7 @@ export interface EvalQuestionResult {
   gold: EvalGold | null;
   answerable: boolean;
   language?: "en" | "vi" | "mixed";
+  expectedLanguage?: "en" | "vi";
   typedWithoutDiacritics?: boolean;
   expectedAnswer: string | null;
   expectedFacts: string[];
@@ -172,34 +175,29 @@ export async function runEvaluation(
   let activeModelCalls = 0;
   let currentRewriteCalls = 0;
   let currentGenerateCalls = 0;
-  const trackedLanguageModel: LanguageModel = {
+  const trackedGenerateModel: LanguageModel = {
     async generate(input) {
       activeModelCalls += 1;
+      currentGenerateCalls += 1;
+      return deps.languageModel.generate(input);
+    },
+  };
+  const trackedRewriteModel: LanguageModel = {
+    async generate(input) {
+      activeModelCalls += 1;
+      currentRewriteCalls += 1;
       return deps.languageModel.generate(input);
     },
   };
   const baseSteps = createRagSteps({
     embedder: deps.embedder,
     getSearchRepository: () => activeRepository,
-    languageModel: trackedLanguageModel,
+    languageModel: trackedGenerateModel,
+    rewriteModel: trackedRewriteModel,
+    rewriteOnMiss: rewriteEnabled,
   });
   assertExpectedRagSteps(baseSteps);
-  const steps = baseSteps
-    .filter((step) => rewriteEnabled || step.name !== REWRITE_STEP_NAME)
-    .map((step) => ({
-      name: step.name,
-      async run(ctx: RagContext): Promise<RagContext> {
-        const before = activeModelCalls;
-        const next = await step.run(ctx);
-        const delta = activeModelCalls - before;
-        if (step.name === REWRITE_STEP_NAME) {
-          currentRewriteCalls += delta;
-        } else if (step.name === GENERATE_STEP_NAME) {
-          currentGenerateCalls += delta;
-        }
-        return next;
-      },
-    }));
+  const steps = baseSteps.filter((step) => rewriteEnabled || step.name !== REWRITE_STEP_NAME);
 
   const evalSession = { userId: "eval", role: "ebmb", accessToken: "eval" } as const;
   const results: EvalQuestionResult[] = [];
@@ -273,6 +271,15 @@ export async function runEvaluation(
         citationValid: citeScore.correct,
         citesGold: citeScore.citesGold,
         fallbackCorrect: scoreFallback({ answerable, outcome, answer, citations }),
+        ...(question.expectedLanguage !== undefined
+          ? {
+              languageMatch: scoreAnswerLanguage({
+                answer,
+                expectedLanguage: question.expectedLanguage,
+                retrievedChunks,
+              }),
+            }
+          : {}),
       };
 
       results.push({
@@ -280,6 +287,9 @@ export async function runEvaluation(
         gold: question.gold,
         answerable,
         language: question.language,
+        ...(question.expectedLanguage !== undefined
+          ? { expectedLanguage: question.expectedLanguage }
+          : {}),
         typedWithoutDiacritics: question.typedWithoutDiacritics,
         expectedAnswer,
         expectedFacts,
@@ -288,7 +298,7 @@ export async function runEvaluation(
         modelCalls,
         rewriteModelCalls: currentRewriteCalls,
         generateModelCalls: currentGenerateCalls,
-        rewriteLatencyMs: ctx.timings.rewriteFollowUp ?? 0,
+        rewriteLatencyMs: (ctx.timings.rewriteFollowUp ?? 0) + (ctx.informalRewriteMs ?? 0),
         totalLatencyMs,
         firstHitRank,
         vectorHitRank: goldHitRank(vectorMatches, question.gold, chunkById),

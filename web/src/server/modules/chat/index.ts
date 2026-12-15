@@ -3,28 +3,53 @@ import "server-only";
 import { getEnv } from "@/server/config/env";
 import type { Handler } from "@/server/middlewares/withErrorHandler";
 import { createChatController, withChatEnabled } from "./controllers/chat.controller";
+import { createConversationController } from "./controllers/conversation.controller";
 import { runPipeline } from "./rag/pipeline";
+import { SupabaseConversationRepository } from "./repositories/conversation.repository";
 import { DefaultChatService } from "./services/chat.service";
+import { DefaultConversationService } from "./services/conversation.service";
 
 export type * from "./interfaces/chat.interface";
 export {
   CHAT_ALLOWED_ROLES,
+  VECTOR_SEARCH_LIMIT,
+  KEYWORD_SEARCH_LIMIT,
+  FALLBACK_REPLIES,
   FALLBACK_REPLY,
+  FALLBACK_REPLY_VI,
   MERGED_CONTEXT_LIMIT,
   RELEVANCE_THRESHOLD,
 } from "./constants/chat.constants";
+export {
+  detectAnswerLanguage,
+  fallbackReplyFor,
+  isFallbackReplyText,
+  questionLanguage,
+  type QuestionLanguage,
+} from "./rag/language";
 export {
   buildCitation,
   CITATION_MARKER_REGEX,
   extractCitationNumbers,
   formatCitationLabel,
+  splitMarkdownCodeSegments,
+  stripMarkdownCodeBlocks,
+  type MarkdownCodeSegment,
 } from "./rag/citations";
+export { mergeRrf } from "./rag/steps/mergeRrf.step";
 export { createRagSteps, runPipeline, type RagPipelineDeps } from "./rag/pipeline";
 export { PROMPT_VERSION } from "./rag/prompt";
 export type { KeywordMatch, RagChunk, RagCitation, RagContext, RagStep } from "./rag/types";
 
+const conversations = new SupabaseConversationRepository();
+
 export const chatController = createChatController(
-  new DefaultChatService((input) => runPipeline(input)),
+  new DefaultChatService((input) => runPipeline(input), conversations),
+);
+
+/** List, open, rename and delete the caller's own conversations (#401). */
+export const conversationController = createConversationController(
+  new DefaultConversationService(conversations),
 );
 
 // The flag is read on each request, not at import, so importing this module never needs the

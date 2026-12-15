@@ -20,8 +20,20 @@ const KEYWORD_MIGRATION_PATHS = [
   "supabase/migrations/0013_search_keyword_citation_fields.sql",
 ].map((path) => resolve(REPO_ROOT, path));
 const MAX_SQL_MATCH_COUNT = 50;
+/** C0 controls except tab, newline and carriage return — the same class ingest strips. */
+const CONTROL_BYTES = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/;
+
+export const RANKINGS = {
+  cd0: "ts_rank_cd(c.fts_unaccent, keywords)",
+  cd1: "ts_rank_cd(c.fts_unaccent, keywords, 1)",
+  cd5: "ts_rank_cd(c.fts_unaccent, keywords, 5)",
+  rank0: "ts_rank(c.fts_unaccent, keywords)",
+  rank1: "ts_rank(c.fts_unaccent, keywords, 1)",
+} as const;
 
 export interface EvalSearchRepository extends SearchRepository {
+  /** Opt into the #149 migrations for the offline #302 comparison only. */
+  useRanking(rank: keyof typeof RANKINGS): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -72,6 +84,29 @@ const BOOTSTRAP_SQL = `
 `;
 
 /**
+ * PostgreSQL rejects U+0000 inside a `text` column with an opaque driver message
+ * (`invalid byte sequence for encoding "UTF8": 0x00`). The ingest pipeline strips control
+ * bytes before storage (#292); this catches an export that bypassed it, naming the document
+ * and chunk instead of failing deep inside libpq.
+ */
+export function assertNoControlBytes(chunks: readonly EvalChunkRow[]): void {
+  for (const chunk of chunks) {
+    const fields = [
+      ["text", chunk.text],
+      ["section", chunk.section],
+      ["sheet", chunk.sheet],
+    ] as const;
+    for (const [field, value] of fields) {
+      if (typeof value === "string" && CONTROL_BYTES.test(value)) {
+        throw new Error(
+          `${chunk.documentName} chunk ${chunk.chunkId} carries a control byte in ${field}: the export bypassed the ingest cleaning step`,
+        );
+      }
+    }
+  }
+}
+
+/**
  * In-process Postgres (`PGlite`) + exact cosine `SearchRepository` executing the real
  * `supabase/migrations/0006_search_keyword.sql` (`search_chunks_keyword` / `ts_rank_cd`), with the
  * stop-word list of `0012_search_stop_word_collisions.sql`, so
@@ -86,6 +121,7 @@ export async function createSqlEvalSearchRepository(
       `chunk count (${chunks.length}) does not match vector count (${chunkVectors.length})`,
     );
   }
+  assertNoControlBytes(chunks);
 
   const db = new PGlite({ extensions: { unaccent } });
   const chunkByUuid = new Map<string, EvalChunkRow>();
@@ -130,28 +166,64 @@ export async function createSqlEvalSearchRepository(
     throw error;
   }
 
+  // In benchmark mode both lists must use the same canonical UUID, even if
+  // the best scoring copy is from a different document (ADR 0034).
+  const canonical = new Map<string, string>();
+  const ids = new Map([...chunkByUuid].map(([id, chunk]) => [chunk.chunkId, id]));
+  let rankingSql: string | undefined;
   let closed = false;
   return {
+    async useRanking(rank) {
+      if (!rankingSql) {
+        const migration = (name: string) =>
+          readFileSync(resolve(REPO_ROOT, "supabase/migrations", name), "utf8");
+        await db.exec(migration("20261208113000_chunk_text_hash.sql"));
+        const { rows } = await db.query<{ id: string; chosen: string }>(
+          "select id, first_value(id) over (partition by text_hash order by id) as chosen from public.chunks",
+        );
+        for (const row of rows) canonical.set(row.id, row.chosen);
+        rankingSql = migration("20261208113200_search_keyword_one_copy.sql");
+        if (rankingSql.split(RANKINGS.cd0).length !== 2)
+          throw new Error("unexpected keyword ranking SQL");
+      }
+      await db.exec(rankingSql.replace(RANKINGS.cd0, RANKINGS[rank]));
+    },
+
     async searchVector(embedding, limit) {
       const cap = Math.max(0, Math.floor(limit));
       if (!Number.isFinite(cap) || cap === 0) return [];
-      return indexed
-        .map(({ chunk, vector }) => ({
-          chunkId: chunk.chunkId,
-          documentId: chunk.documentName,
-          documentName: chunk.documentName,
-          text: chunk.text,
-          page: chunk.page ?? null,
-          ...(chunk.section !== undefined && chunk.section !== null
-            ? { section: chunk.section }
-            : {}),
-          ...(chunk.sheet !== undefined && chunk.sheet !== null ? { sheet: chunk.sheet } : {}),
-          ...(chunk.row !== undefined && chunk.row !== null ? { row: chunk.row } : {}),
-          ...(chunk.rowEnd !== undefined && chunk.rowEnd !== null ? { rowEnd: chunk.rowEnd } : {}),
-          score: cosine(embedding, vector),
-        }))
-        .sort((a, b) => b.score - a.score || a.chunkId.localeCompare(b.chunkId))
-        .slice(0, cap) satisfies ChunkMatch[];
+      let ranked = indexed.map(({ chunk, vector }) => ({
+        chunk,
+        id: ids.get(chunk.chunkId)!,
+        score: cosine(embedding, vector),
+      }));
+      if (rankingSql) {
+        // Same candidate cap, best score and UUID tie-breaks as the vector RPC.
+        const order = (a: (typeof ranked)[number], b: (typeof ranked)[number]) =>
+          b.score - a.score || a.id.localeCompare(b.id);
+        const best = new Map<string, (typeof ranked)[number]>();
+        for (const hit of ranked.sort(order).slice(0, Math.min(5 * cap, 250))) {
+          const id = canonical.get(hit.id)!;
+          if (!best.has(id)) best.set(id, { id, chunk: chunkByUuid.get(id)!, score: hit.score });
+        }
+        ranked = [...best.values()].sort(order);
+      } else {
+        ranked.sort((a, b) => b.score - a.score || a.chunk.chunkId.localeCompare(b.chunk.chunkId));
+      }
+      return ranked.slice(0, cap).map(({ chunk, score }) => ({
+        chunkId: chunk.chunkId,
+        documentId: chunk.documentName,
+        documentName: chunk.documentName,
+        text: chunk.text,
+        page: chunk.page ?? null,
+        ...(chunk.section !== undefined && chunk.section !== null
+          ? { section: chunk.section }
+          : {}),
+        ...(chunk.sheet !== undefined && chunk.sheet !== null ? { sheet: chunk.sheet } : {}),
+        ...(chunk.row !== undefined && chunk.row !== null ? { row: chunk.row } : {}),
+        ...(chunk.rowEnd !== undefined && chunk.rowEnd !== null ? { rowEnd: chunk.rowEnd } : {}),
+        score,
+      })) satisfies ChunkMatch[];
     },
 
     async searchKeyword(query, limit) {

@@ -1,9 +1,11 @@
 "use client";
 
 import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import Link from "next/link";
 import { BRAND_FILLS, INK, NAVY } from "@/common/ui/brand/fills";
 import { FloatingLogo } from "@/common/ui/brand/FloatingLogo";
 import { Reveal } from "@/common/ui/brand/Reveal";
+import { useRootScale } from "@/common/ui/useRootScale";
 import { Card } from "@/common/ui/card";
 import MaskedHeading, { type MaskedWord } from "@/common/ui/MaskedHeading";
 import SlingButton from "./sub-components/SlingButton";
@@ -25,6 +27,7 @@ const TITLE: MaskedWord[][] = [
 // colour as the two fields are finished.
 export function SignIn() {
   const form = useSignIn();
+  const scale = useRootScale();
   const ShowIcon = form.passwordShown ? EyeOff : Eye;
 
   return (
@@ -82,10 +85,17 @@ export function SignIn() {
                 </button>
               }
             />
+            <Link
+              href="/forgot-password"
+              className="-my-2 inline-flex min-h-11 items-center self-end text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ink"
+            >
+              Forgot password?
+            </Link>
             {/* React Bits Sling Button: click, tap or Enter signs in, and so does pulling the pad back
               and letting go. The words under it say what it does. */}
             <div className="mt-3 flex flex-col items-center gap-3">
               <SlingButton
+                size={64 * scale}
                 ariaLabel={form.busy ? "Signing in" : "Sign in"}
                 hint="Press Enter to sign in, or pull the button back and let go."
                 disabled={form.busy || form.locked}

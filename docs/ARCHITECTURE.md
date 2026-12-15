@@ -44,7 +44,7 @@ Page, Component package, Hook, Service, HTTP helper, backend Route. A package ne
 | Contract (DTO on the wire) | `contracts/<module>.dto.ts` | one zod schema per response and the type inferred from it; used by the backend DTO and by the frontend service; imports only zod and other contracts |
 | Shared UI | `common/ui/` (shadcn/ui), `common/lib/` | no business logic, no data fetching (ADR 0006). A component used by one page lives in that package's `sub-components/` (ADR 0021) |
 
-Groups and packages: `chat/` (ChatWindow, ChatHistory, CitationViewer), `documents/` (DocumentManager, UploadBatch), `accounts/` (AccountManager, RosterImport, ConsentNotice, ProfileMenu), `auth/` (SignIn, Welcome), `audit/` (AuditLog), `admin/` (AdminShell, UnansweredQuestions). Working example to copy: `health/HealthBadge`.
+Groups and packages: `chat/` (ChatWindow, ChatHistory, CitationViewer), `documents/` (DocumentManager, UploadBatch), `accounts/` (AccountManager, RosterImport, ConsentNotice, ProfileMenu), `auth/` (SignIn, Welcome, PasswordReset), `audit/` (AuditLog), `admin/` (AdminShell, UnansweredQuestions). Working example to copy: `health/HealthBadge`.
 
 TypeScript types are erased at build time, so a cast such as `data as Health` checks nothing. Every service parses its response with the contract schema (`getJson(path, schema)`). Never spread a response into props and never use `dangerouslySetInnerHTML` (an ESLint rule fails on it). See ADR 0011.
 
@@ -94,7 +94,7 @@ Rerank is optional. Nothing relevant means the fallback reply and no model call.
 ## Supabase clients
 
 `createUserClient(token)` for anything a member triggers (Row Level Security applies).
-`createAdminClient()` only for admin jobs and the worker (bypasses Row Level Security). See ADR 0005.
+`createAdminClient()` only for admin jobs and the worker (bypasses Row Level Security). See ADR 0005. One exception: a member request may use it to call a `service_role`-only function with the verified session's user id, as `save_chat_turn` and `record_consent` do (ADR 0036).
 
 ## Repository folders and owners
 

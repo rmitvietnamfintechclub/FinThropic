@@ -2,16 +2,18 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FALLBACK_REPLY } from "@/server/modules/chat";
+import { FALLBACK_REPLY, FALLBACK_REPLY_VI } from "@/server/modules/chat";
 import {
   computeEvalMetrics,
   countCitedSentences,
   scoreAnswerCorrectness,
+  scoreAnswerLanguage,
   scoreCitations,
   scoreFallback,
   type MetricInputs,
 } from "./metrics";
 import { rescoreResultFile } from "./rescore";
+import { formatEvalTerminalReport } from "./run";
 
 function makeItem(overrides: Partial<MetricInputs> = {}): MetricInputs {
   return {
@@ -465,6 +467,7 @@ describe("eval metrics (PBI-013.2)", () => {
         reviewedAnswers: 2,
         totalCitedSentences: 5,
         supportedSentences: 3,
+        supportedShare: 0.6,
         score: 0.6,
       });
     } finally {
@@ -496,6 +499,7 @@ describe("eval metrics (PBI-013.2)", () => {
       reviewedAnswers: 0,
       totalCitedSentences: 0,
       supportedSentences: 0,
+      supportedShare: null,
       score: null,
     });
 
@@ -507,7 +511,256 @@ describe("eval metrics (PBI-013.2)", () => {
       reviewedAnswers: 2,
       totalCitedSentences: 5,
       supportedSentences: 4,
+      supportedShare: 0.8,
       score: 0.8,
+    });
+  });
+
+  it("rescores from a support-labels.jsonl file and prints Supported share in eval report output", () => {
+    const dir = mkdtempSync(join(tmpdir(), "eval-support-labels-"));
+    try {
+      const resultFile = join(dir, "run.json");
+      const labelsFile = join(dir, "support-labels.jsonl");
+      const q1 = makeItem({
+        id: "q-1",
+        answer: "Fee is 50,000 VND [1]. Refunds take 5 days [1].",
+        faithfulnessReview: { citedSentences: 2, supportedSentences: null },
+      });
+      const initial = {
+        kind: "pipeline-eval",
+        commit: "abc123",
+        dirty: false,
+        promptVersion: "answer-v1",
+        metrics: computeEvalMetrics([q1]),
+        questions: [
+          {
+            ...q1,
+            scores: {
+              answerCorrect: true,
+              citationValid: true,
+              citesGold: true,
+              fallbackCorrect: null,
+            },
+          },
+        ],
+      };
+      writeFileSync(resultFile, JSON.stringify(initial, null, 2));
+      writeFileSync(
+        labelsFile,
+        [
+          JSON.stringify({
+            questionId: "q-1",
+            sentenceIndex: 0,
+            sentence: "Fee is 50,000 VND [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          }),
+          JSON.stringify({
+            questionId: "q-1",
+            sentenceIndex: 1,
+            sentence: "Refunds take 5 days [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "partly_supported",
+          }),
+        ].join("\n"),
+      );
+
+      const updated = rescoreResultFile(resultFile, undefined, { supportLabelsPath: labelsFile });
+      expect(updated.metrics.faithfulness).toEqual({
+        reviewedAnswers: 1,
+        totalCitedSentences: 2,
+        supportedSentences: 1,
+        partlySupportedSentences: 1,
+        notSupportedSentences: 0,
+        supportedShare: 0.5,
+        score: 0.5,
+      });
+
+      const report = formatEvalTerminalReport(
+        {
+          chunkCount: 1,
+          questionCount: 1,
+          answerableCount: 1,
+          noAnswerCount: 0,
+          rewriteEnabled: true,
+          rewriteStats: {
+            rewrittenCount: 0,
+            totalModelCalls: 1,
+            rewriteModelCalls: 0,
+            generateModelCalls: 1,
+            totalRewriteMs: 0,
+            avgRewriteMs: 0,
+            totalDurationMs: 10,
+            avgDurationMs: 10,
+          },
+          metrics: updated.metrics,
+          questions: [],
+        },
+        "Test header",
+      );
+      expect(report).toContain("Supported share    1/2 (50.0%)");
+
+      const writeBadLabelsAndRescore = (labelRows: unknown[]) => {
+        writeFileSync(labelsFile, labelRows.map((row) => JSON.stringify(row)).join("\n"));
+        return rescoreResultFile(resultFile, undefined, { supportLabelsPath: labelsFile });
+      };
+
+      expect(() =>
+        writeBadLabelsAndRescore([
+          {
+            questionId: "q-missing",
+            sentenceIndex: 0,
+            sentence: "Fee is 50,000 VND [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+        ]),
+      ).toThrow('unknown questionId "q-missing"');
+
+      expect(() =>
+        writeBadLabelsAndRescore([
+          {
+            questionId: "q-1",
+            sentenceIndex: 0,
+            sentence: "Fee is 50,000 VND [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+        ]),
+      ).toThrow("count mismatch for q-1: expected 2 cited sentences, found 1");
+
+      expect(() =>
+        writeBadLabelsAndRescore([
+          {
+            questionId: "q-1",
+            sentenceIndex: 0,
+            sentence: "Fee is 50,000 VND [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+          {
+            questionId: "q-1",
+            sentenceIndex: 2,
+            sentence: "Refunds take 5 days [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+        ]),
+      ).toThrow("sentenceIndex mismatch for q-1: expected 1, found 2");
+
+      expect(() =>
+        writeBadLabelsAndRescore([
+          {
+            questionId: "q-1",
+            sentenceIndex: 0,
+            sentence: "Edited sentence text [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+          {
+            questionId: "q-1",
+            sentenceIndex: 1,
+            sentence: "Refunds take 5 days [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+        ]),
+      ).toThrow("sentence text mismatch for q-1#0");
+
+      expect(() =>
+        writeBadLabelsAndRescore([
+          {
+            questionId: "q-1",
+            sentenceIndex: 0,
+            sentence: "Fee is 50,000 VND [1].",
+            citationNumbers: [1],
+            chunkIds: ["stale-chunk"],
+            label: "supported",
+          },
+          {
+            questionId: "q-1",
+            sentenceIndex: 1,
+            sentence: "Refunds take 5 days [1].",
+            citationNumbers: [1],
+            chunkIds: ["c1"],
+            label: "supported",
+          },
+        ]),
+      ).toThrow("cited chunk mismatch for q-1#0");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("accepts both English and Vietnamese fallback replies and scores expectedLanguage (#424)", () => {
+    expect(
+      scoreFallback({
+        answerable: false,
+        outcome: "not_available",
+        answer: FALLBACK_REPLY_VI,
+        citations: [],
+      }),
+    ).toBe(true);
+
+    expect(
+      scoreAnswerLanguage({
+        answer: FALLBACK_REPLY_VI,
+        expectedLanguage: "vi",
+      }),
+    ).toBe(true);
+    expect(
+      scoreAnswerLanguage({
+        answer: "According to Báo cáo tài chính.pdf [1], the fee is 50,000 VND [1].",
+        expectedLanguage: "en",
+        retrievedChunks: [{ documentName: "Báo cáo tài chính.pdf" }],
+      }),
+    ).toBe(true);
+    expect(
+      scoreAnswerLanguage({
+        answer: "The fee is 50,000 VND [1].",
+        expectedLanguage: "vi",
+      }),
+    ).toBe(false);
+
+    const metrics = computeEvalMetrics([
+      makeItem({
+        id: "en-1",
+        expectedLanguage: "en",
+        answer: "The fee is 50,000 VND [1].",
+      }),
+      makeItem({
+        id: "vi-1",
+        answerable: false,
+        outcome: "not_available",
+        expectedLanguage: "vi",
+        answer: FALLBACK_REPLY_VI,
+        citations: [],
+      }),
+      makeItem({
+        id: "vi-miss",
+        expectedLanguage: "vi",
+        answer: "The fee is 50,000 VND [1].",
+      }),
+    ]);
+
+    expect(metrics.correctFallbacks).toEqual({
+      correct: 1,
+      noAnswerCount: 1,
+      rate: 1,
+      falseFallbackCount: 0,
+    });
+    expect(metrics.answerLanguage).toEqual({
+      matched: 2,
+      evaluable: 3,
+      rate: 2 / 3,
     });
   });
 });

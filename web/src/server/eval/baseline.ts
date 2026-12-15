@@ -27,6 +27,13 @@ export const evalMetricsSchema = z.object({
     noAnswerCount: z.int().nonnegative(),
     falseFallbackCount: z.int().nonnegative().optional(),
   }),
+  answerLanguage: z
+    .object({
+      matched: z.int().nonnegative(),
+      evaluable: z.int().nonnegative(),
+      rate: z.number().nullable(),
+    })
+    .optional(),
   ranking: z.object({
     answerableCount: z.int().nonnegative(),
     recallAt: z.record(z.string(), z.number()),
@@ -44,6 +51,9 @@ export const evalMetricsSchema = z.object({
       reviewedAnswers: z.int().nonnegative(),
       totalCitedSentences: z.int().nonnegative(),
       supportedSentences: z.int().nonnegative(),
+      partlySupportedSentences: z.int().nonnegative().optional(),
+      notSupportedSentences: z.int().nonnegative().optional(),
+      supportedShare: z.number().nullable().optional(),
       score: z.number().nullable(),
     })
     .optional(),

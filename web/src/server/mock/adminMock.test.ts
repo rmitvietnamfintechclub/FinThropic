@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { withErrorHandler, type Handler } from "@/server/middlewares/withErrorHandler";
 import * as admin from "./adminHandlers";
-import { mockIndexing, resetMockAdmin } from "./adminStore";
+import { adminState, mockIndexing, resetMockAdmin } from "./adminStore";
 import { CONSENT_COOKIE, SESSION_COOKIE, setCookie } from "./session";
 
 const env = vi.hoisted(() => ({
@@ -92,8 +92,8 @@ describe("flow: deactivate an account", () => {
       status: "deactivated",
     });
     await expect(changed.json()).resolves.toMatchObject({ status: "deactivated" });
-    const log = await (await asAdmin(admin.mockListAudit, "/api/audit")).json();
-    expect(log.items[0].action).toBe("deactivate");
+    // The log itself is the real GET /api/audit now (#134); the mock still keeps its own events.
+    expect(adminState().audit[0]?.action).toBe("deactivate");
   });
 
   it("never lets an Admin deactivate their own account", async () => {

@@ -34,6 +34,12 @@ class _NoEmbedStep:
         return ctx
 
 
+@pytest.fixture(autouse=True)
+def paid_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    # run_batch stops before any file without the paid key (#141).
+    monkeypatch.setenv("GEMINI_PAID_API_KEY", "k")
+
+
 @pytest.fixture
 def no_embedding(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pipeline, "EmbedStep", _NoEmbedStep)

@@ -94,7 +94,7 @@ Rerank is optional. Nothing relevant means the fallback reply and no model call.
 ## Supabase clients
 
 `createUserClient(token)` for anything a member triggers (Row Level Security applies).
-`createAdminClient()` only for admin jobs and the worker (bypasses Row Level Security). See ADR 0005.
+`createAdminClient()` only for admin jobs and the worker (bypasses Row Level Security). See ADR 0005. One exception: a member request may use it to call a `service_role`-only function with the verified session's user id, as `save_chat_turn` does (ADR 0036).
 
 ## Repository folders and owners
 

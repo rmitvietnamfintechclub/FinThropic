@@ -12,7 +12,7 @@ const NO_DATA_FOUND = "P0002";
 // - Reading uses the caller's token, so Row Level Security shows only their own conversations.
 // - Saving uses the admin client: no member writes a message with their own token, so nobody can
 //   forge an answer. save_chat_turn may be run with the secret key only, and it is given the user
-//   id of the server-verified session, never one from the request (ADR 0005, like the audit log).
+//   id of the server-verified session, never one from the request (ADR 0036, like the audit log).
 export class SupabaseConversationRepository implements ConversationRepository {
   constructor(
     private readonly userClient: (

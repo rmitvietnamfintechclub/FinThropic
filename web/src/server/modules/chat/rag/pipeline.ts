@@ -39,21 +39,23 @@ export function createRagSteps(deps: RagPipelineDeps): RagStep[] {
   const embedQuestionStep = createEmbedQuestionStep(deps.embedder);
   const searchStep = createSearchStep(deps.getSearchRepository);
 
-  const retryRetrieval = async (ctx: RagContext): Promise<RagContext | null> => {
+  const retryRetrieval = async (
+    ctx: RagContext,
+  ): Promise<{ ctx: RagContext; rewritten: boolean }> => {
     const started = performance.now();
     const rewritten = await rewriteInformalQuestion(ctx.question, rewriteModel, {
       timeoutMs: deps.rewriteTimeoutMs,
     });
     const informalRewriteMs = Math.round(performance.now() - started);
+    const timedCtx: RagContext = { ...ctx, informalRewriteMs };
     if (rewritten === null) {
-      return null;
+      return { ctx: timedCtx, rewritten: false };
     }
 
     try {
       let retried: RagContext = {
-        ...ctx,
+        ...timedCtx,
         rewritten,
-        informalRewriteMs,
         questionEmbedding: undefined,
         vectorMatches: undefined,
         keywordMatches: undefined,
@@ -63,14 +65,14 @@ export function createRagSteps(deps: RagPipelineDeps): RagStep[] {
       retried = await searchStep.run(retried);
       retried = await mergeRrfStep.run(retried);
       retried = await rerankStep.run(retried);
-      return retried;
+      return { ctx: retried, rewritten: true };
     } catch (error) {
       logger.warn("chat.rewrite_informal_retry_failed", {
         errorName: error instanceof Error ? error.name : "UnknownError",
         questionLength: ctx.question.length,
         rewrittenLength: rewritten.length,
       });
-      return null;
+      return { ctx: timedCtx, rewritten: false };
     }
   };
 
@@ -84,8 +86,8 @@ export function createRagSteps(deps: RagPipelineDeps): RagStep[] {
     createThresholdStep(
       rewriteOnMiss
         ? async (ctx) => {
-            const retried = await retryRetrieval(ctx);
-            return retried ?? ctx;
+            const { ctx: retried } = await retryRetrieval(ctx);
+            return retried;
           }
         : undefined,
     ),
@@ -94,9 +96,11 @@ export function createRagSteps(deps: RagPipelineDeps): RagStep[] {
       rewriteOnMiss
         ? {
             onFallback: async (ctx) => {
-              const retried = await retryRetrieval(ctx);
-              if (!retried || !hasRelevantVectorMatch(retried)) return null;
-              return retried;
+              const { ctx: retried, rewritten } = await retryRetrieval(ctx);
+              return {
+                ctx: retried,
+                shouldGenerate: rewritten && hasRelevantVectorMatch(retried),
+              };
             },
           }
         : undefined,

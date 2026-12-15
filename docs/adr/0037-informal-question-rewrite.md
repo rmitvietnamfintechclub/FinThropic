@@ -1,7 +1,7 @@
 # 0037 Rewrite informal first questions once on miss or refusal
 
-Status: proposed
-Date: 2026-12-15 Decided by: pending Project Leader review
+Status: accepted
+Date: 2026-12-15   Decided by: Project Leader
 
 ## Context
 
@@ -50,11 +50,11 @@ Measured on `google:gemini-embedding-001@768` + `google:gemini-3.5-flash-lite` (
 
 ## Decision
 
-Proposed: Option (b). Keep the 10-step Appendix G pipeline order unchanged, invoke `rewriteInformalQuestion` at most once per request on threshold miss or first-pass generate refusal when `ctx.rewritten` is unset, skip re-search when the rewritten text is unchanged, preserve the member's original typed question in `messages`, and fail closed to the fallback reply on any rewrite timeout or error.
+Option (b). Keep the 10-step Appendix G pipeline order unchanged, invoke `rewriteInformalQuestion` at most once per request on threshold miss or first-pass generate refusal when `ctx.rewritten` is unset and conversation history is empty, skip re-search when the rewritten text is unchanged, preserve the member's original typed question in `messages`, and fail closed to the fallback reply on any rewrite timeout or error.
 
 ## Consequences
 
 - Well-formed questions that answer on the first pass incur zero additional latency or tokens.
 - Informal first questions with teencode, missing tone marks, or typos recover substantial retrieval and citation accuracy (`+20.0 pp` Recall@1, `+30.0 pp` citations on the public informal set) without adding a hand-maintained teencode dictionary.
 - True unanswerable questions pay at most one short rewrite call (and skip re-search when wording is already standard), adding `~500` to `800 ms` on refusals only.
-- Once `#147` loads conversation history for follow-ups, `ctx.rewritten` set by `rewriteFollowUp` prevents the informal retry from running, guaranteeing at most one rewrite call per request.
+- Once `#147` loads conversation history for follow-ups, non-empty history is owned solely by `rewriteFollowUp` (even when it times out or falls back), guaranteeing at most one rewrite call per request.

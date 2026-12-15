@@ -380,4 +380,190 @@ describe("informal first-question rewrite in RAG pipeline (PBI-052, #416)", () =
     expect(ctx.outcome).toBe("not_available");
     expect(rewriteCalls).toHaveLength(1);
   });
+
+  it("never triggers informal rewrite on a follow-up with history even when rewriteFollowUp fails", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const rewriteCalls: string[] = [];
+    const steps = createRagSteps({
+      embedder: {
+        async embed() {
+          return [[0, 1]];
+        },
+      },
+      getSearchRepository: () => ({
+        async searchVector() {
+          return [{ ...BUDGET_CHUNK, score: 0.2 }];
+        },
+        async searchKeyword() {
+          return [];
+        },
+      }),
+      languageModel: {
+        async generate() {
+          return { text: FALLBACK_REPLY, tokens: 10 };
+        },
+      },
+      rewriteModel: {
+        async generate(input) {
+          rewriteCalls.push(input.system);
+          throw new Error("rewrite timed out");
+        },
+      },
+    });
+
+    const ctx = await runPipeline(
+      {
+        question: "con muc tien thi sao?",
+        history: [
+          { role: "user", text: "How does budget approval work?" },
+          { role: "assistant", text: "The treasurer signs the form." },
+        ],
+        session: MEMBER_SESSION,
+      },
+      steps,
+    );
+
+    expect(ctx.outcome).toBe("not_available");
+    expect(ctx.rewritten).toBeUndefined();
+    // Only rewriteFollowUp ran; threshold did not pay for a second rewrite without history.
+    expect(rewriteCalls).toHaveLength(1);
+    warnSpy.mockRestore();
+  });
+
+  it("Option (b): rewrites once and retries generation when first-pass generate returns fallback", async () => {
+    const rewriteCalls: string[] = [];
+    const generatePrompts: string[] = [];
+    const steps = createRagSteps({
+      embedder: {
+        async embed() {
+          return [[1, 0]];
+        },
+      },
+      getSearchRepository: () => ({
+        async searchVector() {
+          return [{ ...BUDGET_CHUNK, score: 0.65 }];
+        },
+        async searchKeyword() {
+          return [];
+        },
+      }),
+      languageModel: {
+        async generate(input) {
+          generatePrompts.push(input.prompt);
+          if (generatePrompts.length === 1) {
+            return { text: FALLBACK_REPLY, tokens: 12 };
+          }
+          return {
+            text: "Any purchase above 200,000 VND needs treasurer approval first [1].",
+            tokens: 20,
+          };
+        },
+      },
+      rewriteModel: {
+        async generate(input) {
+          rewriteCalls.push(input.prompt);
+          return { text: "Mua đồ 350,000 VND có cần thủ quỹ ký duyệt trước không?", tokens: 20 };
+        },
+      },
+    });
+
+    const ctx = await runPipeline(
+      {
+        question: "e mua do 350k r thi tu tra xong xin lai dc k ae",
+        history: [],
+        session: MEMBER_SESSION,
+      },
+      steps,
+    );
+
+    expect(ctx.outcome).toBe("answered");
+    expect(ctx.rewritten).toBe("Mua đồ 350,000 VND có cần thủ quỹ ký duyệt trước không?");
+    expect(ctx.informalRewriteMs).toBeGreaterThanOrEqual(0);
+    expect(ctx.citations).toHaveLength(1);
+    expect(rewriteCalls).toHaveLength(1);
+    expect(generatePrompts).toHaveLength(2);
+  });
+
+  it("AC3: falls back cleanly when retry generation throws after a first-pass refusal", async () => {
+    let generateCalls = 0;
+    const steps = createRagSteps({
+      embedder: {
+        async embed() {
+          return [[1, 0]];
+        },
+      },
+      getSearchRepository: () => ({
+        async searchVector() {
+          return [{ ...BUDGET_CHUNK, score: 0.65 }];
+        },
+        async searchKeyword() {
+          return [];
+        },
+      }),
+      languageModel: {
+        async generate() {
+          generateCalls += 1;
+          if (generateCalls === 1) {
+            return { text: FALLBACK_REPLY, tokens: 12 };
+          }
+          throw new Error("transient retry failure");
+        },
+      },
+      rewriteModel: {
+        async generate() {
+          return { text: "Quy trình xin hoàn tiền là gì?", tokens: 15 };
+        },
+      },
+    });
+
+    const ctx = await runPipeline(
+      { question: "xin tien lai sao z", history: [], session: MEMBER_SESSION },
+      steps,
+    );
+
+    expect(ctx.outcome).toBe("not_available");
+    expect(ctx.answer).toBe(FALLBACK_REPLY);
+    expect(ctx.citations).toEqual([]);
+    expect(generateCalls).toBe(2);
+  });
+
+  it("AC6: records informalRewriteMs even when the rewriter returns unchanged text", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const steps = createRagSteps({
+      embedder: {
+        async embed() {
+          return [[1, 0]];
+        },
+      },
+      getSearchRepository: () => ({
+        async searchVector() {
+          return [{ ...BUDGET_CHUNK, score: 0.65 }];
+        },
+        async searchKeyword() {
+          return [];
+        },
+      }),
+      languageModel: {
+        async generate() {
+          return { text: FALLBACK_REPLY, tokens: 12 };
+        },
+      },
+      rewriteModel: {
+        async generate() {
+          return { text: "Who won the 2018 World Cup?", tokens: 10 };
+        },
+      },
+    });
+
+    const ctx = await runPipeline(
+      { question: "Who won the 2018 World Cup?", history: [], session: MEMBER_SESSION },
+      steps,
+    );
+
+    expect(ctx.outcome).toBe("not_available");
+    expect(ctx.rewritten).toBeUndefined();
+    expect(typeof ctx.informalRewriteMs).toBe("number");
+    expect(ctx.informalRewriteMs).toBeGreaterThanOrEqual(0);
+    warnSpy.mockRestore();
+  });
 });

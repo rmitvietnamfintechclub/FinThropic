@@ -5,6 +5,13 @@ import { FALLBACK_REPLY } from "../../constants/chat.constants";
 import { citationsForText } from "../citations";
 import { buildPrompt, SYSTEM_PROMPT } from "../prompt";
 import type { RagContext, RagStep } from "../types";
+import { canAttemptInformalRewrite } from "./rewriteInformal.step";
+
+export interface InformalFallbackRetryResult {
+  ctx: RagContext;
+  /** True when the rewritten search produced at least one chunk above RELEVANCE_THRESHOLD. */
+  shouldGenerate: boolean;
+}
 
 /**
  * Ask the model to answer only from the retrieved chunks, with numbered citations.
@@ -17,7 +24,7 @@ import type { RagContext, RagStep } from "../types";
  */
 export function createGenerateStep(
   model: LanguageModel,
-  options?: { onFallback?: (ctx: RagContext) => Promise<RagContext | null> },
+  options?: { onFallback?: (ctx: RagContext) => Promise<InformalFallbackRetryResult> },
 ): RagStep {
   return {
     name: "generate",
@@ -28,9 +35,12 @@ export function createGenerateStep(
         throw new ProviderError("failure", "language model returned no text");
       }
       if (isFallback(text)) {
-        if (options?.onFallback && ctx.rewritten === undefined && !ctx.informalRewriteAttempted) {
-          const retried = await options.onFallback({ ...ctx, informalRewriteAttempted: true });
-          if (retried) {
+        if (options?.onFallback && canAttemptInformalRewrite(ctx)) {
+          const { ctx: retried, shouldGenerate } = await options.onFallback({
+            ...ctx,
+            informalRewriteAttempted: true,
+          });
+          if (shouldGenerate) {
             try {
               const retryPrompt = buildPrompt(
                 retried.rewritten ?? retried.question,
@@ -51,8 +61,8 @@ export function createGenerateStep(
             } catch {
               // Retry generation failure must not turn an already-completed turn into a 503 (#416 AC3).
             }
-            return { ...retried, answer: FALLBACK_REPLY, citations: [], outcome: "not_available" };
           }
+          return { ...retried, answer: FALLBACK_REPLY, citations: [], outcome: "not_available" };
         }
         return { ...ctx, answer: FALLBACK_REPLY, citations: [], outcome: "not_available" };
       }

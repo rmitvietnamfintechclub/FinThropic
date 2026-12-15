@@ -3,7 +3,23 @@ import type { LanguageModel } from "@/server/ai/ports";
 import { logger } from "@/server/utils/logger";
 import { REWRITE_TIMEOUT_MS } from "../../constants/chat.constants";
 import { escapeMarkup } from "../prompt";
+import type { RagContext } from "../types";
 import { type FallbackReason, validateRewriteOutput, withTimeout } from "./rewriteFollowUp.step";
+
+/**
+ * Only unrewritten first questions (no non-empty conversation history and no prior attempt) may
+ * trigger informal rewriting (#416), so a follow-up owned by `rewriteFollowUp` never pays for a
+ * second rewrite call even when `rewriteFollowUp` timed out or fell back.
+ */
+export function canAttemptInformalRewrite(
+  ctx: Pick<RagContext, "history" | "rewritten" | "informalRewriteAttempted">,
+): boolean {
+  return (
+    ctx.rewritten === undefined &&
+    !ctx.informalRewriteAttempted &&
+    ctx.history.every((turn) => turn.text.trim() === "")
+  );
+}
 
 export const INFORMAL_REWRITE_SYSTEM_PROMPT = `Rewrite an informal chat question from a member of a student club into a clear, formal standalone question for searching club documents (handbook, policies, finance, refunds, events, operations). Do not answer it.
 

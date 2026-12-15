@@ -1,6 +1,7 @@
 import "server-only";
 import { FALLBACK_REPLY, RELEVANCE_THRESHOLD } from "../../constants/chat.constants";
 import type { RagContext, RagStep } from "../types";
+import { canAttemptInformalRewrite } from "./rewriteInformal.step";
 
 export function hasRelevantVectorMatch(ctx: RagContext): boolean {
   // Check the full vector candidate list when search ran (#85/#84) so shared keyword hits cannot push
@@ -24,12 +25,7 @@ export function createThresholdStep(onMiss?: (ctx: RagContext) => Promise<RagCon
       if (hasRelevantVectorMatch(ctx)) return ctx;
 
       const candidates = ctx.vectorMatches ?? ctx.chunks;
-      if (
-        onMiss &&
-        ctx.rewritten === undefined &&
-        !ctx.informalRewriteAttempted &&
-        candidates.length > 0
-      ) {
+      if (onMiss && canAttemptInformalRewrite(ctx) && candidates.length > 0) {
         const retried = await onMiss({ ...ctx, informalRewriteAttempted: true });
         if (hasRelevantVectorMatch(retried)) return retried;
         return { ...retried, outcome: "not_available", answer: FALLBACK_REPLY };

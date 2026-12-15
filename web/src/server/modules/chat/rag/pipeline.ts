@@ -119,7 +119,7 @@ export const defaultSteps: RagStep[] = createRagSteps({
 });
 
 export async function runPipeline(
-  input: Pick<RagContext, "question" | "history" | "session">,
+  input: Pick<RagContext, "question" | "history" | "session" | "onDelta" | "signal">,
   steps: RagStep[] = defaultSteps,
 ): Promise<RagContext> {
   let ctx: RagContext = { ...input, chunks: [], citations: [], timings: {} };

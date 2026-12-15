@@ -2,22 +2,30 @@ import "server-only";
 import { gatewayEmbedder, gatewayLanguageModel } from "@/server/ai/adapters/gateway";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
 import { createSearchRepository, type SearchRepository } from "@/server/modules/documents";
+import { logger } from "@/server/utils/logger";
 import { checkCitationsStep } from "./steps/checkCitations.step";
 import { createEmbedQuestionStep } from "./steps/embedQuestion.step";
 import { createGenerateStep } from "./steps/generate.step";
 import { mergeRrfStep } from "./steps/mergeRrf.step";
 import { rerankStep } from "./steps/rerank.step";
 import { createRewriteFollowUpStep } from "./steps/rewriteFollowUp.step";
+import { rewriteInformalQuestion } from "./steps/rewriteInformal.step";
 import { createSearchStep } from "./steps/search.step";
 import { sessionStep } from "./steps/session.step";
 import { streamStep } from "./steps/stream.step";
-import { thresholdStep } from "./steps/threshold.step";
+import { createThresholdStep, hasRelevantVectorMatch } from "./steps/threshold.step";
 import type { RagContext, RagStep } from "./types";
 
 export interface RagPipelineDeps {
   embedder: Embedder;
   getSearchRepository: (ctx: RagContext) => SearchRepository;
   languageModel: LanguageModel;
+  /** Optional dedicated rewrite model (defaults to `languageModel`, used by eval to separate rewrite calls). */
+  rewriteModel?: LanguageModel;
+  /** Rewrite an informal first question once on threshold miss or generate refusal (#416, default true). */
+  rewriteOnMiss?: boolean;
+  /** Optional timeout override in ms for rewrite calls (defaults to `REWRITE_TIMEOUT_MS`). */
+  rewriteTimeoutMs?: number;
 }
 
 function searchRepositoryForContext(ctx: RagContext): SearchRepository {
@@ -26,15 +34,73 @@ function searchRepositoryForContext(ctx: RagContext): SearchRepository {
 
 /** Build the Appendix G answering steps with caller-supplied AI and repository ports. */
 export function createRagSteps(deps: RagPipelineDeps): RagStep[] {
+  const rewriteModel = deps.rewriteModel ?? deps.languageModel;
+  const rewriteOnMiss = deps.rewriteOnMiss ?? true;
+  const embedQuestionStep = createEmbedQuestionStep(deps.embedder);
+  const searchStep = createSearchStep(deps.getSearchRepository);
+
+  const retryRetrieval = async (ctx: RagContext): Promise<RagContext | null> => {
+    const started = performance.now();
+    const rewritten = await rewriteInformalQuestion(ctx.question, rewriteModel, {
+      timeoutMs: deps.rewriteTimeoutMs,
+    });
+    const informalRewriteMs = Math.round(performance.now() - started);
+    if (rewritten === null) {
+      return null;
+    }
+
+    try {
+      let retried: RagContext = {
+        ...ctx,
+        rewritten,
+        informalRewriteMs,
+        questionEmbedding: undefined,
+        vectorMatches: undefined,
+        keywordMatches: undefined,
+        chunks: [],
+      };
+      retried = await embedQuestionStep.run(retried);
+      retried = await searchStep.run(retried);
+      retried = await mergeRrfStep.run(retried);
+      retried = await rerankStep.run(retried);
+      return retried;
+    } catch (error) {
+      logger.warn("chat.rewrite_informal_retry_failed", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        questionLength: ctx.question.length,
+        rewrittenLength: rewritten.length,
+      });
+      return null;
+    }
+  };
+
   return [
     sessionStep,
-    createRewriteFollowUpStep(deps.languageModel),
-    createEmbedQuestionStep(deps.embedder),
-    createSearchStep(deps.getSearchRepository),
+    createRewriteFollowUpStep(rewriteModel, { timeoutMs: deps.rewriteTimeoutMs }),
+    embedQuestionStep,
+    searchStep,
     mergeRrfStep,
     rerankStep,
-    thresholdStep,
-    createGenerateStep(deps.languageModel),
+    createThresholdStep(
+      rewriteOnMiss
+        ? async (ctx) => {
+            const retried = await retryRetrieval(ctx);
+            return retried ?? ctx;
+          }
+        : undefined,
+    ),
+    createGenerateStep(
+      deps.languageModel,
+      rewriteOnMiss
+        ? {
+            onFallback: async (ctx) => {
+              const retried = await retryRetrieval(ctx);
+              if (!retried || !hasRelevantVectorMatch(retried)) return null;
+              return retried;
+            },
+          }
+        : undefined,
+    ),
     checkCitationsStep,
     streamStep,
   ];

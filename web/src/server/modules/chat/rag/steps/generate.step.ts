@@ -9,10 +9,16 @@ import type { RagContext, RagStep } from "../types";
 /**
  * Ask the model to answer only from the retrieved chunks, with numbered citations.
  * A provider failure or timeout surfaces as ProviderError (a service error), never as the fallback reply.
+ * When `onFallback` is supplied (#416) and an unrewritten first question receives the fallback
+ * reply, retries retrieval and generation once with a rewritten standalone query; retry errors fall
+ * back safely instead of throwing.
  *
- * Owner: AI/RAG 3 while AI/RAG 1 is away until 14/12. PBI-004.
+ * Owner: AI/RAG 3 while AI/RAG 1 is away until 14/12. PBI-004, PBI-052.
  */
-export function createGenerateStep(model: LanguageModel): RagStep {
+export function createGenerateStep(
+  model: LanguageModel,
+  options?: { onFallback?: (ctx: RagContext) => Promise<RagContext | null> },
+): RagStep {
   return {
     name: "generate",
     async run(ctx: RagContext): Promise<RagContext> {
@@ -22,6 +28,32 @@ export function createGenerateStep(model: LanguageModel): RagStep {
         throw new ProviderError("failure", "language model returned no text");
       }
       if (isFallback(text)) {
+        if (options?.onFallback && ctx.rewritten === undefined && !ctx.informalRewriteAttempted) {
+          const retried = await options.onFallback({ ...ctx, informalRewriteAttempted: true });
+          if (retried) {
+            try {
+              const retryPrompt = buildPrompt(
+                retried.rewritten ?? retried.question,
+                retried.chunks,
+              );
+              const { text: retryText } = await callModel(model, {
+                system: SYSTEM_PROMPT,
+                prompt: retryPrompt,
+              });
+              if (retryText.trim() !== "" && !isFallback(retryText)) {
+                return {
+                  ...retried,
+                  answer: retryText,
+                  citations: citationsForText(retryText, retried.chunks),
+                  outcome: "answered",
+                };
+              }
+            } catch {
+              // Retry generation failure must not turn an already-completed turn into a 503 (#416 AC3).
+            }
+            return { ...retried, answer: FALLBACK_REPLY, citations: [], outcome: "not_available" };
+          }
+        }
         return { ...ctx, answer: FALLBACK_REPLY, citations: [], outcome: "not_available" };
       }
       return {

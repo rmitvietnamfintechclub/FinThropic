@@ -166,6 +166,31 @@ Measured on 3 Dec 2026 with `python scripts/measure-limits.py fixtures/public`:
 
 What one chunk costs in the database: the vector is 4 x 768 + 8 = 3,080 bytes; with the text, the two search columns, the indexes and the row, a full-size chunk (300 tokens, about 1,290 bytes of text) measured 13,976 bytes on Postgres 17 with the tables of `supabase/migrations/`. So 500 MB holds about 37,500 full-size chunks, and 18,000 chunks take about 240 MB (48%), of which 53 MB is vectors. The fixture chunks are shorter (about 6.3 KB each). The script does not count the schema, Auth and Storage tables every project already has; the Supabase dashboard shows the real database size. Re-measure the factors in the script if the `chunks` table, its indexes or the chunk size change.
 
+## Load the listed Drive files
+
+`scripts/load-drive-files.py` (#387) loads the rows of the file list into the `documents` bucket and table, with the level from the `Level` column. Run it from the repository root with `ingest/requirements.txt` installed:
+
+The test project holds **synthetic files only**. Use a synthetic CSV with files from `fixtures/public/` for a test upload. Real club files go to **production only**, with the Project Leader or Backend 1 running the upload. Never use a production key for a local dry run.
+
+1. Download the listed Drive folders into `fixtures/private/drive/` and export the three CSVs to `fixtures/private/file-list/` (both git-ignored). Keep the folder names, including year folders. For a single tab you can point `--drive` at the downloaded folder itself. Export Google Docs as DOCX. The loader ignores blank and note-only rows and refuses the `Unreadable` and `Require access` tabs.
+2. Run the offline check below. Review the counts per level and type and every reason in `fixtures/private/load-drive-files/results-*.csv`. A missing or invalid level on a file row blocks the entire upload. Ask the Project Leader to correct the sheet.
+3. After #395 deploys, the production operator sets `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `ADMIN_PROFILE_ID` in their environment, verifies the project and admin, and runs the second command. One operator uses one manifest. Preserve it across runs.
+
+```sh
+set -- fixtures/private/file-list/Files.csv fixtures/private/file-list/Member.csv 'fixtures/private/file-list/Social content.csv'
+python scripts/load-drive-files.py --drive fixtures/private/drive --dry-run "$@"
+# Production operator only, after reviewing the dry run
+python scripts/load-drive-files.py --drive fixtures/private/drive --owner "${ADMIN_PROFILE_ID:?}" "$@"
+```
+
+Check five EBMB and five Member rows against the sheet. Run the same upload again with the same manifest and verify zero new files. After indexing, verify an EBMB-only question gets no information as a Member and cites the right file as EBMB.
+
+To keep within the free plan, the script loads identical files at the same level once and rewrites each PDF over `--compress-pdf-over` MB (default 5) with Ghostscript (`gs`, `brew install ghostscript`). It uploads the smaller copy only when pymupdf reads the same text on every page. A file still over 20 MB is not loaded. The dry run compresses too, so its storage figures are real. Uploads run 4 at a time (`--concurrency`), and `--json <file>` saves the metrics printed at the end.
+
+To benchmark on the test project, load only synthetic files into their own manifest, then delete them: `--sample 20 --manifest fixtures/private/load-drive-files/sample.json`, then `--undo fixtures/private/load-drive-files/sample.json` with the same keys. Keep the same inputs and order on a retry so the sample stays fixed.
+
+Each file gets a `documents` row with status `uploading` and goes to `<documentId>/<file name>` in the bucket. The key uses an ASCII copy of the name because Storage refuses accents and brackets in keys; the table keeps the real name. Files stay in `uploading` until the worker trigger (#129) exists. A re-run skips a file already loaded with the same folder, name and content. It finds them in `fixtures/private/load-drive-files/manifest-<project host>.json`, one per project, so keep that file. A file whose content or level changed since it was loaded goes on the problem list, and you replace it by hand.
+
 ## Access
 
 - Vercel: the club team owns the project. Members get access through the team, never through a shared password.

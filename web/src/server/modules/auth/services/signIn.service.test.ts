@@ -30,7 +30,7 @@ function setup(options: Options = {}) {
       calls.profile.push({ token, userId });
       if (options.profile instanceof Error) throw options.profile;
       return options.profile === undefined
-        ? { userId: "u1", role: "member", status: "active" }
+        ? { userId: "u1", role: "member", status: "active", consentAt: null }
         : options.profile;
     },
   };
@@ -42,7 +42,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("DefaultSignInService.signIn", () => {
   it("signs in an active account and returns its role, reading the profile with the new token", async () => {
     const { service, calls } = setup({
-      profile: { userId: "u1", role: "admin", status: "active" },
+      profile: { userId: "u1", role: "admin", status: "active", consentAt: null },
     });
     await expect(service.signIn(cookies, credentials)).resolves.toEqual({
       kind: "signed_in",
@@ -61,7 +61,7 @@ describe("DefaultSignInService.signIn", () => {
 
   it("says deactivated after a right password, and ends the new session", async () => {
     const { service, calls } = setup({
-      profile: { userId: "u1", role: "member", status: "deactivated" },
+      profile: { userId: "u1", role: "member", status: "deactivated", consentAt: null },
     });
     await expect(service.signIn(cookies, credentials)).resolves.toEqual({ kind: "deactivated" });
     expect(calls.signOut).toBe(1);
@@ -69,7 +69,10 @@ describe("DefaultSignInService.signIn", () => {
 
   it.each([
     ["no profile (a self sign-up)", null],
-    ["a role the app does not know", { userId: "u1", role: "superuser", status: "active" }],
+    [
+      "a role the app does not know",
+      { userId: "u1", role: "superuser", status: "active", consentAt: null },
+    ],
   ])(
     "refuses an account with %s, like a wrong password, and ends the session",
     async (_case, profile) => {
@@ -88,7 +91,7 @@ describe("DefaultSignInService.signIn", () => {
   it("still answers when ending the refused session fails, and logs it", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { service } = setup({
-      profile: { userId: "u1", role: "member", status: "deactivated" },
+      profile: { userId: "u1", role: "member", status: "deactivated", consentAt: null },
       signOutError: new Error("sign-out failed: fetch failed"),
     });
     await expect(service.signIn(cookies, credentials)).resolves.toEqual({ kind: "deactivated" });

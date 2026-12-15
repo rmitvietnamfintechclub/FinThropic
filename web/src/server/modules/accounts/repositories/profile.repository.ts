@@ -17,12 +17,18 @@ export class SupabaseProfileRepository implements ProfileRepository {
   async findOwn(accessToken: string, userId: string): Promise<StoredProfile | null> {
     const { data, error } = await this.clientFor(accessToken)
       .from("profiles")
-      .select("user_id, role, status")
+      // consent_at comes in the same read, so the consent check (#108) costs no extra query.
+      .select("user_id, role, status, consent_at")
       .eq("user_id", userId)
       // No row is a normal answer (an auth user without a profile), not an error.
       .maybeSingle();
     if (error) throw new Error(`profiles read failed: ${error.message}`);
     if (!data) return null;
-    return { userId: data.user_id, role: data.role, status: data.status };
+    return {
+      userId: data.user_id,
+      role: data.role,
+      status: data.status,
+      consentAt: data.consent_at,
+    };
   }
 }

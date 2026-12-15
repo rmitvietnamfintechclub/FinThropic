@@ -7,13 +7,19 @@ export type Role = "member" | "ebmb" | "admin";
  * The route group a page belongs to (#126): `guest` is `/sign-in`, `member` is `/chat` and
  * `/consent`, `admin` is `/admin/*`.
  */
-export type PageArea = "guest" | "member" | "admin";
+export type PageArea = "guest" | "member" | "admin" | "consent";
 
 export interface Session {
   userId: string;
   role: Role;
   /** The caller's access token, for createUserClient(token) so Row Level Security applies (#110). Never log it. */
   accessToken: string;
+  /**
+   * When the person accepted the privacy notice; null until they do (#108). getSession always sets it.
+   * Optional only so that code building a session by hand (tests, the eval runner) needn't; a
+   * missing value counts as not accepted, so the consent check fails closed.
+   */
+  consentAt?: string | null;
 }
 
 /**

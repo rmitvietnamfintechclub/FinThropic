@@ -12,20 +12,30 @@ class ReconcileError(RepositoryError):
     """A production operator must reconcile access before the next run."""
 
 
+class AdminError(RepositoryError):
+    """No unambiguous active owner was found."""
+
+
 class DriveIndex(SupabaseDocumentWriter):
     def __init__(self, owner: str):
         super().__init__()
-        self.owner = str(UUID(owner))
+        try:
+            self.configured_owner = str(UUID(owner)) if owner else None
+        except ValueError as exc:
+            raise AdminError from exc
+        self.owner: str | None = None
 
     def inventory(self, levels: dict[str, str]) -> dict[str, dict[str, Any]]:
-        admin = self._request(
+        self.owner = None
+        selected = f"&user_id=eq.{self.configured_owner}" if self.configured_owner else ""
+        admins = self._request(
             "GET",
-            f"/rest/v1/profiles?user_id=eq.{self.owner}"
-            "&role=eq.admin&status=eq.active&select=user_id",
+            "/rest/v1/profiles?role=eq.admin&status=eq.active&select=user_id&limit=2" + selected,
             {},
         )
-        if not admin:
-            raise RepositoryError("active admin required")
+        if len(admins) != 1:
+            raise AdminError
+        self.owner = str(UUID(admins[0]["user_id"]))
         rows: dict[str, dict[str, Any]] = {}
         while True:
             page = self._request(
@@ -46,6 +56,8 @@ class DriveIndex(SupabaseDocumentWriter):
                 rows[key] = row
 
     def create(self, key: str, name: str, kind: str, level: str) -> None:
+        if not self.owner:
+            raise AdminError
         self._request(
             "POST",
             "/rest/v1/documents",

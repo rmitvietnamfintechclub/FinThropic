@@ -8,7 +8,9 @@ The Project Leader or Backend 1 configures the environment. Keep required review
 
 1. Enable the Google Sheets and Drive APIs for a dedicated reader service account. Share only the approved list and approved source files with that account as Viewer. Restrict sheet editing to trusted approvers.
 2. Add environment secrets `DRIVE_READER_JSON` (the complete service account JSON) and `DRIVE_SHEET_ID` (the ID of the file-list spreadsheet). Preview uses only these credentials.
-3. For indexing, confirm the existing production `SUPABASE_PROJECT_ID`. Set `SUPABASE_SECRET_KEY`, `ADMIN_PROFILE_ID` (active admin UUID) and `GEMINI_PAID_API_KEY`. Set the environment **variable** `DRIVE_INDEX_MAX_CENTS` to the approved maximum per dispatch in whole US cents. Leave it unset to disable indexing.
+3. For indexing, confirm that `SUPABASE_PROJECT_ID` and `SUPABASE_SECRET_KEY` belong to the same production project. Reuse the existing [server key](https://supabase.com/docs/guides/getting-started/api-keys) (`sb_secret_…` or legacy `service_role`). The importer receives neither the deployment access token nor the database password. Verify that `GEMINI_PAID_API_KEY` belongs to the approved billing project. Secret names alone cannot establish either project identity.
+4. Leave `ADMIN_PROFILE_ID` unset if the project has exactly one active admin. Otherwise set this optional environment secret to the intended active admin's user UUID. An invalid or inactive selection, no active admins or an ambiguous choice stops indexing before file downloads, writes or embedding requests. Preview needs no admin.
+5. Set the environment **variable** `DRIVE_INDEX_MAX_CENTS` to the approved maximum per dispatch in whole US cents. Leave it unset to disable indexing.
 
 ## Preview and approve
 

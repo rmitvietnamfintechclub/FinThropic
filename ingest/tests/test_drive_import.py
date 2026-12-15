@@ -167,6 +167,8 @@ class Database:
         self, method: str, url: str, body: dict[str, Any], headers: dict[str, str]
     ) -> tuple[int, Any]:
         assert url.startswith("https://test.supabase.co/rest/v1/")
+        if headers["apikey"] == "test":
+            assert headers["Authorization"] == "Bearer test"
         if method == "GET":
             if "profiles?" in url:
                 assert "role=eq.admin" in url
@@ -348,3 +350,70 @@ def test_wrong_drive_type_never_reaches_embedder(index: tuple[DriveIndex, Databa
     job.execute(SHEET)
     assert job.stats["failed"] == 1
     assert google.downloads == db.writes == budget.reserved == 0
+
+
+@pytest.mark.parametrize(
+    ("admins", "configured", "accepted"),
+    [
+        ([OWNER], "", True),
+        ([OWNER], "invalid", False),
+        ([], "", False),
+        ([OWNER, "22222222-2222-4222-8222-222222222222"], "", False),
+        ([OWNER, "22222222-2222-4222-8222-222222222222"], OWNER, True),
+        ([OWNER], "22222222-2222-4222-8222-222222222222", False),
+    ],
+)
+def test_admin_selection(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    admins: list[str],
+    configured: str,
+    accepted: bool,
+) -> None:
+    fake = FakeDrive()
+    db = Database()
+    summary = tmp_path / "summary.md"
+    for key, value in {
+        "GITHUB_STEP_SUMMARY": str(summary),
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_REF": "refs/heads/main",
+        "DRIVE_SHEET_ID": SHEET,
+        "IMPORT_MODE": "index",
+        "RUN_CENTS": "1",
+        "MAX_CENTS": "1",
+        "SUPABASE_PROJECT_ID": "test",
+        "SUPABASE_SECRET_KEY": "sb_secret_synthetic",
+        "ADMIN_PROFILE_ID": configured,
+        "GEMINI_PAID_API_KEY": "test",
+    }.items():
+        monkeypatch.setenv(key, value)
+
+    def request(
+        method: str, url: str, body: dict[str, Any], headers: dict[str, str]
+    ) -> tuple[int, Any]:
+        assert headers["apikey"] == "sb_secret_synthetic"
+        assert "Authorization" not in headers
+        if "profiles?" in url:
+            params = httpx.URL(url).params
+            assert params["role"] == "eq.admin"
+            assert params["status"] == "eq.active"
+            assert params["limit"] == "2"
+            match = params.get("user_id")
+            return 200, [{"user_id": uid} for uid in admins if not match or match == "eq." + uid]
+        return db.request(method, url, body, headers)
+
+    monkeypatch.setattr("repositories.documents._httpx_transport", request)
+    monkeypatch.setattr(app, "credentials", lambda: fake.drive.reader)
+    monkeypatch.setattr(app, "Drive", lambda client, reader: fake.drive)
+    monkeypatch.setattr(app, "Budget", lambda cents: Budget(cents, embed))
+    monkeypatch.setattr("logging.disable", lambda *_: None)
+    assert app.main() == (0 if accepted else 1)
+    report = summary.read_text()
+    assert OWNER not in report
+    assert "sb_secret" not in report
+    if accepted:
+        assert db.row["owner"] == OWNER
+        assert db.row["status"] == "ready"
+    else:
+        assert "ADMIN_PROFILE_ID" in report
+        assert db.writes == fake.downloads == 0

@@ -21,7 +21,7 @@ from drive_import.budget import MAX_NANODOLLARS, Budget, BudgetError
 from drive_import.source import Drive, Source, credentials
 from models.chunk import Context
 from pipeline import run
-from repositories.drive_index import DriveIndex, ReconcileError
+from repositories.drive_index import AdminError, DriveIndex, ReconcileError
 from steps.chunk import ChunkStep
 from steps.dedupe import DedupeStep
 from steps.embed import EmbedStep
@@ -205,13 +205,15 @@ def main() -> int:
                 raise ValueError("hosted production project required")
             os.environ["SUPABASE_URL"] = f"https://{project}.supabase.co"
             require_env("SUPABASE_SECRET_KEY")
-            index = DriveIndex(require_env("ADMIN_PROFILE_ID"))
+            index = DriveIndex(os.getenv("ADMIN_PROFILE_ID", ""))
         with httpx.Client(timeout=90, transport=httpx.HTTPTransport(retries=2)) as client:
             job = Importer(Drive(client, credentials()), index, budget)
             stage = "file list, permissions or database preflight"
             job.execute(require_env("DRIVE_SHEET_ID"))
             status = int(bool(job.failures or job.stats["budget_stops"]))
             stage = "file processing or budget"
+    except AdminError:
+        stage = "ADMIN_PROFILE_ID must select one active admin when there is no unique default"
     except ReconcileError:
         stage = "removed Drive sources or changed levels. Reconcile them before retrying"
     except Exception as exc:

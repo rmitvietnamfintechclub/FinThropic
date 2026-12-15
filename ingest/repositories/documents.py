@@ -194,9 +194,11 @@ class SupabaseDocumentWriter:
         url, key = self._credentials()
         headers = {
             "apikey": key,
-            "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
         }
+        # Modern Supabase secret keys are opaque. Only legacy service-role JWTs use Bearer.
+        if not key.startswith("sb_secret_"):
+            headers["Authorization"] = f"Bearer {key}"
         if prefer is not None:
             headers["Prefer"] = prefer
         status, response = self._transport(method, f"{url}{path}", body, headers)

@@ -1,0 +1,53 @@
+name: Index club Drive
+run-name: Drive ${{ inputs.mode }} (limit ${{ inputs.max_cents }} US cents)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Preview the full list or index changes in production
+        required: true
+        type: choice
+        options: [preview, index]
+        default: preview
+      max_cents:
+        description: Maximum embedding spend in whole US cents for this run (zero disables indexing)
+        type: string
+        required: true
+        default: "0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-drive-index
+  cancel-in-progress: false
+
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ingest/.python-version
+      - run: pip install -r ingest/requirements.txt -r ingest/requirements-drive.txt
+      # Parsers may print private data. Only the allowlisted summary leaves the runner.
+      - name: Read the approved sheet and process sources
+        working-directory: ingest
+        env:
+          IMPORT_MODE: ${{ inputs.mode }}
+          RUN_CENTS: ${{ inputs.max_cents }}
+          MAX_CENTS: ${{ vars.DRIVE_INDEX_MAX_CENTS }}
+          DRIVE_READER_JSON: ${{ secrets.DRIVE_READER_JSON }}
+          DRIVE_SHEET_ID: ${{ secrets.DRIVE_SHEET_ID }}
+          SUPABASE_PROJECT_ID: ${{ inputs.mode == 'index' && secrets.SUPABASE_PROJECT_ID || '' }}
+          SUPABASE_SECRET_KEY: ${{ inputs.mode == 'index' && secrets.SUPABASE_SECRET_KEY || '' }}
+          ADMIN_PROFILE_ID: ${{ inputs.mode == 'index' && secrets.ADMIN_PROFILE_ID || '' }}
+          GEMINI_PAID_API_KEY: ${{ inputs.mode == 'index' && secrets.GEMINI_PAID_API_KEY || '' }}
+        run: python -m drive_import >/dev/null 2>&1

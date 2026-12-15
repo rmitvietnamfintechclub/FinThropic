@@ -41,6 +41,8 @@ def run(
     steps: Sequence[Step] | None = None,
     writer: DocumentWriter | None = None,
     embedding_model: str | None = None,
+    *,
+    force_reindex: bool = False,
 ) -> Context:
     lock_timeout = processing_lock_timeout_seconds()
     active_writer = writer or SupabaseDocumentWriter()
@@ -48,7 +50,8 @@ def run(
     target_model = embedding_model if embedding_model is not None else configured_embedding_model()
     if ctx.content_hash is None:
         ctx.content_hash = sha256_file(ctx.path)
-    if ctx.content_hash is not None:
+    # A changed title alters the enriched embedding input even with identical file bytes.
+    if ctx.content_hash is not None and not force_reindex:
         state = active_writer.get_document_state(ctx.document_id)
         if is_unchanged(
             state,

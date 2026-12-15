@@ -28,7 +28,7 @@ export const documentDtoSchema = z.object({
   owner: z.string().min(1),
   /** Why indexing failed; null unless the status is "failed". */
   error: z.string().nullable(),
-  createdAt: z.iso.datetime(),
+  createdAt: z.iso.datetime({ offset: true }),
   academicYear: z.string().nullable(),
   effectiveDate: z.iso.date().nullable(),
   /** False for an archived version that a newer one replaced. */

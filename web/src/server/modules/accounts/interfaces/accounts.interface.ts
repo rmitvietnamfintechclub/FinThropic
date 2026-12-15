@@ -61,10 +61,8 @@ export interface AccountsService {
 
 export interface ConsentRepository {
   /**
-   * Saves `at` as the person's consent time only if none is saved yet, in one update. Returns `at`,
-   * or null when nothing was written (a time was already saved, or there is no such profile).
+   * Saves `at` as the person's consent time if none is saved yet, and returns the time that is
+   * kept: `at`, or the earlier one. Null when there is no such profile.
    */
-  saveFirst(userId: string, at: string): Promise<string | null>;
-  /** The saved consent time; null when there is none, or no such profile. */
-  find(userId: string): Promise<string | null>;
+  recordFirst(userId: string, at: string): Promise<string | null>;
 }

@@ -7,7 +7,7 @@ export type Role = "member" | "ebmb" | "admin";
  * The route group a page belongs to (#126): `guest` is `/sign-in`, `member` is `/chat` and
  * `/consent`, `admin` is `/admin/*`.
  */
-export type PageArea = "guest" | "member" | "admin";
+export type PageArea = "guest" | "member" | "admin" | "consent";
 
 export interface Session {
   userId: string;

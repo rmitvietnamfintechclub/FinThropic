@@ -12,13 +12,11 @@ export class DefaultConsentService implements Pick<AccountsService, "recordConse
   ) {}
 
   async recordConsent(userId: string): Promise<string> {
-    const saved = await this.consents.saveFirst(userId, this.now().toISOString());
-    if (saved) return saved;
-    // Nothing written: the person had already accepted, so answer with that first time.
-    const earlier = await this.consents.find(userId);
-    // No time and no row: the profile vanished between withAuth and here (deleted mid-request). A
-    // 500 is right; there is no one to record consent for.
-    if (!earlier) throw new Error("consent not saved: no profile for this user");
-    return earlier;
+    // An earlier acceptance wins: the database keeps the first time and returns it (record_consent).
+    const kept = await this.consents.recordFirst(userId, this.now().toISOString());
+    // No profile: it vanished between withAuth and here (deleted mid-request). A 500 is right; there
+    // is no one to record consent for.
+    if (!kept) throw new Error("consent not saved: no profile for this user");
+    return kept;
   }
 }

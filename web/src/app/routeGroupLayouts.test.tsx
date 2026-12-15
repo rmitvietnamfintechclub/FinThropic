@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as AuthModule from "@/server/modules/auth";
 import type { Role, Session } from "@/server/modules/auth";
 import AdminAreaLayout from "./(admin)/layout";
+import ConsentAreaLayout from "./(consent)/layout";
 import GuestAreaLayout from "./(guest)/layout";
 import MemberAreaLayout from "./(member)/layout";
 
-// The three route-group layouts of #126, run through the real guard and the real page rules. Only
+// The route-group layouts of #126 and #108, run through the real guard and the real page rules. Only
 // Next.js (headers, redirect), the session lookup and the mock switch are faked.
 
 const fakes = vi.hoisted(() => ({
@@ -23,8 +24,9 @@ vi.mock("@/server/modules/auth", async (importOriginal) => ({
   authService: { getSession: async () => fakes.session },
 }));
 
-const signedInAs = (role: Role | null) => {
-  fakes.session = role ? { userId: "u1", role, accessToken: "tok" } : null;
+/** Signed in as `role`, having accepted the privacy notice unless `consentAt` says otherwise. */
+const signedInAs = (role: Role | null, consentAt: string | null = "2026-12-09T06:50:35.123Z") => {
+  fakes.session = role ? { userId: "u1", role, accessToken: "tok", consentAt } : null;
 };
 const page: ReactNode = <p>the page</p>;
 
@@ -70,5 +72,29 @@ describe("route-group layouts (#126)", () => {
     await expect(GuestAreaLayout({ children: page })).rejects.toThrow("NEXT_REDIRECT /chat");
     signedInAs("admin");
     await expect(GuestAreaLayout({ children: page })).rejects.toThrow("NEXT_REDIRECT /admin");
+  });
+});
+
+describe("the privacy notice comes first (#108)", () => {
+  it.each(["member", "ebmb", "admin"] as const)(
+    "a %s who has not accepted is sent from the chat, the admin area and sign-in to /consent",
+    async (role) => {
+      signedInAs(role, null);
+      await expect(MemberAreaLayout({ children: page })).rejects.toThrow("NEXT_REDIRECT /consent");
+      await expect(AdminAreaLayout({ children: page })).rejects.toThrow("NEXT_REDIRECT /consent");
+      await expect(GuestAreaLayout({ children: page })).rejects.toThrow("NEXT_REDIRECT /consent");
+      await expect(ConsentAreaLayout({ children: page })).resolves.toBe(page);
+    },
+  );
+
+  it("a guest who opens /consent is sent to sign-in", async () => {
+    await expect(ConsentAreaLayout({ children: page })).rejects.toThrow("NEXT_REDIRECT /sign-in");
+  });
+
+  it("someone who already accepted is not shown the notice again", async () => {
+    signedInAs("member");
+    await expect(ConsentAreaLayout({ children: page })).rejects.toThrow("NEXT_REDIRECT /chat");
+    signedInAs("admin");
+    await expect(ConsentAreaLayout({ children: page })).rejects.toThrow("NEXT_REDIRECT /admin");
   });
 });

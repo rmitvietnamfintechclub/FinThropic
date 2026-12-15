@@ -8,8 +8,8 @@ import type { ChatService } from "../interfaces/chat.interface";
 import { readChatRequest } from "../validators/chat.validator";
 
 /**
- * Feature gate checked before auth while POST /api/chat waits for consent (#108) and rate
- * limiting (#107). Off in production by default, so the route answers 404 everywhere else.
+ * Feature gate checked before auth until the club turns the chat on (consent is checked by
+ * withConsent, #108). Off in production by default, so the route answers 404 everywhere else.
  */
 export function withChatEnabled(isEnabled: () => boolean, handler: Handler): Handler {
   return async function handleEnabledGate(request, context) {

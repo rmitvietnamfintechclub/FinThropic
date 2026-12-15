@@ -29,10 +29,11 @@ import { buildPagePolicy, createNonce, CSP_HEADER, NONCE_HEADER } from "@/server
 //    with its own cookie, not a Supabase session, so while it is on, job 2 and the layouts of #126
 //    step aside and this decides. It is off by default and always off in production.
 
-/** The guarded pages and the route group each belongs to, as in app/(member) and app/(admin). */
+/** The guarded pages and the route group each belongs to, as in app/(member), (admin) and (consent). */
 function guardedArea(pathname: string): PageArea | null {
   if (/^\/admin(\/|$)/.test(pathname)) return "admin";
-  if (/^\/(chat(\/|$)|consent$)/.test(pathname)) return "member";
+  if (/^\/chat(\/|$)/.test(pathname)) return "member";
+  if (pathname === "/consent") return "consent";
   return null;
 }
 

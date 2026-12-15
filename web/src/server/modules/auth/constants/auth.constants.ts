@@ -10,6 +10,7 @@ export const PAGE_PATHS = {
   signIn: "/sign-in",
   chat: "/chat",
   admin: "/admin",
+  consent: "/consent",
 } as const;
 
 /**

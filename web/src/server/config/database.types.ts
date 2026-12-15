@@ -380,6 +380,10 @@ export type Database = {
       current_user_level: { Args: Record<PropertyKey, never>; Returns: string };
       immutable_unaccent: { Args: { input: string }; Returns: string };
       keyword_tsquery: { Args: { question: string }; Returns: unknown };
+      record_consent: {
+        Args: { p_at: string; p_user_id: string };
+        Returns: string;
+      };
       replace_document_chunks: {
         Args: {
           p_chunks: Json;

@@ -80,6 +80,8 @@ class FakeDrive:
         self.data = tabs()
         self.version = "1"
         self.downloads = 0
+        self.content: bytes | None = None
+        self.mime = "text/csv"
         self.client = httpx.Client(transport=httpx.MockTransport(self.get))
         self.drive = Drive(self.client, SimpleNamespace(valid=True, token="example"))
 
@@ -94,13 +96,15 @@ class FakeDrive:
                 200,
                 json={
                     "version": self.version,
-                    "mimeType": "text/csv",
+                    "mimeType": self.mime,
                     "sha256Checksum": "testdigest",
                 },
             )
         assert r.url.params["alt"] == "media"
         self.downloads += 1
-        return httpx.Response(200, content=f"Party,Guests\nPrivate,{self.version}\n".encode())
+        return httpx.Response(
+            200, content=self.content or f"Party,Guests\nPrivate,{self.version}\n".encode()
+        )
 
 
 def test_preview_no_writes_or_embeddings(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -291,3 +295,56 @@ def test_failed_embedding_resumes_without_duplicate(index: tuple[DriveIndex, Dat
     app.Importer(google.drive, repo, Budget(10, embed)).execute(SHEET)
     assert db.row["status"] == "ready"
     assert db.row["id"] == key
+
+
+def test_metadata_only_change_needs_no_budget(index: tuple[DriveIndex, Database]) -> None:
+    repo, db = index
+    google = FakeDrive()
+    google.content = b"Party,Guests\nPrivate,1\n"
+    app.Importer(google.drive, repo, Budget(1, embed)).execute(SHEET)
+    previous = db.row["storage_path"]
+    google.version = "2"
+    budget = Budget(1, embed, reserved=32 * MAX_NANODOLLARS)
+    job = app.Importer(google.drive, repo, budget)
+    job.execute(SHEET)
+    assert job.stats["verified"] == 1
+    assert db.row["storage_path"] != previous
+    assert budget.reserved == 32 * MAX_NANODOLLARS
+
+
+def test_member_copy_cannot_bypass_social_validation() -> None:
+    google = FakeDrive()
+    google.data[0]["values"] = [HEADER]
+    google.data[1]["values"].append(
+        ["Ordinary", "DOCX", "https://drive.google.com/file/d/member_file", "Member"]
+    )
+    google.data[2]["values"].append(
+        [
+            "FinTech Club posts, Facebook, 2026",
+            "DOCX",
+            "https://drive.google.com/file/d/social_file",
+            "Member",
+        ]
+    )
+    doc = Document()
+    doc.add_paragraph("Valid member file without the yearly template")
+    buf = io.BytesIO()
+    doc.save(buf)
+    google.content = buf.getvalue()
+    google.mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    job = app.Importer(google.drive, None, None)
+    job.execute(SHEET)
+    assert job.stats["member"] == 1
+    assert job.failures == ["Social content row 3 (ValueError)"]
+
+
+def test_wrong_drive_type_never_reaches_embedder(index: tuple[DriveIndex, Database]) -> None:
+    repo, db = index
+    google = FakeDrive()
+    google.mime = "text/html"
+    google.content = b"<html>\n<body>Not a CSV</body>\n</html>\n"
+    budget = Budget(1, embed)
+    job = app.Importer(google.drive, repo, budget)
+    job.execute(SHEET)
+    assert job.stats["failed"] == 1
+    assert google.downloads == db.writes == budget.reserved == 0

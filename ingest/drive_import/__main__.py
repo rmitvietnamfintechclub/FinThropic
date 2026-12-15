@@ -27,7 +27,7 @@ from steps.dedupe import DedupeStep
 from steps.embed import EmbedStep
 from steps.enrich import EnrichStep
 from steps.parse import ParseStep
-from steps.store import StoreStep
+from steps.store import StoreStep, is_unchanged, sha256_file
 from text_budget import estimate_tokens
 
 MODEL = "google:gemini-embedding-001"
@@ -88,7 +88,7 @@ class Importer:
             try:
                 meta = self.drive.metadata(s)
                 checksum = meta.get("sha256Checksum")
-                duplicate = (s.level, s.kind, checksum)
+                duplicate = (s.tab, s.kind, checksum)
                 if checksum and duplicate in seen and not old:
                     self.stats["duplicates"] += 1
                     continue
@@ -105,7 +105,12 @@ class Importer:
                 else:
                     with tempfile.TemporaryDirectory() as tmp:
                         path = self.drive.download(s, meta, Path(tmp))
-                        self.process(s, path, version, old)
+                        self.process(s, path, old)
+                    if self.index:
+                        count = self.index.verify(s.document_id, s.name, s.kind, s.level, version)
+                        self.stats["ready_chunks"] += count
+                        self.stats["verified"] += 1
+                    self.stats[s.level] += 1
                 seen.add(duplicate)
             except BudgetError:
                 self.stats["budget_stops"] += 1
@@ -116,13 +121,24 @@ class Importer:
                 if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 401:
                     raise
 
-    def process(self, s: Source, path: Path, version: str, old: dict[str, Any] | None) -> None:
+    def process(self, s: Source, path: Path, old: dict[str, Any] | None) -> None:
+        # Metadata changes can bump the Drive version without changing any embedding input.
+        digest = sha256_file(str(path)) if self.index else None
+        if (
+            self.index
+            and old
+            and old["name"] == s.name
+            and is_unchanged(
+                self.index.get_document_state(s.document_id), digest, MODEL, PIPELINE_VERSION
+            )
+        ):
+            return
         ctx = prepare(s, path)
+        ctx.content_hash = digest
         self.stats["source_bytes"] += path.stat().st_size
         self.stats["planned_chunks"] += len(ctx.chunks)
         self.stats["estimated_tokens"] += sum(estimate_tokens(t) for t in ctx.embed_texts)
         if not self.index or not self.budget:
-            self.stats[s.level] += 1
             return
         self.budget.check(len(ctx.chunks))
         if old is None:
@@ -132,14 +148,10 @@ class Importer:
             steps=[EmbedStep(self.embedder), StoreStep(self.index)],
             writer=self.index,
             embedding_model=self.embedder.model,
-            force_reindex=bool(old and old["name"] != s.name),
+            force_reindex=True,  # Already checked content and title above.
         )
         if result.skipped == "processing":
             raise RuntimeError("document busy")
-        count = self.index.verify(s.document_id, s.name, s.kind, s.level, version)
-        self.stats["ready_chunks"] += count
-        self.stats["verified"] += 1
-        self.stats[s.level] += 1
 
     def report(self) -> str:
         rows = ["### Drive index" if self.index else "### Drive preview (full list, no writes)"]

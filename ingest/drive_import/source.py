@@ -31,6 +31,12 @@ NATIVE = {
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ),
 }
+MIME_KINDS = {
+    "application/pdf": "pdf",
+    "text/csv": "csv",
+    **{mime: kind for kind, mime in NATIVE.values()},
+    **{mime: kind for mime, (kind, _) in NATIVE.items()},
+}
 ID = re.compile(r"[A-Za-z0-9_-]{10,200}")
 DRIVE = "https://www.googleapis.com/drive/v3/files/"
 
@@ -146,15 +152,15 @@ class Drive:
         ).json()
         if meta.get("trashed") or not meta.get("version"):
             raise ValueError("unavailable revision")
+        if MIME_KINDS.get(meta["mimeType"]) != s.kind:
+            raise ValueError("Drive type differs from sheet")
         return meta
 
     def download(self, s: Source, meta: dict[str, Any], root: Path) -> Path:
         url = DRIVE + s.file_id
         mime = meta["mimeType"]
         if mime in NATIVE:
-            kind, export = NATIVE[mime]
-            if kind != s.kind:
-                raise ValueError("wrong export type")
+            _, export = NATIVE[mime]
             data = self.get(url + "/export", {"mimeType": export}).content
         else:
             data = self.get(url, {"alt": "media", "supportsAllDrives": "true"}).content

@@ -1,8 +1,8 @@
 # When should search rewrite a question?
 
-**Decision for the next evaluation, 15 December 2026.** Keep production search unchanged. Test a bilingual baseline first, then selectively rewrite follow-ups and weak matches. Give the original question 51% of the fusion weight. This recovered ten more reference passages in the top five across eight intents, kept every baseline hit in this sample and skipped 274 of 336 possible rewrites.
+**Decision for the next evaluation, 15 December 2026.** Keep production search unchanged. Test a bilingual baseline first, then selectively rewrite follow-ups and weak matches. Give the original question 51% of the fusion weight. With this policy, 296 of 336 prompts returned a reference passage in the top five, up from 286. The ten additional hits covered eight intents. The policy kept every baseline hit in this sample and skipped 274 rewrites.
 
-The 45% alternative found two more passages with the same number of calls. We chose 51% because all three generated inputs can repeat the **same mistaken interpretation**. In one trial, the rewriter read Vietnamese shorthand for “how much” as “billions”. Giving the original vector more weight than all generated lists combined limits their influence. It cannot guarantee the right meaning or keep the original result first. The two-hit tradeoff is a preference to validate.
+The 45% alternative gave 298 prompts a top-five hit, two more than the 51% policy at the same call count. We chose 51% because all three generated inputs can repeat the **same mistaken interpretation**. In one trial, the rewriter read Vietnamese shorthand for “how much” as “billions”. Giving the original vector more weight than all generated lists combined limits their influence. It cannot guarantee the right meaning or keep the original result first. The two-hit tradeoff is a preference to validate.
 
 ## What changed the decision
 
@@ -19,7 +19,7 @@ We searched 690 files (9,908 chunks, 8,717 distinct passages) with 60 general qu
 | `ts_rank` 1 | 41 | 140 | 0.514 |
 | Original Gemini vector alone | — | 144 | 0.661 |
 
-Here hybrid means PostgreSQL full-text search plus Gemini, fused with equal weights and reciprocal rank constant 60. The current mix displaced 15 vector hits and recovered only three. Fourteen of the displaced passages were absent from the top 20 keyword results. A passage ranked twentieth on both lists can outrank the first result on one list alone. Switching SQL rankers improved recall on this sample, but even the best hybrid found four fewer passages than Gemini alone.
+Here hybrid means PostgreSQL full-text search plus Gemini, fused with equal weights and reciprocal rank constant 60. The current mix displaced 15 vector hits and recovered only three. For 14 of the 15 affected prompts, the reference passage was absent from the top 20 keyword results. A passage ranked twentieth on both lists can outrank the first result on one list alone. Switching SQL rankers improved recall on this sample, but even the best hybrid had four fewer top-five hits than Gemini alone.
 
 The [offline SQL runner](../../web/src/server/eval/README.md#compare-keyword-ranking-after-deduplication-302) covers the five SQL choices. This separate exploratory replay used its evaluation code at `d5396b4`, the duplicate-removal migrations in PGlite and cached `gemini-embedding-001` vectors at 768 dimensions. It used exact cosine with the best copy per passage from 100 candidates. The official 40 tuning and 20 hold-out questions remain separate. [ADR 0024](../../docs/adr/0024-vietnamese-keyword-search.md) still applies and #302 stays open.
 

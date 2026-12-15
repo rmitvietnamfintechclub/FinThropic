@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => {
   const makeBucket = () => ({
     doEmbed: vi.fn(),
     doGenerate: vi.fn(),
+    doStream: vi.fn(),
     settings: [] as unknown[],
     embeddingModelIds: [] as string[],
     languageModelIds: [] as string[],
@@ -45,7 +46,11 @@ const mocks = vi.hoisted(() => {
         },
         languageModel: (modelId: string) => {
           bucket.languageModelIds.push(modelId);
-          return new MockLanguageModelV4({ modelId, doGenerate: bucket.doGenerate });
+          return new MockLanguageModelV4({
+            modelId,
+            doGenerate: bucket.doGenerate,
+            doStream: bucket.doStream,
+          });
         },
       };
     };
@@ -642,5 +647,103 @@ describe("gatewayLanguageModel with fallback", () => {
       expect(error.message).not.toContain(secret);
       expect(allLogs).not.toContain(secret);
     }
+  });
+});
+
+describe("gatewayLanguageModel.stream (PBI-028.1 #405)", () => {
+  function streamResult(deltas: string[], failAfter?: Error) {
+    let step = 0;
+    return {
+      stream: new ReadableStream({
+        pull(controller) {
+          if (step === 0) {
+            controller.enqueue({ type: "text-start", id: "t1" });
+            step = 1;
+            return;
+          }
+          const deltaIndex = step - 1;
+          if (deltaIndex < deltas.length) {
+            controller.enqueue({ type: "text-delta", id: "t1", delta: deltas[deltaIndex] });
+            step += 1;
+            return;
+          }
+          if (failAfter) {
+            controller.error(failAfter);
+            return;
+          }
+          controller.enqueue({ type: "text-end", id: "t1" });
+          controller.enqueue({
+            type: "finish",
+            finishReason: { unified: "stop", raw: "STOP" },
+            usage: {
+              inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+              outputTokens: { total: 5, text: 5, reasoning: 0 },
+            },
+          });
+          controller.close();
+        },
+      }),
+    };
+  }
+
+  it("yields text deltas in order from the configured model", async () => {
+    mocks.google.doStream.mockResolvedValueOnce(streamResult(["Hello ", "world [1]."]));
+
+    const received: string[] = [];
+    for await (const delta of gatewayLanguageModel.stream!({ system: SYSTEM, prompt: QUESTION })) {
+      received.push(delta);
+    }
+
+    expect(received).toEqual(["Hello ", "world [1]."]);
+  });
+
+  it("falls back to AI_CHAT_FALLBACK_MODEL when primary fails before any delta is emitted", async () => {
+    mocks.getEnv.mockReturnValue(compatWithFallbackEnv);
+    mocks.compat.doStream.mockRejectedValueOnce(apiError(503, FAKE_COMPAT_URL));
+    mocks.google.doStream.mockResolvedValueOnce(streamResult(["Fallback ", "answer [1]."]));
+
+    const received: string[] = [];
+    for await (const delta of gatewayLanguageModel.stream!({ system: SYSTEM, prompt: QUESTION })) {
+      received.push(delta);
+    }
+
+    expect(received).toEqual(["Fallback ", "answer [1]."]);
+    expect(mocks.compat.doStream).toHaveBeenCalledTimes(1);
+    expect(mocks.google.doStream).toHaveBeenCalledTimes(1);
+  });
+
+  it("never splices the fallback model if primary fails mid-stream after emitting a delta", async () => {
+    mocks.getEnv.mockReturnValue(compatWithFallbackEnv);
+    mocks.compat.doStream.mockResolvedValueOnce(
+      streamResult(["Partial "], apiError(500, FAKE_COMPAT_URL)),
+    );
+
+    const received: string[] = [];
+    await expect(async () => {
+      for await (const delta of gatewayLanguageModel.stream!({
+        system: SYSTEM,
+        prompt: QUESTION,
+      })) {
+        received.push(delta);
+      }
+    }).rejects.toBeInstanceOf(ProviderError);
+
+    expect(received).toEqual(["Partial "]);
+    expect(mocks.google.doStream).not.toHaveBeenCalled();
+  });
+
+  it("throws ProviderError failure when the stream yields only whitespace", async () => {
+    mocks.google.doStream.mockResolvedValueOnce(streamResult(["   ", "\n"]));
+
+    const received: string[] = [];
+    await expect(async () => {
+      for await (const delta of gatewayLanguageModel.stream!({
+        system: SYSTEM,
+        prompt: QUESTION,
+      })) {
+        received.push(delta);
+      }
+    }).rejects.toMatchObject({ name: "ProviderError", kind: "failure" });
+    expect(received.join("").trim()).toBe("");
   });
 });

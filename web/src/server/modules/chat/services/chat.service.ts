@@ -6,7 +6,7 @@ import type { RagContext } from "../rag/types";
 
 /** Runs the answering pipeline. runPipeline in production, a fake in tests. */
 export type PipelineRunner = (
-  input: Pick<RagContext, "question" | "history" | "session">,
+  input: Pick<RagContext, "question" | "history" | "session" | "onDelta" | "signal">,
 ) => Promise<RagContext>;
 
 /**
@@ -28,24 +28,48 @@ export class DefaultChatService implements ChatService {
 
   // Every question starts with an empty history for now: loading the earlier turns of the
   // conversation from `messages` comes with #147.
-  async ask({
-    conversationId,
-    question,
-    session,
-    requestId,
-  }: {
-    conversationId?: string;
-    question: string;
-    session: Session;
-    requestId: string;
-  }) {
+  ask(input: { conversationId?: string; question: string; session: Session; requestId: string }) {
+    return this.execute(input);
+  }
+
+  askStream(
+    input: {
+      conversationId?: string;
+      question: string;
+      session: Session;
+      requestId: string;
+    },
+    callbacks: { onDelta: (text: string) => void; signal?: AbortSignal },
+  ) {
+    return this.execute(input, callbacks);
+  }
+
+  private async execute(
+    {
+      conversationId,
+      question,
+      session,
+      requestId,
+    }: {
+      conversationId?: string;
+      question: string;
+      session: Session;
+      requestId: string;
+    },
+    stream?: { onDelta: (text: string) => void; signal?: AbortSignal },
+  ) {
     // Before the pipeline, so an id that is not the caller's costs no AI call.
     if (conversationId !== undefined) {
       await this.conversations.assertOwn(conversationId, session.accessToken);
     }
 
-    // A provider failure throws here, before anything is saved: a retry leaves no half turn.
-    const ctx = await this.runPipeline({ question, history: [], session });
+    // A provider failure or stream abort throws here, before anything is saved: a retry leaves no half turn.
+    const ctx = await this.runPipeline({
+      question,
+      history: [],
+      session,
+      ...(stream ? { onDelta: stream.onDelta, signal: stream.signal } : {}),
+    });
 
     // The pipeline always ends with an outcome and an answer: the threshold step gives the fallback
     // reply, the generate step gives an answer or the fallback. Anything else is a bug, not a reply.
@@ -54,7 +78,7 @@ export class DefaultChatService implements ChatService {
     }
 
     const citations = ctx.outcome === "answered" ? ctx.citations : [];
-    // The fallback reply is saved too: it is what the member saw.
+    // The checked answer (never raw deltas) and the fallback reply are saved in one transaction.
     const savedId = await this.conversations.saveTurn({
       userId: session.userId,
       conversationId,

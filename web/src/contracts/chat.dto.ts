@@ -78,9 +78,9 @@ export type ChatAnswerDto = z.infer<typeof chatAnswerDtoSchema>;
 // Streaming ------------------------------------------------------------------
 
 /**
- * PROPOSED for PBI-028, not agreed: with Content-Type application/x-ndjson, one event per line.
- * "delta" adds text; "done" carries the final, checked answer. A stream that ends without "done"
- * is broken. Only the local mock sends it today; the real route answers with one JSON object.
+ * Streaming wire contract for POST /api/chat (#405, PBI-028.1): with Content-Type
+ * application/x-ndjson, one event per line. "delta" adds citation-checked text; "done" carries
+ * the final, checked, saved answer. A stream that ends without "done" is broken.
  */
 export const chatStreamEventDtoSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("delta"), text: z.string() }),

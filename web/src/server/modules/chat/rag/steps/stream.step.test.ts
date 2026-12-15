@@ -1,0 +1,158 @@
+import { describe, expect, it } from "vitest";
+import { FALLBACK_REPLY } from "../../constants/chat.constants";
+import { checkCitationsStep } from "./checkCitations.step";
+import { CitationStreamFilter, formatNdjsonEvent } from "./stream.step";
+
+function runFilter(
+  chunks: string[],
+  chunkCount: number,
+): {
+  deltas: string[];
+  joined: string;
+  maxHoldbackChars: number;
+} {
+  const filter = new CitationStreamFilter(chunkCount);
+  const deltas: string[] = [];
+  for (const chunk of chunks) {
+    const out = filter.push(chunk);
+    if (out.length > 0) deltas.push(out);
+  }
+  const tail = filter.flush();
+  if (tail.length > 0) deltas.push(tail);
+  return { deltas, joined: deltas.join(""), maxHoldbackChars: filter.maxHoldbackChars };
+}
+
+function charChunks(text: string): string[] {
+  return [...text];
+}
+
+describe("CitationStreamFilter (PBI-028.1 #405)", () => {
+  it("streams normal text and valid citations immediately with minimal holdback", () => {
+    const text = "The membership fee is 50,000 VND per semester [1].";
+    const { deltas, joined, maxHoldbackChars } = runFilter(charChunks(text), 3);
+
+    expect(joined).toBe(text);
+    expect(deltas.length).toBeGreaterThan(5);
+    // Only `" [1"` (3 chars) is held back while waiting for `]`.
+    expect(maxHoldbackChars).toBeLessThanOrEqual(4);
+  });
+
+  it("AC2: never emits an out-of-range citation number in any delta (single-char and split chunks)", async () => {
+    const raw = "The fee is 50,000 VND [1]. Secret bonus [7].";
+    for (const pieces of [
+      charChunks(raw),
+      ["The fee is 50,000 VND ", "[", "1", "]. Secret bonus ", "[", "7", "]."],
+      ["The fee is 50,000 VND [1]. Secret bonus [7", "]."],
+    ]) {
+      const { deltas, joined } = runFilter(pieces, 3);
+      for (const delta of deltas) {
+        expect(delta).not.toContain("[7]");
+        expect(delta).not.toContain("7");
+      }
+      expect(joined).toBe("The fee is 50,000 VND [1]. Secret bonus.");
+
+      // Must match checkCitationsStep output identically.
+      const checked = await checkCitationsStep.run({
+        question: "q",
+        history: [],
+        chunks: [1, 2, 3].map((n) => ({
+          chunkId: `c${n}`,
+          documentName: "handbook.pdf",
+          text: "t",
+          page: n,
+          score: 0.9,
+        })),
+        citations: [],
+        answer: raw,
+        outcome: "answered",
+        timings: {},
+      });
+      expect(joined).toBe(checked.answer);
+    }
+  });
+
+  it("AC2: prunes only the invalid number in a mixed list [1, 9] so 9 never streams", () => {
+    const raw = "Both rules apply [1, 9] to new members.";
+    const { deltas, joined } = runFilter(charChunks(raw), 3);
+    for (const delta of deltas) {
+      expect(delta).not.toContain("9");
+    }
+    expect(joined).toBe("Both rules apply [1] to new members.");
+  });
+
+  it("AC2: strips an invalid citation at the very end of the stream and at line start", () => {
+    const trailing = runFilter(charChunks("Membership is free [9]"), 2);
+    expect(trailing.joined).toBe("Membership is free");
+    for (const delta of trailing.deltas) expect(delta).not.toContain("9");
+
+    const lineStart = runFilter(charChunks("[0] Next line stays."), 2);
+    expect(lineStart.joined).toBe("Next line stays.");
+    for (const delta of lineStart.deltas) expect(delta).not.toContain("[0]");
+  });
+
+  it("preserves array subscripts inside inline code spans and fenced code blocks", () => {
+    const raw = "Use `cells[9]` and:\n```ts\nconst x = items[12];\n```\nSee rules [1] and [9].";
+    const { deltas, joined } = runFilter(charChunks(raw), 2);
+    expect(joined).toBe(
+      "Use `cells[9]` and:\n```ts\nconst x = items[12];\n```\nSee rules [1] and.",
+    );
+    expect(deltas.join("")).toContain("`cells[9]`");
+    expect(deltas.join("")).toContain("items[12]");
+  });
+
+  it("flushes non-citation brackets like Markdown links without waiting for closing bracket", () => {
+    const filter = new CitationStreamFilter(2);
+    expect(filter.push("See [h")).toBe("See [h");
+    expect(filter.push("andbook](https://example.com) [1].")).toBe(
+      "andbook](https://example.com) [1].",
+    );
+    expect(filter.flush()).toBe("");
+  });
+
+  it.each([
+    FALLBACK_REPLY,
+    FALLBACK_REPLY.slice(0, -1),
+    `"${FALLBACK_REPLY}"`,
+    `${FALLBACK_REPLY} [1]`,
+  ])(
+    "Rules (#404): suppresses every delta when the model emits the fallback reply (%s)",
+    (reply) => {
+      const { deltas, joined } = runFilter(charChunks(reply), 2);
+      expect(deltas).toEqual([]);
+      expect(joined).toBe("");
+    },
+  );
+
+  it("streams normally when an answer starts with 'I ' and diverges from FALLBACK_REPLY", () => {
+    const text = "I recommend reading page 2 [1].";
+    const { deltas, joined } = runFilter(charChunks(text), 2);
+    expect(joined).toBe(text);
+    expect(deltas.length).toBeGreaterThan(3);
+  });
+});
+
+describe("formatNdjsonEvent", () => {
+  it("encodes valid delta and done lines ending with newline", () => {
+    const deltaLine = formatNdjsonEvent({ type: "delta", text: "Hello " });
+    expect(deltaLine).toBe('{"type":"delta","text":"Hello "}\n');
+
+    const doneLine = formatNdjsonEvent({
+      type: "done",
+      answer: {
+        text: "Hello [1].",
+        citations: [
+          {
+            number: 1,
+            chunkId: "0b7c1a52-9a3e-4f43-8d0e-6f1d2c3b4a51",
+            documentName: "handbook.pdf",
+            page: 1,
+          },
+        ],
+        outcome: "answered",
+        requestId: "req-1",
+      },
+    });
+    expect(doneLine.endsWith("\n")).toBe(true);
+    expect(JSON.parse(doneLine)).toMatchObject({ type: "done", answer: { outcome: "answered" } });
+  });
+});

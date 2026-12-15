@@ -1,7 +1,7 @@
 import "server-only";
 import { createGoogle } from "@ai-sdk/google";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { APICallError, createProviderRegistry, embedMany, generateText } from "ai";
+import { APICallError, createProviderRegistry, embedMany, generateText, streamText } from "ai";
 import { type Env, getEnv } from "@/server/config/env";
 import { logger } from "@/server/utils/logger";
 import {
@@ -203,6 +203,72 @@ async function generateWithModel(
   return { text: result.text, tokens: result.usage.totalTokens ?? 0 };
 }
 
+async function* streamWithModel(
+  modelId: AiModelId,
+  input: { system: string; prompt: string; signal?: AbortSignal },
+  options?: { onFailure?: (detail: FailureDetail) => void; logFailure?: boolean },
+): AsyncGenerator<string, void, void> {
+  const model = providers().languageModel(modelId);
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, AI_TIMEOUT_MS);
+
+  const onExternalAbort = () => controller.abort();
+  if (input.signal) {
+    if (input.signal.aborted) {
+      controller.abort();
+    } else {
+      input.signal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
+
+  let hasNonWhitespace = false;
+  try {
+    const result = streamText({
+      model,
+      instructions: input.system,
+      prompt: input.prompt,
+      maxRetries: 0,
+      abortSignal: controller.signal,
+    });
+    for await (const delta of result.textStream) {
+      if (delta.length === 0) continue;
+      if (delta.trim() !== "") hasNonWhitespace = true;
+      yield delta;
+    }
+    if (!hasNonWhitespace) {
+      options?.onFailure?.({ kind: "failure", error: "EmptyResponse" });
+      throw new ProviderError("failure", "AI stream returned no text");
+    }
+  } catch (error) {
+    if (error instanceof ProviderError) throw error;
+    if (input.signal?.aborted && !timedOut) {
+      throw error;
+    }
+    const apiError = APICallError.isInstance(error) ? error : undefined;
+    const kind: "timeout" | "failure" = timedOut ? "timeout" : "failure";
+    const errorName = error instanceof Error ? error.name : undefined;
+    if (options?.logFailure ?? true) {
+      logger.warn("ai call failed", {
+        operation: "stream",
+        model: modelId,
+        attempt: 1,
+        kind,
+        status: apiError?.statusCode,
+        error: errorName,
+      });
+    }
+    options?.onFailure?.({ kind, status: apiError?.statusCode, error: errorName });
+    throw new ProviderError(kind, `AI stream ${kind} on ${modelId}`);
+  } finally {
+    clearTimeout(timer);
+    input.signal?.removeEventListener("abort", onExternalAbort);
+  }
+}
+
 export const gatewayLanguageModel: LanguageModel = {
   async generate(input) {
     const env = getEnv();
@@ -231,6 +297,44 @@ export const gatewayLanguageModel: LanguageModel = {
         ...(errorName ? { error: errorName } : {}),
       });
       return generateWithModel(fallbackModel, input);
+    }
+  },
+
+  async *stream(input) {
+    const env = getEnv();
+    const primaryModel = env.AI_CHAT_MODEL;
+    const fallbackModel = env.AI_CHAT_FALLBACK_MODEL;
+    if (!fallbackModel) {
+      yield* streamWithModel(primaryModel, input);
+      return;
+    }
+    let emittedAny = false;
+    let failure: FailureDetail | undefined;
+    try {
+      for await (const delta of streamWithModel(primaryModel, input, {
+        logFailure: false,
+        onFailure: (detail) => {
+          failure = detail;
+        },
+      })) {
+        emittedAny = true;
+        yield delta;
+      }
+      return;
+    } catch (caught) {
+      // Never splice two models mid-sentence; only switch to the fallback if nothing was streamed yet.
+      if (emittedAny || input.signal?.aborted) {
+        throw caught;
+      }
+      const errorName = failure ? failure.error : caught instanceof Error ? caught.name : undefined;
+      logger.warn("ai chat fallback", {
+        primaryModel,
+        fallbackModel,
+        kind: failure?.kind ?? "failure",
+        ...(failure?.status !== undefined ? { status: failure.status } : {}),
+        ...(errorName ? { error: errorName } : {}),
+      });
+      yield* streamWithModel(fallbackModel, input);
     }
   },
 };

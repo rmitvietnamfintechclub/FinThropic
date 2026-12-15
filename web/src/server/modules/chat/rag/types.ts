@@ -74,6 +74,10 @@ export interface RagContext {
   /** Markdown-aware blocks checked for uncited factual claims by `checkCitationsStep` (#89). */
   answerBlocks?: AnswerBlock[];
   outcome?: "answered" | "not_available";
+  /** Optional streaming callback invoked with safe, citation-checked text deltas (#405). */
+  onDelta?: (text: string) => void;
+  /** Optional abort signal propagated to streaming generation when the caller disconnects (#405). */
+  signal?: AbortSignal;
   timings: Record<string, number>;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { chatAnswerDtoSchema } from "@/contracts/chat.dto";
+import { chatAnswerDtoSchema, chatStreamEventDtoSchema } from "@/contracts/chat.dto";
 import { ProviderError } from "@/server/ai/errors";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
 import { createWithAuth } from "@/server/middlewares/withAuth";
@@ -390,5 +390,224 @@ describe("POST /api/chat permissions (PBI-017.1 #110)", () => {
       { token: "member-jwt", accessLevel: "member" },
       { token: "ebmb-jwt", accessLevel: "ebmb" },
     ]);
+  });
+});
+
+describe("POST /api/chat streaming (PBI-028.1 #405)", () => {
+  const HANDBOOK_CHUNK: ChunkMatch = {
+    chunkId: CHUNK_ID,
+    documentId: "doc-handbook",
+    documentName: "Club handbook.pdf",
+    text: "The membership fee is 50,000 VND per semester.",
+    page: 3,
+    score: 0.91,
+  };
+
+  function makeStreamingStack(
+    streamImpl: NonNullable<LanguageModel["stream"]>,
+    options: { visibleChunks?: ChunkMatch[]; saveTurn?: ConversationRepository["saveTurn"] } = {},
+  ) {
+    const savedTurns: Parameters<ConversationRepository["saveTurn"]>[0][] = [];
+    const repo: ConversationRepository = {
+      assertOwn: async () => {},
+      saveTurn:
+        options.saveTurn ??
+        (async (turn) => {
+          savedTurns.push(turn);
+          return CONVERSATION_ID;
+        }),
+    };
+    const visible = options.visibleChunks ?? [HANDBOOK_CHUNK];
+    const embedder: Embedder = { embed: vi.fn().mockResolvedValue([[0.6, 0.8]]) };
+    const languageModel: LanguageModel = {
+      generate: vi.fn().mockResolvedValue({ text: "non-streamed fallback", tokens: 5 }),
+      stream: streamImpl,
+    };
+    const steps = createRagSteps({
+      embedder,
+      getSearchRepository: () => ({
+        searchVector: async () => visible,
+        searchKeyword: async () => [],
+      }),
+      languageModel,
+    });
+    const service = new DefaultChatService((input) => runPipeline(input, steps), repo);
+    return { handler: route(service).handler, savedTurns };
+  }
+
+  async function readNdjsonLines(response: Response): Promise<unknown[]> {
+    const raw = await response.text();
+    return raw
+      .split("\n")
+      .filter((line) => line.trim().length > 0)
+      .map((line) => chatStreamEventDtoSchema.parse(JSON.parse(line)));
+  }
+
+  it("TC1 (AC1): streams deltas before the model finishes, and done equals the saved message", async () => {
+    let releaseSecondChunk!: () => void;
+    const secondChunkGate = new Promise<void>((resolve) => {
+      releaseSecondChunk = resolve;
+    });
+
+    const { handler, savedTurns } = makeStreamingStack(async function* () {
+      yield "The membership fee is ";
+      await secondChunkGate;
+      yield "50,000 VND per semester [1].";
+    });
+
+    const response = await handler(
+      post({ question: "What is the fee?" }, { "x-request-id": "req-stream-1" }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/x-ndjson");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-request-id")).toBe("req-stream-1");
+
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    const firstRead = await reader.read();
+    expect(firstRead.done).toBe(false);
+    const firstLine = chatStreamEventDtoSchema.parse(
+      JSON.parse(decoder.decode(firstRead.value).trim()),
+    );
+    expect(firstLine).toEqual({ type: "delta", text: "The membership fee is" });
+    // Nothing has been saved yet while the model is still streaming.
+    expect(savedTurns).toHaveLength(0);
+
+    releaseSecondChunk();
+    let rest = "";
+    while (true) {
+      const next = await reader.read();
+      if (next.done) break;
+      rest += decoder.decode(next.value);
+    }
+
+    const remainingEvents = rest
+      .split("\n")
+      .filter((line) => line.trim().length > 0)
+      .map((line) => chatStreamEventDtoSchema.parse(JSON.parse(line)));
+    const allEvents = [firstLine, ...remainingEvents];
+    const deltas = allEvents.filter((e) => e.type === "delta").map((e) => e.text);
+    const done = allEvents.at(-1);
+
+    expect(deltas.join("")).toBe("The membership fee is 50,000 VND per semester [1].");
+    expect(done?.type).toBe("done");
+    if (done?.type !== "done") throw new Error("expected done event");
+    expect(done.answer).toEqual({
+      text: "The membership fee is 50,000 VND per semester [1].",
+      citations: [
+        {
+          number: 1,
+          chunkId: CHUNK_ID,
+          documentName: "Club handbook.pdf",
+          page: 3,
+          label: "page 3",
+        },
+      ],
+      outcome: "answered",
+      requestId: "req-stream-1",
+      conversationId: CONVERSATION_ID,
+    });
+    expect(savedTurns).toHaveLength(1);
+    expect(savedTurns[0]?.answer).toBe(done.answer.text);
+    expect(savedTurns[0]?.citations).toEqual(done.answer.citations);
+    expect(savedTurns[0]?.outcome).toBe(done.answer.outcome);
+    expect(savedTurns[0]?.requestId).toBe(done.answer.requestId);
+  });
+
+  it("AC2: a removed citation number never appears in any delta, done, or saved message", async () => {
+    const { handler, savedTurns } = makeStreamingStack(async function* () {
+      yield "The fee is 50,000 VND [1]. ";
+      yield "Extra rumor [";
+      yield "7].";
+    });
+
+    const response = await handler(
+      post({ question: "What is the fee?" }, { "x-request-id": "req-strip-7" }),
+    );
+    expect(response.headers.get("content-type")).toBe("application/x-ndjson");
+
+    const events = await readNdjsonLines(response);
+    const deltas = events
+      .filter((e): e is { type: "delta"; text: string } => (e as { type: string }).type === "delta")
+      .map((e) => e.text);
+    for (const delta of deltas) {
+      expect(delta).not.toContain("[7]");
+      expect(delta).not.toContain("7");
+    }
+    const done = events.at(-1) as { type: "done"; answer: { text: string; citations: unknown[] } };
+    expect(done.type).toBe("done");
+    expect(done.answer.text).toBe("The fee is 50,000 VND [1]. Extra rumor.");
+    expect(done.answer.citations).toHaveLength(1);
+    expect(savedTurns[0]?.answer).toBe(done.answer.text);
+  });
+
+  it("TC2 (AC3): when the stream breaks mid-answer, ends without done and saves no half answer", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { handler, savedTurns } = makeStreamingStack(async function* () {
+      yield "Half an answer ";
+      throw new ProviderError("failure", "upstream dropped");
+    });
+
+    const response = await handler(
+      post({ question: "What is the fee?" }, { "x-request-id": "req-broken" }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/x-ndjson");
+
+    const events = await readNdjsonLines(response);
+    expect(events.some((e) => (e as { type: string }).type === "delta")).toBe(true);
+    expect(events.some((e) => (e as { type: string }).type === "done")).toBe(false);
+    expect(savedTurns).toHaveLength(0);
+    warnSpy.mockRestore();
+  });
+
+  it("Rules (#404): does not stream the fallback reply (both threshold miss and model refusal)", async () => {
+    const thresholdCase = makeStreamingStack(
+      async function* () {
+        yield "should not run";
+      },
+      { visibleChunks: [] },
+    );
+    const thresholdRes = await thresholdCase.handler(
+      post({ question: "Who won in 1998?" }, { "x-request-id": "req-fb-1" }),
+    );
+    expect(thresholdRes.headers.get("content-type")).toContain("application/json");
+    expect(await thresholdRes.json()).toMatchObject({
+      text: FALLBACK_REPLY,
+      outcome: "not_available",
+      citations: [],
+    });
+    expect(thresholdCase.savedTurns).toHaveLength(1);
+
+    const modelRefusalCase = makeStreamingStack(async function* () {
+      yield "I could not find ";
+      yield "this in the club documents.";
+    });
+    const refusalRes = await modelRefusalCase.handler(
+      post({ question: "Unrelated?" }, { "x-request-id": "req-fb-2" }),
+    );
+    expect(refusalRes.headers.get("content-type")).toContain("application/json");
+    expect(await refusalRes.json()).toMatchObject({
+      text: FALLBACK_REPLY,
+      outcome: "not_available",
+      citations: [],
+    });
+    expect(modelRefusalCase.savedTurns).toHaveLength(1);
+  });
+
+  it("returns 503 JSON and saves nothing when provider fails before streaming starts", async () => {
+    const { handler, savedTurns } = makeStreamingStack(async function* () {
+      throw new ProviderError("timeout", "provider timed out");
+      yield "unreachable";
+    });
+
+    const response = await handler(
+      post({ question: "What is the fee?" }, { "x-request-id": "req-503" }),
+    );
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "ai_unavailable", requestId: "req-503" });
+    expect(savedTurns).toHaveLength(0);
   });
 });

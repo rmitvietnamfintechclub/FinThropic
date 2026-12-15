@@ -13,20 +13,33 @@ export interface Citation {
   row?: number | null;
 }
 
+export interface ChatAskInput {
+  conversationId?: string;
+  question: string;
+  session: Session;
+  /** The reply's request id, kept with the saved answer so a reopened one carries it too. */
+  requestId: string;
+}
+
+export interface ChatAskResult {
+  text: string;
+  citations: Citation[];
+  outcome: "answered" | "not_available";
+  /** The conversation the turn was saved in: the one asked with, or a new one. */
+  conversationId: string;
+}
+
 export interface ChatService {
-  ask(input: {
-    conversationId?: string;
-    question: string;
-    session: Session;
-    /** The reply's request id, kept with the saved answer so a reopened one carries it too. */
-    requestId: string;
-  }): Promise<{
-    text: string;
-    citations: Citation[];
-    outcome: "answered" | "not_available";
-    /** The conversation the turn was saved in: the one asked with, or a new one. */
-    conversationId: string;
-  }>;
+  ask(input: ChatAskInput): Promise<ChatAskResult>;
+  /**
+   * Streaming variant (#405, PBI-028.1): invokes `onDelta` with safe, citation-checked text as
+   * the model writes it, runs the full citation check, saves the checked turn, and returns the
+   * final result. Never calls `onDelta` for a fallback reply and never saves if aborted or failed.
+   */
+  askStream?(
+    input: ChatAskInput,
+    callbacks: { onDelta: (text: string) => void; signal?: AbortSignal },
+  ): Promise<ChatAskResult>;
 }
 
 /** One question and its answer, saved together (#400). */

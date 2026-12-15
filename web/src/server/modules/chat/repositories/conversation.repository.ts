@@ -37,7 +37,7 @@ const toStoredConversation = (row: {
 //   is someone else's is invisible to them, so it ends exactly like one that does not exist.
 // - Saving uses the admin client: no member writes a message with their own token, so nobody can
 //   forge an answer. save_chat_turn may be run with the secret key only, and it is given the user
-//   id of the server-verified session, never one from the request (ADR 0005, like the audit log).
+//   id of the server-verified session, never one from the request (ADR 0036, like the audit log).
 export class SupabaseConversationRepository
   implements ConversationRepository, ConversationHistoryRepository
 {

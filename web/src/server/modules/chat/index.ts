@@ -12,6 +12,8 @@ import { DefaultConversationService } from "./services/conversation.service";
 export type * from "./interfaces/chat.interface";
 export {
   CHAT_ALLOWED_ROLES,
+  VECTOR_SEARCH_LIMIT,
+  KEYWORD_SEARCH_LIMIT,
   FALLBACK_REPLY,
   MERGED_CONTEXT_LIMIT,
   RELEVANCE_THRESHOLD,
@@ -25,6 +27,7 @@ export {
   stripMarkdownCodeBlocks,
   type MarkdownCodeSegment,
 } from "./rag/citations";
+export { mergeRrf } from "./rag/steps/mergeRrf.step";
 export { createRagSteps, runPipeline, type RagPipelineDeps } from "./rag/pipeline";
 export { PROMPT_VERSION } from "./rag/prompt";
 export type { KeywordMatch, RagChunk, RagCitation, RagContext, RagStep } from "./rag/types";

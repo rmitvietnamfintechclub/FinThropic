@@ -387,7 +387,7 @@ def test_supabase_save_result_sends_content_hash(monkeypatch: pytest.MonkeyPatch
 def test_run_batch_counts_unchanged_as_ready_and_locked_as_skipped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_PAID_API_KEY", "k")  # unchanged and locked files never embed
     monkeypatch.delenv("AI_EMBEDDING_MODEL", raising=False)
     unchanged_pdf = text_pdf(str(tmp_path / "unchanged.pdf"), pages=1)
     busy_pdf = text_pdf(str(tmp_path / "busy.pdf"), pages=1)

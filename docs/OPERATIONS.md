@@ -172,6 +172,8 @@ What one chunk costs in the database: the vector is 4 x 768 + 8 = 3,080 bytes; w
 
 `scripts/load-drive-files.py` (#387) loads the rows of the file list into the `documents` bucket and table, with the level from the `Level` column. Run it from the repository root with `ingest/requirements.txt` installed:
 
+For the curated Drive index, use the [protected Drive workflow](drive-index.md). It leaves originals in Drive. The commands below are the separate bucket upload path. Do not run both on the same collection.
+
 The test project holds **synthetic files only**. Use a synthetic CSV with files from `fixtures/public/` for a test upload. Real club files go to **production only**, with the Project Leader or Backend 1 running the upload. Never use a production key for a local dry run.
 
 1. Download the listed Drive folders into `fixtures/private/drive/` and export the three CSVs to `fixtures/private/file-list/` (both git-ignored). Keep the folder names, including year folders. For a single tab you can point `--drive` at the downloaded folder itself. Export Google Docs as DOCX. The loader ignores blank and note-only rows and refuses the `Unreadable` and `Require access` tabs.

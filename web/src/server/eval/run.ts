@@ -120,6 +120,11 @@ export function formatEvalTerminalReport(summary: EvalRunSummary, header: string
     `  Correct answers    ${metrics.correctAnswers.correct}/${metrics.correctAnswers.evaluable} (${pct(metrics.correctAnswers.rate)})`,
     `  Correct citations  ${metrics.correctCitations.correct}/${metrics.correctCitations.answerable} (${pct(metrics.correctCitations.rate)})`,
     `  Correct fallbacks  ${metrics.correctFallbacks.correct}/${metrics.correctFallbacks.noAnswerCount} (${pct(metrics.correctFallbacks.rate)}, false fallbacks: ${metrics.correctFallbacks.falseFallbackCount})`,
+    ...(metrics.answerLanguage
+      ? [
+          `  Answer language    ${metrics.answerLanguage.matched}/${metrics.answerLanguage.evaluable} (${pct(metrics.answerLanguage.rate)})`,
+        ]
+      : []),
     ...Object.entries(metrics.ranking.recallAt).map(
       ([k, v]) => `  Recall${k.padEnd(13)}${v.toFixed(3)} (${pct(v)})`,
     ),

@@ -712,7 +712,8 @@ describe("gatewayLanguageModel.stream (PBI-028.1 #405)", () => {
     expect(mocks.google.doStream).toHaveBeenCalledTimes(1);
   });
 
-  it("never splices the fallback model if primary fails mid-stream after emitting a delta", async () => {
+  it("never splices the fallback model if primary fails mid-stream after emitting a delta, and logs the failure", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     mocks.getEnv.mockReturnValue(compatWithFallbackEnv);
     mocks.compat.doStream.mockResolvedValueOnce(
       streamResult(["Partial "], apiError(500, FAKE_COMPAT_URL)),
@@ -730,6 +731,25 @@ describe("gatewayLanguageModel.stream (PBI-028.1 #405)", () => {
 
     expect(received).toEqual(["Partial "]);
     expect(mocks.google.doStream).not.toHaveBeenCalled();
+    expect(warnSpy.mock.calls.flat().map(String).join("\n")).toContain("ai call failed");
+    warnSpy.mockRestore();
+  });
+
+  it("falls back to AI_CHAT_FALLBACK_MODEL when primary streams only whitespace", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mocks.getEnv.mockReturnValue(compatWithFallbackEnv);
+    mocks.compat.doStream.mockResolvedValueOnce(streamResult(["   ", "\n"]));
+    mocks.google.doStream.mockResolvedValueOnce(streamResult(["Fallback ", "answer [1]."]));
+
+    const received: string[] = [];
+    for await (const delta of gatewayLanguageModel.stream!({ system: SYSTEM, prompt: QUESTION })) {
+      received.push(delta);
+    }
+
+    expect(received).toEqual(["Fallback ", "answer [1]."]);
+    expect(mocks.compat.doStream).toHaveBeenCalledTimes(1);
+    expect(mocks.google.doStream).toHaveBeenCalledTimes(1);
+    warnSpy.mockRestore();
   });
 
   it("throws ProviderError failure when the stream yields only whitespace", async () => {
@@ -744,6 +764,6 @@ describe("gatewayLanguageModel.stream (PBI-028.1 #405)", () => {
         received.push(delta);
       }
     }).rejects.toMatchObject({ name: "ProviderError", kind: "failure" });
-    expect(received.join("").trim()).toBe("");
+    expect(received).toEqual([]);
   });
 });

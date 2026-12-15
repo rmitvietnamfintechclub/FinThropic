@@ -1,20 +1,21 @@
 import "server-only";
 import { chatStreamEventDtoSchema, type ChatStreamEventDto } from "@/contracts/chat.dto";
-import { FALLBACK_REPLY } from "../../constants/chat.constants";
+import { FALLBACK_REPLIES } from "../../constants/chat.constants";
 import { parseCitationMarkerList } from "../citations";
 import type { RagContext, RagStep } from "../types";
 
 const TRAILING_PUNCTUATION = /^[.,;:!?)\r\n]/;
 const CITATION_INNER_CHAR = /[\d,\s]/;
 const CITATION_LIST_PATTERN = /^\d+(?:\s*,\s*\d+)*$/;
+const BLANK_LINE_PATTERN = /\r?\n[ \t]*\r?\n/;
 const MAX_CITATION_INNER_LENGTH = 32;
 
 /**
  * Strip surrounding quotes, trailing citation markers, and ending punctuation so fallback
- * detection matches `generate.step.ts` (`bareSentence`) identically.
+ * detection matches `generate.step.ts` identically across English and Vietnamese fallbacks.
  */
 export function bareFallbackSentence(text: string): string {
-  let current = text;
+  let current = text.normalize("NFC");
   let previous;
   do {
     previous = current;
@@ -27,7 +28,8 @@ export function bareFallbackSentence(text: string): string {
   return current;
 }
 
-const BARE_FALLBACK = bareFallbackSentence(FALLBACK_REPLY);
+const BARE_FALLBACKS = FALLBACK_REPLIES.map(bareFallbackSentence);
+const BARE_FALLBACKS_NFD = BARE_FALLBACKS.map((sentence) => sentence.normalize("NFD"));
 
 /**
  * Incremental citation and fallback gate for streaming chat responses (#405, PBI-028.1).
@@ -35,20 +37,21 @@ const BARE_FALLBACK = bareFallbackSentence(FALLBACK_REPLY);
  * Guarantees:
  * - Out-of-range citation numbers (outside `1..chunkCount`) never appear in any emitted delta:
  *   an open `[` followed by digits/commas/spaces is held back until `]` closes (plus 1 character
- *   when all numbers are invalid so whitespace before punctuation cleans up identically to
- *   `checkCitationsStep`).
- * - Inline code spans and fenced code blocks pass through untouched so array subscripts like
- *   `arr[9]` are preserved.
- * - The fallback reply (`FALLBACK_REPLY`) is held back while the stream prefix still matches it
- *   and suppressed completely on flush so a refusal is never streamed (#404 Rules).
+ *   when numbers are invalid so Markdown links `[7](url)` stay untouched and whitespace before
+ *   punctuation cleans up identically to `checkCitationsStep`).
+ * - Closed inline code spans and fenced code blocks pass through untouched so array subscripts like
+ *   `arr[9]` are preserved, while unclosed backticks fall back to prose filtering so invalid
+ *   citations after a stray backtick still never stream.
+ * - Both English and Vietnamese fallback replies (`FALLBACK_REPLIES`) are held back while the
+ *   stream prefix still matches either sentence and suppressed completely on flush (#404 Rules).
  */
 export class CitationStreamFilter {
   private checkingFallback = true;
   private fallbackBuf = "";
   private pending = "";
   private inFence: { char: "`" | "~"; length: number } | null = null;
-  private inlineCodeTicks = 0;
   private atLineStart = true;
+  private skipLineStartSpaces = false;
 
   /** Largest buffered holdback in characters observed during this stream (for diagnostics/tests). */
   maxHoldbackChars = 0;
@@ -76,7 +79,7 @@ export class CitationStreamFilter {
       this.checkingFallback = false;
       const buffered = this.fallbackBuf;
       this.fallbackBuf = "";
-      if (bareFallbackSentence(buffered) === BARE_FALLBACK) {
+      if (BARE_FALLBACKS.includes(bareFallbackSentence(buffered))) {
         return "";
       }
       return this.processPending(buffered, true);
@@ -91,12 +94,18 @@ export class CitationStreamFilter {
   }
 
   private couldStillBeFallback(raw: string): boolean {
-    const cleaned = raw.replace(/^[\s"'\u201c\u201d\u2018\u2019`]+/, "");
+    // Compare in NFD so a combining accent arriving in the next chunk (e.g. "Mi" + "\u0300")
+    // still matches the prefix of "Mình..." without prematurely releasing the fallback buffer.
+    const cleaned = raw.normalize("NFD").replace(/^[\s"'\u201c\u201d\u2018\u2019`]+/, "");
     if (cleaned.length === 0) return true;
-    if (BARE_FALLBACK.startsWith(cleaned)) return true;
-    if (cleaned.startsWith(BARE_FALLBACK)) {
-      const rest = cleaned.slice(BARE_FALLBACK.length);
-      return /^[.!?\u2026"'\u201c\u201d\u2018\u2019`\s[\d,\]]*$/.test(rest);
+    for (const bare of BARE_FALLBACKS_NFD) {
+      if (bare.startsWith(cleaned)) return true;
+      if (cleaned.startsWith(bare)) {
+        const rest = cleaned.slice(bare.length);
+        if (/^[.!?\u2026"'\u201c\u201d\u2018\u2019`\s[\d,\]]*$/.test(rest)) {
+          return true;
+        }
+      }
     }
     return false;
   }
@@ -113,6 +122,14 @@ export class CitationStreamFilter {
     };
 
     while (i < this.pending.length) {
+      if (this.skipLineStartSpaces) {
+        while (i < this.pending.length && (this.pending[i] === " " || this.pending[i] === "\t")) {
+          i += 1;
+        }
+        if (i === this.pending.length) break;
+        this.skipLineStartSpaces = false;
+      }
+
       // 1. Inside fenced code block: pass through until a closing fence line appears.
       if (this.inFence) {
         const nl = this.pending.indexOf("\n", i);
@@ -135,29 +152,7 @@ export class CitationStreamFilter {
         continue;
       }
 
-      // 2. Inside inline code span: emit verbatim until a matching backtick run closes it.
-      if (this.inlineCodeTicks > 0) {
-        const ch = this.pending[i];
-        if (ch === "`") {
-          let end = i;
-          while (end < this.pending.length && this.pending[end] === "`") end += 1;
-          if (end === this.pending.length && !isFlush) break;
-          const runLen = end - i;
-          emit(this.pending.slice(i, end));
-          i = end;
-          if (runLen === this.inlineCodeTicks) {
-            this.inlineCodeTicks = 0;
-          }
-          continue;
-        }
-        const nextTick = this.pending.indexOf("`", i);
-        const stop = nextTick === -1 ? this.pending.length : nextTick;
-        emit(this.pending.slice(i, stop));
-        i = stop;
-        continue;
-      }
-
-      // 3. Outside code: check for fenced code block start at beginning of line.
+      // 2. Outside code: check for fenced code block start at beginning of line.
       if (this.atLineStart) {
         let lead = i;
         while (lead < this.pending.length && lead - i < 3 && this.pending[lead] === " ") {
@@ -188,19 +183,55 @@ export class CitationStreamFilter {
 
       const ch = this.pending[i];
 
-      // 4. Inline code opening backticks.
+      // 3. Potential inline code span: confirm a matching closing backtick run before a blank line
+      //    so closed `arr[9]` spans stay intact while an unclosed stray backtick stays prose.
       if (ch === "`") {
-        let end = i;
-        while (end < this.pending.length && this.pending[end] === "`") end += 1;
-        if (end === this.pending.length && !isFlush) break;
-        const runLen = end - i;
-        this.inlineCodeTicks = runLen;
-        emit(this.pending.slice(i, end));
-        i = end;
-        continue;
+        let openEnd = i;
+        while (openEnd < this.pending.length && this.pending[openEnd] === "`") openEnd += 1;
+        if (openEnd === this.pending.length && !isFlush) break;
+        const openLen = openEnd - i;
+
+        const tail = this.pending.slice(openEnd);
+        const blankMatch = BLANK_LINE_PATTERN.exec(tail);
+        const searchLimit = blankMatch ? openEnd + blankMatch.index : this.pending.length;
+
+        let closeEnd = -1;
+        let needMoreForCloseRun = false;
+        let scan = openEnd;
+        while (scan < searchLimit) {
+          if (this.pending[scan] === "`") {
+            let runEnd = scan;
+            while (runEnd < this.pending.length && this.pending[runEnd] === "`") runEnd += 1;
+            if (runEnd === this.pending.length && !isFlush) {
+              needMoreForCloseRun = true;
+              break;
+            }
+            if (runEnd - scan === openLen) {
+              closeEnd = runEnd;
+              break;
+            }
+            scan = runEnd;
+            continue;
+          }
+          scan += 1;
+        }
+
+        if (closeEnd !== -1) {
+          emit(this.pending.slice(i, closeEnd));
+          i = closeEnd;
+          continue;
+        }
+        if (needMoreForCloseRun) break;
+        if (blankMatch || isFlush) {
+          // Unclosed backtick run: literal prose text, never an inline code span.
+          emit(this.pending.slice(i, openEnd));
+          i = openEnd;
+          continue;
+        }
+        break;
       }
 
-      // 5. Horizontal whitespace: hold back at tail in case the next delta starts with `[n]`.
+      // 4. Horizontal whitespace: hold back at tail in case the next delta starts with `[n]`.
       let wsEnd = i;
       if (ch === " " || ch === "\t") {
         while (
@@ -222,7 +253,7 @@ export class CitationStreamFilter {
         }
       }
 
-      // 6. Potential citation marker starting at `bracketStart` (with optional `leadingWs`).
+      // 5. Potential citation marker starting at `bracketStart` (with optional `leadingWs`).
       if (this.pending[wsEnd] === "[") {
         const leadingWs = this.pending.slice(i, wsEnd);
         const bracketStart = wsEnd;
@@ -278,20 +309,34 @@ export class CitationStreamFilter {
           continue;
         }
 
-        if (valid.length > 0) {
-          emit(`${leadingWs}[${valid.join(", ")}]`);
-          i = scan + 1;
-          continue;
-        }
-
-        // All numbers in this bracket are invalid: wait for 1 lookahead character (or flush) so
-        // whitespace before punctuation or double spaces collapse identically to checkCitationsStep.
+        // At least one number is out of range: wait for 1 lookahead character (or flush) so
+        // Markdown links `[7](url)` stay untouched (matching CITATION_MARKER_REGEX `(?!\()`) and
+        // whitespace cleanup around removed citations matches `checkCitationsStep`.
         const afterClose = scan + 1;
         if (afterClose === this.pending.length && !isFlush) {
           break;
         }
 
         const nextChar = this.pending[afterClose];
+        if (nextChar === "(") {
+          emit(this.pending.slice(i, afterClose));
+          i = afterClose;
+          continue;
+        }
+
+        if (valid.length > 0) {
+          emit(`${leadingWs}[${valid.join(", ")}]`);
+          i = afterClose;
+          continue;
+        }
+
+        // Consecutive invalid brackets like `"Hello [7][8]."`: splice out `[7]` and re-evaluate
+        // `leadingWs` against `[8]` so trailing punctuation or spaces still collapse cleanly.
+        if (nextChar === "[") {
+          this.pending = this.pending.slice(0, bracketStart) + this.pending.slice(afterClose);
+          continue;
+        }
+
         if (nextChar === undefined || TRAILING_PUNCTUATION.test(nextChar)) {
           i = afterClose;
           continue;
@@ -301,14 +346,8 @@ export class CitationStreamFilter {
           continue;
         }
         if (this.atLineStart && leadingWs.length === 0 && (nextChar === " " || nextChar === "\t")) {
-          let skip = afterClose;
-          while (
-            skip < this.pending.length &&
-            (this.pending[skip] === " " || this.pending[skip] === "\t")
-          ) {
-            skip += 1;
-          }
-          i = skip;
+          this.skipLineStartSpaces = true;
+          i = afterClose;
           continue;
         }
         emit(leadingWs);
@@ -316,7 +355,7 @@ export class CitationStreamFilter {
         continue;
       }
 
-      // 7. Ordinary character: emit up to the next special character (`[`, `` ` ``, space/tab, newline).
+      // 6. Ordinary character: emit up to the next special character (`[`, `` ` ``, space/tab, newline).
       let next = i + 1;
       while (next < this.pending.length) {
         const c = this.pending[next];

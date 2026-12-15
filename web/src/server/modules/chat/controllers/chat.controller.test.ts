@@ -7,7 +7,7 @@ import { withErrorHandler } from "@/server/middlewares/withErrorHandler";
 import { withRole } from "@/server/middlewares/withRole";
 import type { Role, Session } from "@/server/modules/auth";
 import type { AccessLevel, ChunkMatch, SearchRepository } from "@/server/modules/documents";
-import { CHAT_ALLOWED_ROLES, FALLBACK_REPLY } from "../constants/chat.constants";
+import { CHAT_ALLOWED_ROLES, FALLBACK_REPLY, FALLBACK_REPLY_VI } from "../constants/chat.constants";
 import { ConversationNotFoundError } from "../errors";
 import type { ChatService, ConversationRepository } from "../interfaces/chat.interface";
 import { createRagSteps, runPipeline } from "../rag/pipeline";
@@ -405,7 +405,12 @@ describe("POST /api/chat streaming (PBI-028.1 #405)", () => {
 
   function makeStreamingStack(
     streamImpl: NonNullable<LanguageModel["stream"]>,
-    options: { visibleChunks?: ChunkMatch[]; saveTurn?: ConversationRepository["saveTurn"] } = {},
+    options: {
+      visibleChunks?: ChunkMatch[];
+      saveTurn?: ConversationRepository["saveTurn"];
+      rewriteModel?: LanguageModel;
+      rewriteOnMiss?: boolean;
+    } = {},
   ) {
     const savedTurns: Parameters<ConversationRepository["saveTurn"]>[0][] = [];
     const repo: ConversationRepository = {
@@ -430,6 +435,8 @@ describe("POST /api/chat streaming (PBI-028.1 #405)", () => {
         searchKeyword: async () => [],
       }),
       languageModel,
+      rewriteModel: options.rewriteModel,
+      rewriteOnMiss: options.rewriteOnMiss ?? false,
     });
     const service = new DefaultChatService((input) => runPipeline(input, steps), repo);
     return { handler: route(service).handler, savedTurns };
@@ -609,5 +616,100 @@ describe("POST /api/chat streaming (PBI-028.1 #405)", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "ai_unavailable", requestId: "req-503" });
     expect(savedTurns).toHaveLength(0);
+  });
+
+  it("Rules (#404, #424): never streams the Vietnamese fallback reply", async () => {
+    const { handler, savedTurns } = makeStreamingStack(async function* () {
+      yield "Mình không tìm thấy ";
+      yield "thông tin này trong tài liệu của CLB.";
+    });
+
+    const response = await handler(
+      post({ question: "Thủ đô của nước Úc là gì?" }, { "x-request-id": "req-fb-vi" }),
+    );
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toMatchObject({
+      text: FALLBACK_REPLY_VI,
+      outcome: "not_available",
+      citations: [],
+    });
+    expect(savedTurns).toHaveLength(1);
+  });
+
+  it("integrates #416 informal retry + #424 language + #405 streaming cleanly without double-streaming", async () => {
+    let streamPass = 0;
+    const { handler, savedTurns } = makeStreamingStack(
+      async function* () {
+        streamPass += 1;
+        if (streamPass === 1) {
+          yield FALLBACK_REPLY_VI;
+          return;
+        }
+        yield "Phí hội viên là ";
+        yield "50,000 VND mỗi học kỳ [1].";
+      },
+      {
+        rewriteOnMiss: true,
+        rewriteModel: {
+          async generate() {
+            return { text: "Phí hội viên mỗi học kỳ là bao nhiêu?", tokens: 12 };
+          },
+        },
+      },
+    );
+
+    const original = "phi clb bn tien v ad";
+    const response = await handler(post({ question: original }, { "x-request-id": "req-combo-1" }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/x-ndjson");
+
+    const events = await readNdjsonLines(response);
+    const deltas = events
+      .filter((e): e is { type: "delta"; text: string } => (e as { type: string }).type === "delta")
+      .map((e) => e.text);
+    expect(deltas.join("")).toBe("Phí hội viên là 50,000 VND mỗi học kỳ [1].");
+    expect(deltas.join("")).not.toContain(FALLBACK_REPLY_VI);
+    const done = events.at(-1) as { type: "done"; answer: { text: string; outcome: string } };
+    expect(done.type).toBe("done");
+    expect(done.answer.outcome).toBe("answered");
+    expect(savedTurns).toHaveLength(1);
+    expect(savedTurns[0]?.question).toBe(original);
+    expect(savedTurns[0]?.answer).toBe(done.answer.text);
+  });
+
+  it("ends without done and saves nothing if an informal retry fails mid-stream after emitting deltas", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let streamPass = 0;
+    const { handler, savedTurns } = makeStreamingStack(
+      async function* () {
+        streamPass += 1;
+        if (streamPass === 1) {
+          yield FALLBACK_REPLY_VI;
+          return;
+        }
+        yield "Phí hội viên là ";
+        throw new ProviderError("failure", "upstream dropped mid-retry");
+      },
+      {
+        rewriteOnMiss: true,
+        rewriteModel: {
+          async generate() {
+            return { text: "Phí hội viên mỗi học kỳ là bao nhiêu?", tokens: 12 };
+          },
+        },
+      },
+    );
+
+    const response = await handler(
+      post({ question: "phi clb bn tien v ad" }, { "x-request-id": "req-combo-fail" }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/x-ndjson");
+
+    const events = await readNdjsonLines(response);
+    expect(events.some((e) => (e as { type: string }).type === "delta")).toBe(true);
+    expect(events.some((e) => (e as { type: string }).type === "done")).toBe(false);
+    expect(savedTurns).toHaveLength(0);
+    warnSpy.mockRestore();
   });
 });

@@ -1,6 +1,6 @@
 import "server-only";
 import type { LanguageModel } from "@/server/ai/ports";
-import { FALLBACK_REPLY } from "@/server/modules/chat";
+import { fallbackReplyFor, questionLanguage } from "@/server/modules/chat";
 import { foldDiacritics } from "./text";
 
 function unescapePassageMarkup(value: string): string {
@@ -22,14 +22,15 @@ function queryTerms(text: string): Set<string> {
  */
 export const extractiveFakeLanguageModel: LanguageModel = {
   async generate({ prompt }) {
+    const questionMatch = /\nQuestion:\s*([\s\S]+)$/.exec(prompt);
+    const questionText = unescapePassageMarkup(questionMatch?.[1] ?? "");
     const passageMatches = [
       ...prompt.matchAll(/<passage number="(\d+)"[^>]*>\n([\s\S]*?)\n<\/passage>/g),
     ];
     if (passageMatches.length === 0) {
-      return { text: FALLBACK_REPLY, tokens: 10 };
+      return { text: fallbackReplyFor(questionLanguage(questionText)), tokens: 10 };
     }
-    const questionMatch = /\nQuestion:\s*([\s\S]+)$/.exec(prompt);
-    const qTerms = queryTerms(unescapePassageMarkup(questionMatch?.[1] ?? ""));
+    const qTerms = queryTerms(questionText);
 
     let chosen = {
       number: passageMatches[0][1],

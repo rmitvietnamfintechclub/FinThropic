@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FALLBACK_REPLY } from "../../constants/chat.constants";
+import { FALLBACK_REPLY, FALLBACK_REPLY_VI } from "../../constants/chat.constants";
 import { checkCitationsStep } from "./checkCitations.step";
 import { CitationStreamFilter, formatNdjsonEvent } from "./stream.step";
 
@@ -114,8 +114,13 @@ describe("CitationStreamFilter (PBI-028.1 #405)", () => {
     FALLBACK_REPLY.slice(0, -1),
     `"${FALLBACK_REPLY}"`,
     `${FALLBACK_REPLY} [1]`,
+    FALLBACK_REPLY_VI,
+    FALLBACK_REPLY_VI.normalize("NFD"),
+    FALLBACK_REPLY_VI.slice(0, -1),
+    `"${FALLBACK_REPLY_VI}"`,
+    `${FALLBACK_REPLY_VI} [1]`,
   ])(
-    "Rules (#404): suppresses every delta when the model emits the fallback reply (%s)",
+    "Rules (#404, #424): suppresses every delta when the model emits either fallback reply (%s)",
     (reply) => {
       const { deltas, joined } = runFilter(charChunks(reply), 2);
       expect(deltas).toEqual([]);
@@ -123,11 +128,80 @@ describe("CitationStreamFilter (PBI-028.1 #405)", () => {
     },
   );
 
-  it("streams normally when an answer starts with 'I ' and diverges from FALLBACK_REPLY", () => {
-    const text = "I recommend reading page 2 [1].";
-    const { deltas, joined } = runFilter(charChunks(text), 2);
-    expect(joined).toBe(text);
-    expect(deltas.length).toBeGreaterThan(3);
+  it("streams normally when an answer starts with 'I ' or 'Mình ' and diverges from fallback", () => {
+    for (const text of ["I recommend reading page 2 [1].", "Mình khuyên bạn xem trang 2 [1]."]) {
+      const { deltas, joined } = runFilter(charChunks(text), 2);
+      expect(joined).toBe(text);
+      expect(deltas.length).toBeGreaterThan(3);
+    }
+  });
+
+  it("preserves numeric Markdown links [7](url) and [1, 7](url) identically to checkCitationsStep", async () => {
+    const raw = "See [7](https://example.com) and [1, 7](https://example.com) plus rumor [7].";
+    const { joined } = runFilter(charChunks(raw), 2);
+    const checked = await checkCitationsStep.run({
+      question: "q",
+      history: [],
+      chunks: [1, 2].map((n) => ({
+        chunkId: `c${n}`,
+        documentName: "handbook.pdf",
+        text: "t",
+        page: n,
+        score: 0.9,
+      })),
+      citations: [],
+      answer: raw,
+      outcome: "answered",
+      timings: {},
+    });
+    expect(joined).toBe(checked.answer);
+    expect(joined).toBe("See [7](https://example.com) and [1, 7](https://example.com) plus rumor.");
+  });
+
+  it.each([
+    ["consecutive invalid before period", "Hello [7][8].", "Hello."],
+    ["invalid then valid adjacent", "Hello [7][1].", "Hello [1]."],
+    ["consecutive invalid before word", "Hello [7][8] world.", "Hello world."],
+    ["spaced invalid citations", "Hello [7] [8].", "Hello."],
+    [
+      "line-start invalid followed by multiple spaces",
+      "[7]   Next line stays.",
+      "Next line stays.",
+    ],
+    ["nested brackets around invalid citation", "Value [[7]] stays [1].", "Value [] stays [1]."],
+    [
+      "unclosed backtick before invalid citation",
+      "Here is a `typo and rumor [7].",
+      "Here is a `typo and rumor.",
+    ],
+    [
+      "unclosed backtick across paragraph break",
+      "Here is a `typo [7].\n\nSecond paragraph [1].",
+      "Here is a `typo.\n\nSecond paragraph [1].",
+    ],
+  ])("matches checkCitationsStep char-by-char on edge case: %s", async (_label, raw, expected) => {
+    const { deltas, joined } = runFilter(charChunks(raw), 2);
+    for (const delta of deltas) {
+      expect(delta).not.toContain("[7]");
+      expect(delta).not.toContain("[8]");
+    }
+    const checked = await checkCitationsStep.run({
+      question: "q",
+      history: [],
+      chunks: [1, 2].map((n) => ({
+        chunkId: `c${n}`,
+        documentName: "handbook.pdf",
+        text: "t",
+        page: n,
+        score: 0.9,
+      })),
+      citations: [],
+      answer: raw,
+      outcome: "answered",
+      timings: {},
+    });
+    expect(joined).toBe(expected);
+    expect(joined).toBe(checked.answer);
   });
 });
 

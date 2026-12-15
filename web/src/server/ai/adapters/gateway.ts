@@ -226,6 +226,7 @@ async function* streamWithModel(
   }
 
   let hasNonWhitespace = false;
+  let pendingLeadingWhitespace = "";
   try {
     const result = streamText({
       model,
@@ -236,7 +237,16 @@ async function* streamWithModel(
     });
     for await (const delta of result.textStream) {
       if (delta.length === 0) continue;
-      if (delta.trim() !== "") hasNonWhitespace = true;
+      if (!hasNonWhitespace) {
+        if (delta.trim() === "") {
+          pendingLeadingWhitespace += delta;
+          continue;
+        }
+        hasNonWhitespace = true;
+        yield pendingLeadingWhitespace + delta;
+        pendingLeadingWhitespace = "";
+        continue;
+      }
       yield delta;
     }
     if (!hasNonWhitespace) {
@@ -324,6 +334,16 @@ export const gatewayLanguageModel: LanguageModel = {
     } catch (caught) {
       // Never splice two models mid-sentence; only switch to the fallback if nothing was streamed yet.
       if (emittedAny || input.signal?.aborted) {
+        if (emittedAny && !input.signal?.aborted) {
+          logger.warn("ai call failed", {
+            operation: "stream",
+            model: primaryModel,
+            attempt: 1,
+            kind: failure?.kind ?? "failure",
+            ...(failure?.status !== undefined ? { status: failure.status } : {}),
+            ...(failure?.error ? { error: failure.error } : {}),
+          });
+        }
         throw caught;
       }
       const errorName = failure ? failure.error : caught instanceof Error ? caught.name : undefined;

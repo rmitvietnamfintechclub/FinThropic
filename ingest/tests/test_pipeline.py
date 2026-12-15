@@ -70,6 +70,7 @@ def test_run_batch_continues_past_a_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(pipeline, "EmbedStep", _NoEmbed)
+    monkeypatch.setenv("GEMINI_PAID_API_KEY", "k")
     fake = FakeDocumentWriter()
     result = run_batch(
         [

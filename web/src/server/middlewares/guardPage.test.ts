@@ -13,7 +13,13 @@ const next = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ redirect: next.redirect }));
 vi.mock("next/headers", () => ({ headers: next.headers }));
 
-const sessionOf = (role: Role): Session => ({ userId: "u1", role, accessToken: "tok" });
+/** A session that has accepted the privacy notice (#108); the consent rules are in pageAccess.service.test.ts. */
+const sessionOf = (role: Role): Session => ({
+  userId: "u1",
+  role,
+  accessToken: "tok",
+  consentAt: "2026-12-09T06:50:35.123Z",
+});
 
 /** A guard whose auth service answers with `session` and records what it was asked with. */
 function guardWith(session: Session | null, mockOn = false) {
@@ -37,6 +43,12 @@ describe("guardPage", () => {
     const { guard } = guardWith(null);
     await expect(guard("member")).rejects.toThrow("NEXT_REDIRECT /sign-in");
     expect(next.redirect).toHaveBeenCalledWith("/sign-in");
+  });
+
+  it("sends someone who has not accepted the notice to /consent, and shows them the notice (#108)", async () => {
+    const pending: Session = { ...sessionOf("member"), consentAt: null };
+    await expect(guardWith(pending).guard("member")).rejects.toThrow("NEXT_REDIRECT /consent");
+    await expect(guardWith(pending).guard("consent")).resolves.toBeUndefined();
   });
 
   it("sends a member who opens the admin area to the chat", async () => {

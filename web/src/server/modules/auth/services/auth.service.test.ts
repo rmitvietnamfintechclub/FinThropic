@@ -27,7 +27,7 @@ function service(options: { userId?: string | null; profile?: StoredProfile | nu
     async findOwn(token, userId) {
       calls.profile.push({ token, userId });
       return options.profile === undefined
-        ? { userId: "u1", role: "member", status: "active" }
+        ? { userId: "u1", role: "member", status: "active", consentAt: null }
         : options.profile;
     },
   };
@@ -41,8 +41,18 @@ describe("DefaultAuthService.getSession", () => {
       userId: "u1",
       role: "member",
       accessToken: "tok",
+      consentAt: null,
     });
     expect(calls.profile).toEqual([{ token: "tok", userId: "u1" }]);
+  });
+
+  it("carries when the person accepted the privacy notice, from the same profile read (#108)", async () => {
+    const consentAt = "2026-12-09T06:50:35.123+00:00";
+    const { auth, calls } = service({
+      profile: { userId: "u1", role: "member", status: "active", consentAt },
+    });
+    await expect(auth.getSession(signedIn)).resolves.toMatchObject({ consentAt });
+    expect(calls.profile).toHaveLength(1);
   });
 
   it("is null without a token, and never calls Supabase", async () => {
@@ -89,12 +99,16 @@ describe("DefaultAuthService.getSession", () => {
   });
 
   it("is null for a deactivated account", async () => {
-    const { auth } = service({ profile: { userId: "u1", role: "admin", status: "deactivated" } });
+    const { auth } = service({
+      profile: { userId: "u1", role: "admin", status: "deactivated", consentAt: null },
+    });
     await expect(auth.getSession(signedIn)).resolves.toBeNull();
   });
 
   it("is null for a role the app does not know", async () => {
-    const { auth } = service({ profile: { userId: "u1", role: "superuser", status: "active" } });
+    const { auth } = service({
+      profile: { userId: "u1", role: "superuser", status: "active", consentAt: null },
+    });
     await expect(auth.getSession(signedIn)).resolves.toBeNull();
   });
 });

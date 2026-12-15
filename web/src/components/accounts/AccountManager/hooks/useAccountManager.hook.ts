@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useConfirm } from "@/common/ui/data/useConfirm";
 import { toast } from "@/common/ui/toast/toastStore";
+import { z } from "zod";
 import {
+  ACCOUNT_EMAIL_DOMAIN,
   createUserRequestDtoSchema,
   type CreateUserRequestDto,
   type UserDto,
@@ -34,6 +36,18 @@ export const ROLE_NAMES: Record<UserRoleDto, string> = {
 const NO_FILTERS: UserFilters = { search: "", role: "", status: "", page: 1 };
 const EMPTY_FORM: CreateUserRequestDto = { name: "", email: "", role: "member", semester: "" };
 
+/**
+ * What to say under a field the contract refuses. Role has no words: it is picked from a list of the
+ * contract's own values, so it cannot be wrong.
+ */
+const FIELD_MESSAGES = {
+  name: "Enter a name.",
+  email: `Use an @${ACCOUNT_EMAIL_DOMAIN} address.`,
+  semester: "Enter a semester like 2026C.",
+};
+type Field = keyof typeof FIELD_MESSAGES;
+type FieldErrors = Partial<Record<Field, string>>;
+
 const say = (tone: "success" | "error", title: string) =>
   toast.show({ id: "accounts", tone, title, duration: tone === "success" ? 4000 : 6000 });
 
@@ -53,8 +67,8 @@ export function useAccountManager() {
 
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
-  /** The field in error and what is wrong with it: shown in a toast, read out on the field. */
-  const [invalid, setInvalid] = useState<{ field: "name" | "email"; message: string } | null>(null);
+  /** The fields in error and what is wrong with each: shown under the field, the first in a toast. */
+  const [invalid, setInvalid] = useState<FieldErrors | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [saving, setSaving] = useState(false);
   const sending = useRef(false);
@@ -77,12 +91,12 @@ export function useAccountManager() {
     [],
   );
 
-  function markInvalid(field: "name" | "email", message: string) {
-    setInvalid({ field, message });
-    say("error", message);
+  function markInvalid(errors: FieldErrors) {
+    setInvalid(errors);
+    say("error", Object.values(errors)[0]);
   }
 
-  // The field in error takes the focus, so a keyboard or screen reader user lands on it.
+  // The first field in error takes the focus, so a keyboard or screen reader user lands on it.
   useEffect(() => {
     if (invalid) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [invalid]);
@@ -92,10 +106,13 @@ export function useAccountManager() {
     if (sending.current) return;
     const input = createUserRequestDtoSchema.safeParse(form);
     if (!input.success) {
-      const field = input.error.issues[0]?.path[0] === "email" ? "email" : "name";
+      const refused = z.flattenError(input.error).fieldErrors;
+      // In the order of the form, so the toast speaks about the field that takes the focus.
+      const fields = Object.keys(FIELD_MESSAGES) as Field[];
       return markInvalid(
-        field,
-        field === "email" ? "Enter a valid email address." : "Enter a name.",
+        Object.fromEntries(
+          fields.filter((field) => refused[field]).map((field) => [field, FIELD_MESSAGES[field]]),
+        ),
       );
     }
     sending.current = true;
@@ -108,7 +125,7 @@ export function useAccountManager() {
     } catch (error) {
       if (leaveIfSignedOut(error)) return;
       if (error instanceof HttpError && error.status === 409) {
-        markInvalid("email", "An account with this email already exists.");
+        markInvalid({ email: "An account with this email already exists." });
       } else {
         say("error", "We could not create the account. Try again.");
       }
@@ -151,7 +168,7 @@ export function useAccountManager() {
       setInvalid(null);
     },
     /** What is wrong with a field, or undefined. */
-    errorOf: (field: "name" | "email") => (invalid?.field === field ? invalid.message : undefined),
+    errorOf: (field: Field) => invalid?.[field],
     formRef,
     saving,
     create: (event: FormEvent) => void create(event),

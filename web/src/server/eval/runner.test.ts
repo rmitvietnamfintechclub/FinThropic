@@ -1,8 +1,17 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fakeWordEmbedder } from "@/server/ai/adapters/fake";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
 import { FALLBACK_REPLY, RELEVANCE_THRESHOLD, createRagSteps } from "@/server/modules/chat";
-import type { EvalChunkRow, EvalQuestionRow } from "./inputs";
+import {
+  checkEvalInputs,
+  evalChunkRowSchema,
+  evalQuestionRowSchema,
+  parseJsonl,
+  type EvalChunkRow,
+  type EvalQuestionRow,
+} from "./inputs";
 import {
   GENERATE_STEP_NAME,
   REWRITE_STEP_NAME,
@@ -119,18 +128,19 @@ describe("evaluation runner", () => {
     expect(noAnswer?.scores.fallbackCorrect).toBe(true);
   }, 20_000);
 
-  it("stops before generation on low similarity so the language model is not called for off-topic questions", async () => {
+  it("stops before generation on low similarity (0 calls with rewrite off; 1 rewrite + 0 generate with rewrite on)", async () => {
     let generated = 0;
     const orthogonalEmbedder: Embedder = {
       async embed(texts, task) {
         return texts.map(() => (task === "document" ? [1, 0] : [0, 1]));
       },
     };
-    const summary = await runEvaluation(
+    const offSummary = await runEvaluation(
       chunks.slice(0, 1),
       [{ id: "off", question: "Completely unrelated topic", gold: null }],
       {
         embedder: orthogonalEmbedder,
+        rewrite: false,
         languageModel: {
           async generate() {
             generated += 1;
@@ -140,12 +150,46 @@ describe("evaluation runner", () => {
       },
     );
 
-    expect(summary.questions[0]?.top1VectorSimilarity).toBeLessThan(RELEVANCE_THRESHOLD);
-    expect(summary.questions[0]?.outcome).toBe("not_available");
-    expect(summary.questions[0]?.answer).toBe(FALLBACK_REPLY);
-    expect(summary.questions[0]?.modelCalls).toBe(0);
+    expect(offSummary.questions[0]?.top1VectorSimilarity).toBeLessThan(RELEVANCE_THRESHOLD);
+    expect(offSummary.questions[0]?.outcome).toBe("not_available");
+    expect(offSummary.questions[0]?.answer).toBe(FALLBACK_REPLY);
+    expect(offSummary.questions[0]?.modelCalls).toBe(0);
     expect(generated).toBe(0);
+
+    const onSummary = await runEvaluation(
+      chunks.slice(0, 1),
+      [{ id: "off", question: "Completely unrelated topic", gold: null }],
+      {
+        embedder: orthogonalEmbedder,
+        languageModel: {
+          async generate() {
+            return { text: "Rewritten unrelated question?", tokens: 8 };
+          },
+        },
+      },
+    );
+
+    expect(onSummary.questions[0]?.outcome).toBe("not_available");
+    expect(onSummary.questions[0]?.answer).toBe(FALLBACK_REPLY);
+    expect(onSummary.questions[0]?.rewriteModelCalls).toBe(1);
+    expect(onSummary.questions[0]?.generateModelCalls).toBe(0);
   }, 20_000);
+
+  it("validates the committed synthetic informal-questions.jsonl against public-chunks.jsonl (#416)", () => {
+    const exampleDir = resolve(import.meta.dirname, "example");
+    const pubChunks = parseJsonl(
+      readFileSync(resolve(exampleDir, "public-chunks.jsonl"), "utf8"),
+      evalChunkRowSchema,
+      "public-chunks.jsonl",
+    );
+    const informalQuestions = parseJsonl(
+      readFileSync(resolve(exampleDir, "informal-questions.jsonl"), "utf8"),
+      evalQuestionRowSchema,
+      "informal-questions.jsonl",
+    );
+    expect(informalQuestions).toHaveLength(10);
+    expect(() => checkEvalInputs(pubChunks, informalQuestions)).not.toThrow();
+  });
 
   it("forwards follow-up history, counts rewrite vs generate model calls, and honors rewrite: false", async () => {
     const rewriteAwareModel: LanguageModel = {

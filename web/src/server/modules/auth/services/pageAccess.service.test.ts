@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { PageArea, Role } from "../interfaces/auth.interface";
 import { homeFor, pageRedirect } from "./pageAccess.service";
 
-// The page rules of #126, cell by cell. `null` as the session stands for every way of not being
-// signed in: no cookie, an invalid token, a deactivated account, no profile (getSession turns all of
-// them into null).
+// The page rules of #126 and #108, cell by cell. `null` as the session stands for every way of not
+// being signed in: no cookie, an invalid token, a deactivated account, no profile (getSession turns
+// all of them into null).
 
 const NO_SESSION = null;
-const as = (role: Role) => ({ role });
+/** Signed in and has accepted the privacy notice. */
+const as = (role: Role) => ({ role, consentAt: "2026-12-09T06:50:35.123Z" });
+/** Signed in but has not accepted the notice yet (#108). */
+const pending = (role: Role) => ({ role, consentAt: null });
 
 describe("homeFor", () => {
   it.each([
@@ -34,8 +37,26 @@ describe("pageRedirect", () => {
     ["admin", as("member"), "/chat"],
     ["admin", as("ebmb"), "/chat"],
     ["admin", as("admin"), null],
+    // #108: the notice shows first, for every role, and only until it is accepted.
+    ["guest", pending("member"), "/consent"],
+    ["guest", pending("admin"), "/consent"],
+    ["member", pending("member"), "/consent"],
+    ["member", pending("ebmb"), "/consent"],
+    ["member", pending("admin"), "/consent"],
+    ["admin", pending("member"), "/consent"],
+    ["admin", pending("admin"), "/consent"],
+    ["consent", NO_SESSION, "/sign-in"],
+    ["consent", pending("member"), null],
+    ["consent", pending("admin"), null],
+    ["consent", as("member"), "/chat"],
+    ["consent", as("ebmb"), "/chat"],
+    ["consent", as("admin"), "/admin"],
   ] as const)("in the %s area, %o goes to %s", (area, session, target) => {
     expect(pageRedirect(area, session)).toBe(target);
+  });
+
+  it("counts a session without a consent time at all as not accepted (fails closed)", () => {
+    expect(pageRedirect("member", { role: "member" })).toBe("/consent");
   });
 
   it("refuses an area it has no rule for, rather than showing the page", () => {
@@ -48,9 +69,14 @@ describe("pageRedirect", () => {
       "/sign-in": "guest",
       "/chat": "member",
       "/admin": "admin",
+      "/consent": "consent",
     };
-    for (const session of [NO_SESSION, as("member"), as("ebmb"), as("admin")]) {
-      for (const start of ["guest", "member", "admin"] as const) {
+    const sessions = [
+      NO_SESSION,
+      ...(["member", "ebmb", "admin"] as const).flatMap((role) => [as(role), pending(role)]),
+    ];
+    for (const session of sessions) {
+      for (const start of ["guest", "member", "admin", "consent"] as const) {
         const first = pageRedirect(start, session);
         if (first === null) continue;
         const landing = areaOf[first];

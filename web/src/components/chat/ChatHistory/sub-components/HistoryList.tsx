@@ -22,7 +22,7 @@ export function HistoryList({ history }: { history: ReturnType<typeof useChatHis
   // The other rows fade back only while the open conversation is in the list.
   const dim = marker.box !== null;
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 [@media(max-height:35rem)]:flex-none">
       <button
         type="button"
         data-new-chat
@@ -44,7 +44,7 @@ export function HistoryList({ history }: { history: ReturnType<typeof useChatHis
         />
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto [@media(max-height:35rem)]:flex-none [@media(max-height:35rem)]:overflow-visible">
         {history.status === "loading" ? (
           <p role="status" className="p-2 text-sm text-ink-muted">
             Loading your conversations…

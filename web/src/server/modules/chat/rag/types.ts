@@ -61,6 +61,10 @@ export interface RagContext {
   /** Caller Access Level derived server-side from `session.role` by `sessionStep`. */
   accessLevel?: AccessLevel;
   rewritten?: string;
+  /** True after a single informal-question rewrite attempt (#416) so no request pays twice. */
+  informalRewriteAttempted?: boolean;
+  /** Duration in ms of the informal-question rewrite call when it ran (#416), reported in eval. */
+  informalRewriteMs?: number;
   /** The question as a normalized vector (task "query"), set by the embedQuestion step for vector search. */
   questionEmbedding?: number[];
   /** Ranked vector matches produced by the search step before RRF fusion (#85). */
@@ -74,6 +78,10 @@ export interface RagContext {
   /** Markdown-aware blocks checked for uncited factual claims by `checkCitationsStep` (#89). */
   answerBlocks?: AnswerBlock[];
   outcome?: "answered" | "not_available";
+  /** Optional streaming callback invoked with safe, citation-checked text deltas (#405). */
+  onDelta?: (text: string) => void;
+  /** Optional abort signal propagated to streaming generation when the caller disconnects (#405). */
+  signal?: AbortSignal;
   timings: Record<string, number>;
 }
 

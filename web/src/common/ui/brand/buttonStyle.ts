@@ -26,7 +26,7 @@ export const PLAIN_SPECULAR = {
 
 /** The component's own focus outline is the text colour (white), which a white page would hide. */
 export const BUTTON_BASE = {
-  height: 48,
+  height: "3rem",
   padding: 0,
   fontSize: "0.875rem",
   boxShadow: "none",

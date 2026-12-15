@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ProviderError } from "@/server/ai/errors";
 import type { LanguageModel } from "@/server/ai/ports";
-import { FALLBACK_REPLY } from "../../constants/chat.constants";
-import { SYSTEM_PROMPT } from "../prompt";
+import { FALLBACK_REPLY, FALLBACK_REPLY_VI } from "../../constants/chat.constants";
+import { PROMPT_VERSION, SYSTEM_PROMPT } from "../prompt";
 import type { RagContext } from "../types";
 import { createGenerateStep } from "./generate.step";
 
@@ -190,6 +190,42 @@ describe("generate step", () => {
     expect(ctx.outcome).toBe("not_available");
     expect(ctx.answer).toBe(FALLBACK_REPLY);
     expect(ctx.citations).toEqual([]);
+  });
+
+  it.each([
+    ["exact sentence", `${FALLBACK_REPLY_VI}\n`],
+    ["NFD-normalized", FALLBACK_REPLY_VI.normalize("NFD")],
+    ["without its full stop", FALLBACK_REPLY_VI.slice(0, -1)],
+    ["in double quotes", `"${FALLBACK_REPLY_VI}"`],
+    ["followed by a citation", `${FALLBACK_REPLY_VI} [1]`],
+  ])(
+    "TC4 (AC3): treats the Vietnamese fallback sentence %s as not available with no citations",
+    async (_label, reply) => {
+      const ctx = await createGenerateStep(modelReplying(reply).model).run(
+        contextFor("Thủ đô của nước Úc là thành phố nào?"),
+      );
+
+      expect(ctx.outcome).toBe("not_available");
+      expect(ctx.answer).toBe(FALLBACK_REPLY_VI);
+      expect(ctx.citations).toEqual([]);
+    },
+  );
+
+  it("TC4 (AC3): normalizes an English fallback to Vietnamese for a Vietnamese question", async () => {
+    const ctx = await createGenerateStep(modelReplying(FALLBACK_REPLY).model).run(
+      contextFor("ê mình mới vô thì được chọn team nào vậy?"),
+    );
+
+    expect(ctx.outcome).toBe("not_available");
+    expect(ctx.answer).toBe(FALLBACK_REPLY_VI);
+    expect(ctx.citations).toEqual([]);
+  });
+
+  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v2)", () => {
+    expect(PROMPT_VERSION).toBe("answer-v2");
+    expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY);
+    expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY_VI);
+    expect(SYSTEM_PROMPT).toContain("language of the Question");
   });
 
   it("throws ProviderError failure when the model returns only whitespace", async () => {

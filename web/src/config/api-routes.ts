@@ -13,7 +13,7 @@ export const API_ROUTES = {
   users: "/api/users", // POST is real; the rest is mock only (#105, #106, #246)
   audit: "/api/audit", // #134
   chat: "/api/chat",
-  conversations: "/api/conversations", // mock only until PBI-029
+  conversations: "/api/conversations", // #401
   citations: "/api/citations",
   ratings: "/api/ratings", // proposed, mock only until PBI-029
 } as const;

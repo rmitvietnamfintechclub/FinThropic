@@ -147,3 +147,5 @@ bun --conditions=react-server src/server/eval/keywordRanking.ts \
 This benchmark opts into the #149 migrations in memory. It compares `ts_rank_cd` with normalization 0, 1 and 5 (1 | 4), then `ts_rank` with 0 and 1. It keeps the same exact cosine results for all five, merges the lists with the chat module's reciprocal rank fusion, and scores the first gold location. Recall@5 and MRR cover answerable questions only. MRR uses up to 20 keyword matches or 6 fused matches. Keyword time in milliseconds measures the local SQL call after one warm-up. It excludes setup, embeddings and generation.
 
 Keep the final question set with its authorized evaluator. Record aggregate results separately for each set. Do not choose a production ranking from synthetic scores.
+
+See the [retrieval comparison and decision](../../../../eval/benchmarks/bilingual-retrieval.md) for the exploratory SQL results and the separate local BM25 and query rewrite experiments. The command above covers the five SQL choices only.

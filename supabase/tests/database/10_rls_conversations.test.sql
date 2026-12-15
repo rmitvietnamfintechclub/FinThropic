@@ -12,7 +12,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(29);
+select plan(30);
 
 -- Four people and four conversations, inserted as the database owner ------------
 insert into auth.users (id, email) values
@@ -32,6 +32,9 @@ insert into public.conversations (id, user_id, title) values
   ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000a2', 'Board budget'),
   ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000a4', 'Old question'),
   ('00000000-0000-0000-0000-0000000000e5', '00000000-0000-0000-0000-0000000000a1', 'To delete');
+-- A date in the past, so a rename that moved it would show (#401).
+update public.conversations set updated_at = '2026-01-01 00:00:00+00'
+ where id = '00000000-0000-0000-0000-0000000000e1';
 
 
 -- Visitor: no session ----------------------------------------------------------
@@ -160,6 +163,10 @@ select results_eq(
            ('00000000-0000-0000-0000-0000000000e2'::uuid, '00000000-0000-0000-0000-0000000000a2'::uuid, 'Board budget'::text),
            ('00000000-0000-0000-0000-0000000000e4'::uuid, '00000000-0000-0000-0000-0000000000a4'::uuid, 'Old question'::text)$$,
   'only the member''s own rename and delete went through');
+select results_eq(
+  $$select updated_at from public.conversations where id = '00000000-0000-0000-0000-0000000000e1'$$,
+  $$values ('2026-01-01 00:00:00+00'::timestamptz)$$,
+  'renaming keeps the date, so the conversation keeps its place in the history (#401)');
 
 select * from finish();
 

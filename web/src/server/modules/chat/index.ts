@@ -3,9 +3,11 @@ import "server-only";
 import { getEnv } from "@/server/config/env";
 import type { Handler } from "@/server/middlewares/withErrorHandler";
 import { createChatController, withChatEnabled } from "./controllers/chat.controller";
+import { createConversationController } from "./controllers/conversation.controller";
 import { runPipeline } from "./rag/pipeline";
 import { SupabaseConversationRepository } from "./repositories/conversation.repository";
 import { DefaultChatService } from "./services/chat.service";
+import { DefaultConversationService } from "./services/conversation.service";
 
 export type * from "./interfaces/chat.interface";
 export {
@@ -39,8 +41,15 @@ export { createRagSteps, runPipeline, type RagPipelineDeps } from "./rag/pipelin
 export { PROMPT_VERSION } from "./rag/prompt";
 export type { KeywordMatch, RagChunk, RagCitation, RagContext, RagStep } from "./rag/types";
 
+const conversations = new SupabaseConversationRepository();
+
 export const chatController = createChatController(
-  new DefaultChatService((input) => runPipeline(input), new SupabaseConversationRepository()),
+  new DefaultChatService((input) => runPipeline(input), conversations),
+);
+
+/** List, open, rename and delete the caller's own conversations (#401). */
+export const conversationController = createConversationController(
+  new DefaultConversationService(conversations),
 );
 
 // The flag is read on each request, not at import, so importing this module never needs the

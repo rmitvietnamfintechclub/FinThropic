@@ -563,9 +563,15 @@ def test_small_pdf_and_missing_ghostscript_keep_the_original(tmp_path: Path) -> 
 def test_dry_run_compresses_and_reports_bytes_saved(
     tmp_path: Path, drive: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(loader, "compress_pdf", _fake_gs(2))
+    # Two generated PDFs can differ by a few bytes, so compare with the sizes actually written.
+    compressed_sizes: list[int] = []
+
+    def fake_gs(source: Path, target: Path, ghostscript: str) -> None:
+        compressed_sizes.append(_pdf(target).stat().st_size)
+
+    monkeypatch.setattr(loader, "compress_pdf", fake_gs)
     monkeypatch.setattr(loader.shutil, "which", lambda name: "/usr/bin/gs")
-    _pdf(drive / "Member Assets 2026/Resources/deck.pdf", padding=3 * 1024 * 1024)
+    deck = _pdf(drive / "Member Assets 2026/Resources/deck.pdf", padding=3 * 1024 * 1024)
     tab = _tab(
         tmp_path / "Member.csv",
         [_row("Member Assets 2026 / Resources", "deck.pdf", "PDF", "Member")],
@@ -580,7 +586,7 @@ def test_dry_run_compresses_and_reports_bytes_saved(
     report = json.loads(out_json.read_text())
     assert report["dry_run"] is True
     assert report["http_requests"] == 0
-    assert report["bytes_saved_by_compression"] == 3 * 1024 * 1024
+    assert report["bytes_saved_by_compression"] == deck.stat().st_size - compressed_sizes[0]
     assert report["bytes_without_compression_and_dedupe"] == (
         report["bytes_stored"] + report["bytes_saved_by_compression"]
     )

@@ -10,6 +10,9 @@ export const FALLBACK_REPLY_VI = "Mình không tìm thấy thông tin này trong
 
 export const FALLBACK_REPLIES = [FALLBACK_REPLY, FALLBACK_REPLY_VI] as const;
 
+/** Shown for a conversation saved without a title (#401); save_chat_turn always gives one. */
+export const UNTITLED_CONVERSATION = "Untitled conversation";
+
 /**
  * Lowest top vector similarity (cosine similarity, -1 to 1, higher is closer) that still counts as relevant. Below it the pipeline
  * returns FALLBACK_REPLY and never calls the model.

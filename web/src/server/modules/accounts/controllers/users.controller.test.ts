@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Session } from "@/server/modules/auth";
-import { AccountNotFoundError, EmailTakenError, NotAdminError, OwnAccountError } from "../errors";
+import {
+  AccountNotFoundError,
+  EmailRateLimitError,
+  EmailTakenError,
+  NotAdminError,
+  NotInvitableError,
+  OwnAccountError,
+} from "../errors";
 import type { Account, NewAccount } from "../interfaces/accounts.interface";
 import { createUsersController } from "./users.controller";
 
@@ -27,9 +34,13 @@ function post(body: unknown) {
 }
 
 // A fake service that records what it was asked and answers with the account, or throws.
-function controller(answer: () => Promise<Account> = async () => account) {
+function controller(
+  answer: () => Promise<Account> = async () => account,
+  resendAnswer: () => Promise<void> = async () => {},
+) {
   const calls: { actorId: string; input: NewAccount }[] = [];
   const deactivations: { actorId: string; userId: string }[] = [];
+  const resends: { actorId: string; userId: string }[] = [];
   const handler = createUsersController({
     async createAccount(actorId, input) {
       calls.push({ actorId, input });
@@ -39,8 +50,19 @@ function controller(answer: () => Promise<Account> = async () => account) {
       deactivations.push({ actorId, userId });
       return answer();
     },
+    async resendInvitation(actorId, userId) {
+      resends.push({ actorId, userId });
+      return resendAnswer();
+    },
   });
-  return { create: handler.create, deactivate: handler.deactivate, calls, deactivations };
+  return {
+    create: handler.create,
+    deactivate: handler.deactivate,
+    resendInvitation: handler.resendInvitation,
+    calls,
+    deactivations,
+    resends,
+  };
 }
 
 function patch(id: string, body: unknown) {
@@ -185,5 +207,66 @@ describe("users controller: deactivate", () => {
     await expect(deactivate(patch(account.id, { status: "deactivated" }), context)).rejects.toThrow(
       "database down",
     );
+  });
+});
+
+describe("users controller: resend invitation (#236)", () => {
+  const resend = (id: string, body?: string) =>
+    new Request(`http://localhost/api/users/${id}/invitation`, { method: "POST", body });
+
+  it("answers 204 with no body once the email is sent", async () => {
+    const { resendInvitation } = controller();
+    const response = await resendInvitation(resend(account.id), context);
+    expect(response.status).toBe(204);
+    await expect(response.text()).resolves.toBe("");
+  });
+
+  it("passes the id from the path and the Admin from the session, and ignores any body", async () => {
+    const { resendInvitation, resends } = controller();
+    await resendInvitation(resend(account.id, '{"actorId":"someone-else"}'), context);
+    expect(resends).toEqual([{ actorId: "admin-1", userId: account.id }]);
+  });
+
+  it.each([
+    ["not found", new AccountNotFoundError(), 404, "not_found"],
+    [
+      "an account that accepted already or is deactivated",
+      new NotInvitableError(),
+      409,
+      "conflict",
+    ],
+  ] as const)("answers %s with %i %s", async (_what, error, status, code) => {
+    const { resendInvitation } = controller(undefined, async () => {
+      throw error;
+    });
+    const response = await resendInvitation(resend(account.id), context);
+    expect(response.status).toBe(status);
+    await expect(response.json()).resolves.toEqual({ error: code, requestId: "r1" });
+  });
+
+  it("answers 429 rate_limited with Retry-After when Auth sends no more emails for now", async () => {
+    const { resendInvitation } = controller(undefined, async () => {
+      throw new EmailRateLimitError();
+    });
+    const response = await resendInvitation(resend(account.id), context);
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("3600");
+    await expect(response.json()).resolves.toEqual({ error: "rate_limited", requestId: "r1" });
+  });
+
+  it.each([
+    ["an id that is not a uuid", "not-a-uuid"],
+    ["bad percent-encoding in the id", "%E0%A4%A"],
+  ])("throws a ZodError (400 in the route) for %s, and never calls the service", async (_w, id) => {
+    const { resendInvitation, resends } = controller();
+    await expect(resendInvitation(resend(id), context)).rejects.toMatchObject({ name: "ZodError" });
+    expect(resends).toEqual([]);
+  });
+
+  it("lets any other error through, so withErrorHandler answers 500", async () => {
+    const { resendInvitation } = controller(undefined, async () => {
+      throw new Error("smtp down");
+    });
+    await expect(resendInvitation(resend(account.id), context)).rejects.toThrow("smtp down");
   });
 });

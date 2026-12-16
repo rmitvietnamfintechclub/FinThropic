@@ -50,6 +50,17 @@ export interface KeywordChunkMatch {
   keywordRank: number;
 }
 
+export interface BilingualSearchRepository extends SearchRepository {
+  searchBm25(
+    english: string,
+    original: string,
+    limit: number,
+  ): Promise<{
+    english: KeywordChunkMatch[];
+    original: KeywordChunkMatch[];
+  }>;
+}
+
 /** Search queries. Give it the signed-in person's client, so Row Level Security picks the level. */
 export interface SearchRepository {
   /** Nearest chunks first; at most `limit` (1 to 50). */

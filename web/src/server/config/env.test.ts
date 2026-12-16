@@ -188,3 +188,12 @@ describe("readEnv", () => {
     expect(() => readEnv({ ...valid, SUPABASE_SECRET_KEY: "" })).toThrow("SUPABASE_SECRET_KEY");
   });
 });
+
+it("requires explicit bilingual opt-in and paired HTTPS translator credentials", () => {
+  expect(readEnv(valid).CHAT_BILINGUAL_SEARCH).toBe(false);
+  expect(readEnv({ ...valid, CHAT_BILINGUAL_SEARCH: "true" }).CHAT_BILINGUAL_SEARCH).toBe(true);
+  expect(() => readEnv({ ...valid, OPUS_MT_URL: "https://example.test" })).toThrow("OPUS_MT_URL");
+  expect(() =>
+    readEnv({ ...valid, OPUS_MT_URL: "http://example.test", OPUS_MT_TOKEN: "fake" }),
+  ).toThrow("OPUS_MT_URL");
+});

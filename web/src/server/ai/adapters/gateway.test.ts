@@ -905,3 +905,21 @@ describe("gatewayLanguageModel.stream (PBI-028.1 #405)", () => {
     expect(mocks.google.doStream).not.toHaveBeenCalled();
   });
 });
+
+it("uses the dedicated search model once, without retrying on rate limits", async () => {
+  const { gatewayQueryRewriter } = await import("./gateway");
+  mocks.google.doGenerate.mockRejectedValue(apiError(429));
+  await expect(
+    gatewayQueryRewriter.generate({ system: SYSTEM, prompt: QUESTION }),
+  ).rejects.toThrow();
+  expect(mocks.google.doGenerate).toHaveBeenCalledTimes(1);
+  expect(mocks.google.languageModelIds).toContain("gemini-3.1-flash-lite");
+  expect(mocks.google.doGenerate.mock.calls[0][0].maxOutputTokens).toBe(256);
+});
+
+it("does not retry a failed extra query embedding", async () => {
+  const { expansionEmbedder } = await import("./gateway");
+  mocks.google.doEmbed.mockRejectedValue(apiError(429));
+  await expect(expansionEmbedder.embed(["Alternate query"], "query")).rejects.toThrow();
+  expect(mocks.google.doEmbed).toHaveBeenCalledTimes(1);
+});

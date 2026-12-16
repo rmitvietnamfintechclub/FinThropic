@@ -84,7 +84,7 @@ export function createBilingualSearchStep(deps: BilingualDeps): RagStep {
               ...ctx,
               previousQuestion: previous,
               chunks,
-              vectorMatches: chunks.filter((c) => c.score > 0),
+              vectorMatches: [...original, ...alternate],
             };
           }
         } catch {

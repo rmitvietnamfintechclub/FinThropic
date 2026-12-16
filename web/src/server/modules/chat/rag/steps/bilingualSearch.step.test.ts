@@ -97,6 +97,20 @@ describe("selective bilingual retrieval", () => {
     expect(t.answer.mock.calls[0][0].prompt).toContain("Question: " + query);
     expect(t.generate).toHaveBeenCalledTimes(1);
   });
+  it("keeps the only relevant rewrite hit in the prompt when six weak originals outrank it", async () => {
+    const t = setup(0.49);
+    const originals = Array.from({ length: 20 }, (_, i) => hit(String(i), 0.49 - i * 0.01));
+    const relevant = { ...hit("alternate", 0.5), text: "The budget deadline is Monday." };
+    t.searchVector.mockReset().mockResolvedValueOnce(originals).mockResolvedValueOnce([relevant]);
+    const result = await t.run();
+    expect(result.vectorMatches).toHaveLength(21);
+    expect(result.chunks).toHaveLength(6);
+    expect(result.chunks[0]).toEqual(originals[0]);
+    expect(t.answer.mock.calls[0][0].prompt).toContain(relevant.text);
+    // When the original leader is pinned sixth, the rewrite takes fifth instead.
+    const crowded = fuseSearch(originals, [relevant, ...originals.slice(1)], [], [], "rewritten");
+    expect(crowded.slice(-2)).toEqual([relevant, originals[0]]);
+  });
   it("starts the original embedding and the follow-up rewrite together, omitting prior answers", async () => {
     const t = setup(0.9);
     let release!: (vectors: number[][]) => void;

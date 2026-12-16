@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   BILINGUAL_RRF_K,
   MERGED_CONTEXT_LIMIT,
+  RELEVANCE_THRESHOLD,
   RETRIEVAL_WEIGHTS,
 } from "../constants/chat.constants";
 import type { KeywordMatch, RagChunk } from "./types";
@@ -80,5 +81,15 @@ export function fuseSearch(
     const max = policy === "rewritten" ? MERGED_CONTEXT_LIMIT - 1 : 0;
     if (pos > max) ranked.splice(max, 0, ranked.splice(pos, 1)[0]);
   }
-  return ranked.slice(0, MERGED_CONTEXT_LIMIT);
+  const context = ranked.slice(0, MERGED_CONTEXT_LIMIT);
+  // A rewrite can be the only relevant vector even when six weak originals outrank it.
+  const rescue = rewritten[0];
+  if (
+    rescue?.score >= RELEVANCE_THRESHOLD &&
+    !context.some((c) => c.score >= RELEVANCE_THRESHOLD)
+  ) {
+    const last = context.length - 1;
+    context[context[last].chunkId === first?.chunkId ? last - 1 : last] = rescue;
+  }
+  return context;
 }

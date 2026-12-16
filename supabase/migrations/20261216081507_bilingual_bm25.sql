@@ -33,26 +33,47 @@ begin
         from words where public.immutable_unaccent(word) ~ '^[[:alnum:]_]+$'
         group by arm,fold,word
       ) unique_terms where pos<=24
+    ), filters as materialized (
+      select public.tsquery_or_agg(plainto_tsquery('simple',ascii_word)) as body_query,
+             '\m(' || string_agg(ascii_word,'|') || ')\M' as heading_pattern,
+             bool_or(not fold) as need_accents
+      from terms
     ), canonical as materialized (
-      select distinct on (coalesce(c.text_hash,c.id::text)) c.id,
-             octet_length(d.name)+octet_length(coalesce(c.section,''))+octet_length(c.text)+2 as len
+      -- Carry only the match flag into the sort, never the passage text or tsvector.
+      select distinct on (coalesce(c.text_hash,c.id::text)) c.id, c.document_id, c.section,
+             octet_length(d.name)+octet_length(coalesce(c.section,''))+octet_length(c.text)+2 as len,
+             c.fts_unaccent @@ (select body_query from filters) as matched
       from public.chunks c join public.documents d on d.id=c.document_id
-      where d.status='ready'
+      where d.status='ready' and exists (select 1 from terms)
       order by coalesce(c.text_hash,c.id::text), c.id
     ), stats as materialized (
       select count(*)::float8 as n, avg(len)::float8 as mean_len from canonical
+    ), titles as materialized (
+      -- Match each title and distinct section once, even when it labels many chunks.
+      select d.id from public.documents d
+      where d.status='ready' and public.immutable_unaccent(lower(d.name)) ~ (select heading_pattern from filters)
+    ), sections as materialized (
+      select section from (select distinct section from canonical where section is not null) s
+      where public.immutable_unaccent(lower(section)) ~ (select heading_pattern from filters)
+    ), matches as materialized (
+      select id,len from canonical where matched or document_id in (select id from titles)
+        or section in (select section from sections)
     ), candidates as materialized (
-      -- Shortlist passage bodies with the existing full-text column. Include title and section hits too.
-      select a.id, a.len, lower(normalize(d.name || ' ' || coalesce(c.section,'') || ' ' || c.text)) as body
-      from canonical a join public.chunks c on c.id=a.id join public.documents d on d.id=c.document_id
-      where c.fts_unaccent @@ (select public.tsquery_or_agg(plainto_tsquery('simple',ascii_word)) from terms)
-        or public.immutable_unaccent(lower(d.name || ' ' || coalesce(c.section,''))) ~
-          (select '\m(' || string_agg(ascii_word,'|') || ')\M' from terms)
+      select m.id, m.len, lower(d.name || ' ' || coalesce(c.section,'') || ' ' || c.text) as body
+      from matches m join public.chunks c on c.id=m.id join public.documents d on d.id=c.document_id
     ), bodies as materialized (
-      select *,public.immutable_unaccent(body) as folded from candidates
+      -- unaccent handles combining marks. Keep the accent-sensitive copy only for
+      -- accented queries and compose decomposed Vietnamese before counting words.
+      select id, len,
+             case when not (select need_accents from filters) then null
+                  when body ~ U&'[\0300-\036F]' then normalize(body)
+                  else body end as accented,
+             case when octet_length(body)=length(body) then body
+                  else public.immutable_unaccent(body) end as folded
+      from candidates
     ), freq as materialized (
       select t.arm,t.word,b.id,b.len,
-        regexp_count(case when t.fold then b.folded else b.body end, '\m' || t.word || '\M')::float8 as tf
+        regexp_count(case when t.fold then b.folded else b.accented end, '\m' || t.word || '\M')::float8 as tf
       from bodies b cross join terms t
       where strpos(b.folded,t.ascii_word)>0
     ), weighted as (

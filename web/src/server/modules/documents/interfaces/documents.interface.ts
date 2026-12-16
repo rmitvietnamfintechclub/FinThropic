@@ -99,3 +99,27 @@ export interface CitationRepository {
 export interface CitationService {
   open(chunkId: string, session: Session): Promise<CitationSource>;
 }
+
+// Delete a document (PBI-022.1, #132) ------------------------------------------------------------
+
+/** What deleting needs to know about a document, read before it is gone. */
+export interface DocumentToRemove {
+  id: string;
+  name: string;
+  accessLevel: AccessLevel;
+  /** A Storage key in the private bucket, or a Drive marker (ADR 0038) with no object behind it. */
+  storagePath: string;
+}
+
+/** Admin client: reached only from an Admin's request. */
+export interface DocumentRemovalRepository {
+  find(documentId: string): Promise<DocumentToRemove | null>;
+  /** Deletes the row; its chunks go with it (on delete cascade). False when it was already gone. */
+  deleteRow(documentId: string): Promise<boolean>;
+  removeObject(storagePath: string): Promise<void>;
+}
+
+export interface DocumentRemovalService {
+  /** False when there is no such document. */
+  remove(adminId: string, documentId: string): Promise<boolean>;
+}

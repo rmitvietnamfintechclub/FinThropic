@@ -3,11 +3,13 @@ import type { Session } from "@/server/modules/auth";
 import { DEFAULT_DOCX_SECTION } from "../constants/documents.constants";
 import type {
   AccessibleChunk,
+  CitationContext,
   CitationPlace,
   CitationRepository,
   CitationService,
   CitationSource,
 } from "../interfaces/documents.interface";
+import { joinPlaceChunks } from "../models/citationContext.model";
 
 function isPositiveInt(value: number | null): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0;
@@ -53,11 +55,28 @@ export class DefaultCitationService implements CitationService {
     const place = buildPlace(chunk);
     if (!place) return { available: false };
 
+    const context = await this.contextOf(session.accessToken, chunk);
     return {
       available: true,
       documentName,
       place,
       passage: chunk.text,
+      ...(context ? { context } : {}),
     };
+  }
+
+  // The text around the passage (#408), read with the same token, so Row Level Security decides
+  // it exactly as it decided the passage. It is an extra: if the read fails or the cited chunk is
+  // no longer among its neighbours, the passage alone is returned, as before #408.
+  private async contextOf(
+    accessToken: string,
+    chunk: AccessibleChunk,
+  ): Promise<CitationContext | null> {
+    try {
+      const neighbours = await this.citations.findPlaceChunks(accessToken, chunk);
+      return joinPlaceChunks(neighbours, chunk.chunkIndex, chunk.fileType);
+    } catch {
+      return null;
+    }
   }
 }

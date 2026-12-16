@@ -18,6 +18,8 @@ function sessionOf(role: Role, accessToken = `${role}-token`): Session {
 
 function makeChunk(overrides: Partial<AccessibleChunk> = {}): AccessibleChunk {
   return {
+    documentId: "d0000000-0000-4000-8000-000000000001",
+    chunkIndex: 0,
     documentName: "Club handbook.pdf",
     fileType: "pdf",
     text: "Membership dues are paid each semester.",
@@ -34,6 +36,7 @@ function fakeRepository(chunk: AccessibleChunk | null) {
     findAccessibleChunk: vi
       .fn<CitationRepository["findAccessibleChunk"]>()
       .mockResolvedValue(chunk),
+    findPlaceChunks: vi.fn<CitationRepository["findPlaceChunks"]>().mockResolvedValue([]),
   };
 }
 
@@ -203,6 +206,14 @@ describe("DefaultCitationService live access re-check (AC3 / TC3)", () => {
         if (document.accessLevel === "ebmb" && callerLevel !== "ebmb") return null;
         return chunk;
       },
+      // The same live rules for the surrounding text (#408).
+      async findPlaceChunks(accessToken) {
+        if (!document || document.status !== "ready") return [];
+        const callerLevel = tokenLevel[accessToken];
+        if (!callerLevel) return [];
+        if (document.accessLevel === "ebmb" && callerLevel !== "ebmb") return [];
+        return [{ chunkIndex: chunk.chunkIndex, text: chunk.text }];
+      },
     };
 
     return {
@@ -226,7 +237,7 @@ describe("DefaultCitationService live access re-check (AC3 / TC3)", () => {
     const admin = sessionOf("admin");
 
     // Before reclassification: member can open the citation.
-    await expect(store.service.open(CHUNK_ID, member)).resolves.toEqual({
+    await expect(store.service.open(CHUNK_ID, member)).resolves.toMatchObject({
       available: true,
       documentName: "Board Minutes 2026.pdf",
       place: { type: "pdf", page: 2 },
@@ -266,5 +277,58 @@ describe("DefaultCitationService live access re-check (AC3 / TC3)", () => {
     const afterDelete = await store.service.open(CHUNK_ID, admin);
     expect(afterDelete).toEqual({ available: false });
     expect(Object.keys(afterDelete)).toEqual(["available"]);
+  });
+});
+
+describe("DefaultCitationService.open, context (#408)", () => {
+  it("adds the text around the passage, read with the caller's token", async () => {
+    const repo = fakeRepository(makeChunk({ chunkIndex: 1, text: "Dues are paid each semester." }));
+    repo.findPlaceChunks.mockResolvedValue([
+      { chunkIndex: 0, text: "Joining is free." },
+      { chunkIndex: 1, text: "Dues are paid each semester." },
+    ]);
+    const source = await new DefaultCitationService(repo).open(
+      CHUNK_ID,
+      sessionOf("member", "jwt-1"),
+    );
+
+    expect(repo.findPlaceChunks).toHaveBeenCalledWith(
+      "jwt-1",
+      expect.objectContaining({ chunkIndex: 1, page: 3 }),
+    );
+    expect(source).toMatchObject({
+      available: true,
+      passage: "Dues are paid each semester.",
+      context: {
+        text: "Joining is free.\nDues are paid each semester.",
+        passageStart: 17,
+        passageEnd: 45,
+      },
+    });
+  });
+
+  it("returns the passage alone when the neighbours cannot be read", async () => {
+    const repo = fakeRepository(makeChunk());
+    repo.findPlaceChunks.mockRejectedValue(new Error("timeout"));
+    const source = await new DefaultCitationService(repo).open(CHUNK_ID, sessionOf("member"));
+    expect(source).toMatchObject({
+      available: true,
+      passage: "Membership dues are paid each semester.",
+    });
+    expect(source).not.toHaveProperty("context");
+  });
+
+  it("returns the passage alone when the cited chunk is not among its neighbours", async () => {
+    const repo = fakeRepository(makeChunk({ chunkIndex: 5 }));
+    repo.findPlaceChunks.mockResolvedValue([{ chunkIndex: 0, text: "Other text." }]);
+    const source = await new DefaultCitationService(repo).open(CHUNK_ID, sessionOf("member"));
+    expect(source).not.toHaveProperty("context");
+  });
+
+  it("never reads neighbours for a citation the caller may not open", async () => {
+    const repo = fakeRepository(null);
+    const source = await new DefaultCitationService(repo).open(CHUNK_ID, sessionOf("member"));
+    expect(source).toEqual({ available: false });
+    expect(repo.findPlaceChunks).not.toHaveBeenCalled();
   });
 });

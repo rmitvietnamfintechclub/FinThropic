@@ -1,4 +1,5 @@
 import "server-only";
+import type { BatchRequestDto } from "@/contracts/documents.dto";
 import type { Session } from "@/server/modules/auth";
 
 export type AccessLevel = "member" | "ebmb";
@@ -98,4 +99,48 @@ export interface CitationRepository {
 /** Re-checks the caller's live access when a citation is opened (#112). */
 export interface CitationService {
   open(chunkId: string, session: Session): Promise<CitationSource>;
+}
+
+// Batch upload (PBI-021.1, #128) ------------------------------------------------------------------
+
+/** One file of a new batch, as the service plans it before anything is written. */
+export interface PlannedDocument {
+  id: string;
+  /** The name people see, as sent. */
+  name: string;
+  fileType: DocumentFileType;
+  /** `<id>/<ASCII name>` in the private `documents` bucket (models/storage.model.ts). */
+  storagePath: string;
+  supersedesId: string | null;
+}
+
+export interface NewBatchRows {
+  adminId: string;
+  accessLevel: AccessLevel;
+  academicYear: string | null;
+  effectiveDate: string | null;
+  documents: PlannedDocument[];
+}
+
+/** Writes batches and their documents, and signs uploads. Admin client: reached only from an Admin's request. */
+export interface UploadRepository {
+  /** A one-time URL the browser PUTs the file to, straight into Storage (Vercel's 4.5 MB body limit). */
+  signUpload(storagePath: string): Promise<string>;
+  /** The upload_batches row and one `uploading` documents row per file, all or nothing. Returns the batch id. */
+  createBatch(rows: NewBatchRows): Promise<string>;
+}
+
+export interface CreatedBatch {
+  batchId: string;
+  files: {
+    name: string;
+    documentId: string | null;
+    uploadUrl: string | null;
+    /** Set by duplicate detection (#130); null until then. */
+    duplicateOf: string | null;
+  }[];
+}
+
+export interface UploadService {
+  createBatch(adminId: string, input: BatchRequestDto): Promise<CreatedBatch>;
 }

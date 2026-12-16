@@ -6,7 +6,11 @@ import type {
   AccessibleChunk,
   CitationRepository,
   DocumentFileType,
+  PlaceChunk,
 } from "../interfaces/documents.interface";
+
+/** A page or section holds a handful of chunks; this only stops a runaway read. */
+export const MAX_PLACE_CHUNKS = 200;
 
 /** Builds a client that acts as the signed-in person, so Row Level Security applies. */
 export type UserClientFactory = (accessToken: string) => SupabaseClient<Database>;
@@ -36,7 +40,9 @@ export class SupabaseCitationRepository implements CitationRepository {
 
     const { data, error } = await this.clientFor(accessToken)
       .from("chunks")
-      .select("text, page, section, sheet, row, documents!inner(name, file_type)")
+      .select(
+        "document_id, chunk_index, text, page, section, sheet, row, documents!inner(name, file_type)",
+      )
       .eq("id", chunkId)
       .maybeSingle();
 
@@ -47,6 +53,8 @@ export class SupabaseCitationRepository implements CitationRepository {
     if (!doc || !isDocumentFileType(doc.file_type)) return null;
 
     return {
+      documentId: data.document_id,
+      chunkIndex: data.chunk_index,
       documentName: doc.name,
       fileType: doc.file_type,
       text: data.text,
@@ -55,5 +63,26 @@ export class SupabaseCitationRepository implements CitationRepository {
       sheet: data.sheet,
       row: data.row,
     };
+  }
+
+  async findPlaceChunks(accessToken: string, of: AccessibleChunk): Promise<PlaceChunk[]> {
+    if (!accessToken.trim()) return [];
+
+    // The same place: every location column equal, and a missing one (null) matched with IS NULL,
+    // because SQL's `= null` matches nothing. The join keeps Row Level Security on the document.
+    let query = this.clientFor(accessToken)
+      .from("chunks")
+      .select("chunk_index, text, documents!inner(id)")
+      .eq("document_id", of.documentId);
+    query = of.page === null ? query.is("page", null) : query.eq("page", of.page);
+    query = of.section === null ? query.is("section", null) : query.eq("section", of.section);
+    query = of.sheet === null ? query.is("sheet", null) : query.eq("sheet", of.sheet);
+    query = of.row === null ? query.is("row", null) : query.eq("row", of.row);
+
+    const { data, error } = await query
+      .order("chunk_index", { ascending: true })
+      .limit(MAX_PLACE_CHUNKS);
+    if (error) throw new Error(`citation context read failed: ${error.message}`);
+    return (data ?? []).map((row) => ({ chunkIndex: row.chunk_index, text: row.text }));
   }
 }

@@ -245,6 +245,8 @@ describe("GET /api/citations/:id live access re-check (AC3 / TC3)", () => {
       "admin-jwt": "ebmb",
     };
     const storedChunk: AccessibleChunk = {
+      documentId: "d0000000-0000-4000-8000-000000000001",
+      chunkIndex: 0,
       documentName: "EBMB Sponsorship Terms.pdf",
       fileType: "pdf",
       text: "Sponsor tier A commits 50M VND per semester.",
@@ -261,6 +263,16 @@ describe("GET /api/citations/:id live access re-check (AC3 / TC3)", () => {
         if (documentLevel === "ebmb" && level !== "ebmb") return null;
         return storedChunk;
       },
+      // The neighbours go through the same Row Level Security as the passage (#408, TC2).
+      async findPlaceChunks(accessToken) {
+        const level = tokenLevel[accessToken];
+        if (!level) return [];
+        if (documentLevel === "ebmb" && level !== "ebmb") return [];
+        return [
+          { chunkIndex: 0, text: storedChunk.text },
+          { chunkIndex: 1, text: "Tier B commits 20M VND." },
+        ];
+      },
     };
     const service = new DefaultCitationService(repo);
 
@@ -273,6 +285,11 @@ describe("GET /api/citations/:id live access re-check (AC3 / TC3)", () => {
       documentName: "EBMB Sponsorship Terms.pdf",
       place: { type: "pdf", page: 6 },
       passage: "Sponsor tier A commits 50M VND per semester.",
+      context: {
+        text: "Sponsor tier A commits 50M VND per semester.\nTier B commits 20M VND.",
+        passageStart: 0,
+        passageEnd: 44,
+      },
     });
 
     // 2. Admin reclassifies the document to ebmb.
@@ -286,6 +303,7 @@ describe("GET /api/citations/:id live access re-check (AC3 / TC3)", () => {
     expect(JSON.parse(rawBody)).toEqual({ available: false });
     expect(rawBody).not.toContain("EBMB Sponsorship Terms");
     expect(rawBody).not.toContain("50M VND");
+    expect(rawBody).not.toContain("Tier B"); // no surrounding text either (#408, TC2)
 
     // 4. EBMB and Admin can still open it.
     const ebmbAfter = await citationRoute(service, sessionOf("ebmb"))(get(CHUNK_ID));

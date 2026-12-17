@@ -58,6 +58,22 @@ export class SupabaseConversationRepository
     if (!data) throw new ConversationNotFoundError();
   }
 
+  // Only the caller's own previous question can disambiguate a follow-up.
+  // Never re-send assistant text that might quote a now-restricted document.
+  async previousQuestion(conversationId: string, accessToken: string): Promise<string | null> {
+    const { data, error } = await this.userClient(accessToken)
+      .from("messages")
+      .select("content")
+      .eq("conversation_id", conversationId)
+      .eq("role", "user")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error("previous question read failed");
+    return data?.content ?? null;
+  }
+
   async saveTurn(turn: ChatTurn): Promise<string> {
     const { data, error } = await this.adminClient().rpc("save_chat_turn", {
       p_user_id: turn.userId,

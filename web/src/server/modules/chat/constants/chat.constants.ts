@@ -48,3 +48,12 @@ export const REWRITE_HISTORY_TURNS = 3;
  * original question so a stalled language model does not block retrieval.
  */
 export const REWRITE_TIMEOUT_MS = 5_000;
+
+/** ADR 0040. The rewrite trigger is independent of the answer relevance threshold. */
+export const SELECTIVE_REWRITE_COSINE = 0.7;
+export const BILINGUAL_RRF_K = 20;
+export const RETRIEVAL_WEIGHTS = {
+  english: [70, 0, 30, 0],
+  bilingual: [70, 0, 22.5, 7.5],
+  rewritten: [51, 29, 15, 5],
+} as const;

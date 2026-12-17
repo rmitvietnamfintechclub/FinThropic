@@ -24,10 +24,9 @@ export class DefaultChatService implements ChatService {
   constructor(
     private readonly runPipeline: PipelineRunner,
     private readonly conversations: ConversationRepository,
+    private readonly previousQuestion?: (id: string, token: string) => Promise<string | null>,
   ) {}
 
-  // Every question starts with an empty history for now: loading the earlier turns of the
-  // conversation from `messages` comes with #147.
   ask(input: { conversationId?: string; question: string; session: Session; requestId: string }) {
     return this.execute(input);
   }
@@ -63,10 +62,12 @@ export class DefaultChatService implements ChatService {
       await this.conversations.assertOwn(conversationId, session.accessToken);
     }
 
+    const previous =
+      conversationId && (await this.previousQuestion?.(conversationId, session.accessToken));
     // A provider failure or stream abort throws here, before anything is saved: a retry leaves no half turn.
     const ctx = await this.runPipeline({
       question,
-      history: [],
+      history: previous ? [{ role: "user", text: previous }] : [],
       session,
       ...(stream ? { onDelta: stream.onDelta, signal: stream.signal } : {}),
     });

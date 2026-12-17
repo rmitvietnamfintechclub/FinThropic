@@ -409,6 +409,21 @@ export type Database = {
         };
         Returns: string;
       };
+      search_chunks_bm25: {
+        Args: { english_query: string; original_query?: string; match_count?: number };
+        Returns: {
+          arm: string;
+          chunk_id: string;
+          chunk_text: string;
+          document_id: string;
+          document_name: string;
+          keyword_rank: number;
+          page: number;
+          row: number;
+          section: string;
+          sheet: string;
+        }[];
+      };
       search_chunks_keyword: {
         Args: { match_count?: number; query: string };
         Returns: {

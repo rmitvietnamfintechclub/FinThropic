@@ -1,5 +1,6 @@
 import {
   CircleDot,
+  MailPlus,
   ShieldCheck,
   Trash2,
   Upload,
@@ -29,6 +30,7 @@ const ACTIONS: Record<string, { icon: LucideIcon; colour: string | "gold" }> = {
   "role change": { icon: UserCog, colour: "#9333ea" },
   deactivate: { icon: UserX, colour: "var(--color-danger)" },
   reactivated: { icon: UserCheck, colour: "#0d9488" },
+  "resend invitation": { icon: MailPlus, colour: "#2563eb" },
 };
 const UNKNOWN_ACTION = { icon: CircleDot, colour: "#737373" };
 

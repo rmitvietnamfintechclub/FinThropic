@@ -207,13 +207,6 @@ const newUser = (
 const emailTaken = (email: string) =>
   adminState().users.some((user) => user.email.toLowerCase() === email.toLowerCase());
 
-export const mockResendInvitation = adminOnly(async (request, { requestId }) => {
-  const user = adminState().users.find((item) => item.id === idAt(request, 1));
-  if (!user) return notFound(requestId);
-  if (user.lastSignInAt || user.status !== "active") return fail(409, "conflict", requestId);
-  return noContent();
-});
-
 // Roster import --------------------------------------------------------------
 
 /** Splits one CSV line; quotes may hold commas. Enough for the mock's three columns. */

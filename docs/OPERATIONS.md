@@ -81,6 +81,7 @@ Project `finthropic` in the club's Vercel account (team "rmitvietnamfintechclub'
 | Node.js version | 22.x (from `engines.node` in `web/package.json`, which overrides the dashboard) | same major as `.node-version` and CI |
 | Production branch | `main` | trunk-based |
 | Automatic deployments | Vercel Git deployments off (`web/vercel.json`, `git.deploymentEnabled: false`); production is built by the deploy hook `github-actions-cd` (ref `main`) | `.github/workflows/deploy.yml` calls the hook only after CI and the migrations (ADR 0039), and no preview is built per branch |
+| Function region | `sin1` (Singapore), set in `web/vercel.json` | next to both Supabase projects (`ap-southeast-1`); in `iad1`, the Vercel default, every database call crosses the Pacific, and a chat answer took 5.6 to 11.1 s instead of 1.8 to 4.5 s (measured 18 Dec 2026) |
 | Git fork protection | on | a fork PR cannot read our variables |
 | Deployment protection | Vercel Authentication on preview and deployment URLs; the production URL is public | a preview link opens only for someone signed in to the club's Vercel account; share one with a Shareable Link |
 | Custom domain | none yet (PBI-025) | |

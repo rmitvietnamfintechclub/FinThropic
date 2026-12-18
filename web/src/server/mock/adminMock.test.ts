@@ -84,7 +84,8 @@ describe("flow: upload a batch, watch it, retry the failed file", () => {
   });
 });
 
-// Creating and deactivating an account are real routes now (#105, #106), so the mock has neither.
+// Creating, listing and deactivating accounts are real routes now (#105, #246, #106), so the mock
+// has none of them.
 
 describe("roster preview and save", () => {
   it("counts new, existing and invalid rows, and creates only the new ones", async () => {

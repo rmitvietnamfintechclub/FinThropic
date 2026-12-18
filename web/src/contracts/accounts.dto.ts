@@ -214,6 +214,7 @@ export const rosterResultDtoSchema = z.object({
 export type UserDto = z.infer<typeof userDtoSchema>;
 export type UserRoleDto = z.infer<typeof userRoleDtoSchema>;
 export type UserListDto = z.infer<typeof userListDtoSchema>;
+export type UserQueryDto = z.infer<typeof userQueryDtoSchema>;
 export type CreateUserRequestDto = z.infer<typeof createUserRequestDtoSchema>;
 export type RosterRowDto = z.infer<typeof rosterRowDtoSchema>;
 export type RosterPreviewDto = z.infer<typeof rosterPreviewDtoSchema>;

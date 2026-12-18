@@ -1,12 +1,15 @@
 import "server-only";
 import { auditService } from "@/server/modules/audit";
 import { createConsentController } from "./controllers/consent.controller";
+import { createUserListController } from "./controllers/userList.controller";
 import { createUsersController } from "./controllers/users.controller";
+import { SupabaseAccountListReader } from "./repositories/accountList.repository";
 import { SupabaseAccountReader } from "./repositories/accountReader.repository";
 import { SupabaseAuthUserRepository } from "./repositories/authUser.repository";
 import { SupabaseConsentRepository } from "./repositories/consent.repository";
 import { SupabaseProfileRepository } from "./repositories/profile.repository";
 import { SupabaseProfileWriter } from "./repositories/profileWriter.repository";
+import { DefaultAccountListService } from "./services/accountList.service";
 import { DefaultAccountsService } from "./services/accounts.service";
 import { DefaultConsentService } from "./services/consent.service";
 
@@ -25,6 +28,11 @@ export const usersController = createUsersController(
     auditService,
     new SupabaseAccountReader(),
   ),
+);
+
+// GET /api/users (#246): the account list on the Admin screen.
+export const userListController = createUserListController(
+  new DefaultAccountListService(new SupabaseAccountListReader()),
 );
 
 // POST /api/consent (#108): the signed-in person accepts the privacy notice.

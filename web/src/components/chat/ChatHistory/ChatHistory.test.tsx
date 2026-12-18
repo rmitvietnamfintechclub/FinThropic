@@ -237,6 +237,21 @@ describe("ChatHistory rename", () => {
     expect(screen.getByRole("button", { name: /^Sample question/ })).toBeInTheDocument();
   });
 
+  it("wraps a long title inside its outline and saves a pasted line break as a space", async () => {
+    const fetchMock = serve();
+    render(<ChatHistory />);
+    fireEvent.click(await editButton());
+    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    // A multi-line field, so a long title wraps instead of scrolling its start out of sight.
+    expect(field.tagName).toBe("TEXTAREA");
+    // The outline is inside the box, where the scrolling history list cannot clip it.
+    expect(field.parentElement).toHaveClass("ring-inset");
+    fireEvent.change(field, { target: { value: "Budget\nnotes" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await screen.findByRole("button", { name: /^Budget notes/ });
+    expect(JSON.parse(String(patches(fetchMock)[0][1]?.body))).toEqual({ title: "Budget notes" });
+  });
+
   it("saves when the field is left", async () => {
     const fetchMock = serve();
     render(<ChatHistory />);

@@ -1,6 +1,7 @@
 import "server-only";
 import { CONVERSATION_TITLE_MAX_LENGTH } from "@/contracts/conversations.dto";
 import type { Session } from "@/server/modules/auth";
+import { REWRITE_HISTORY_TURNS } from "../constants/chat.constants";
 import type { ChatService, ConversationRepository } from "../interfaces/chat.interface";
 import type { RagContext } from "../rag/types";
 
@@ -24,7 +25,6 @@ export class DefaultChatService implements ChatService {
   constructor(
     private readonly runPipeline: PipelineRunner,
     private readonly conversations: ConversationRepository,
-    private readonly previousQuestion?: (id: string, token: string) => Promise<string | null>,
   ) {}
 
   ask(input: { conversationId?: string; question: string; session: Session; requestId: string }) {
@@ -58,16 +58,21 @@ export class DefaultChatService implements ChatService {
     stream?: { onDelta: (text: string) => void; signal?: AbortSignal },
   ) {
     // Before the pipeline, so an id that is not the caller's costs no AI call.
+    let history: RagContext["history"] = [];
     if (conversationId !== undefined) {
       await this.conversations.assertOwn(conversationId, session.accessToken);
+      history =
+        (await this.conversations.recentHistory?.(
+          conversationId,
+          session.accessToken,
+          REWRITE_HISTORY_TURNS,
+        )) ?? [];
     }
 
-    const previous =
-      conversationId && (await this.previousQuestion?.(conversationId, session.accessToken));
     // A provider failure or stream abort throws here, before anything is saved: a retry leaves no half turn.
     const ctx = await this.runPipeline({
       question,
-      history: previous ? [{ role: "user", text: previous }] : [],
+      history,
       session,
       ...(stream ? { onDelta: stream.onDelta, signal: stream.signal } : {}),
     });

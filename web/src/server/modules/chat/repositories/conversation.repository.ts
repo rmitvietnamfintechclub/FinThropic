@@ -2,12 +2,14 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/server/config/database.types";
 import { createAdminClient, createUserClient } from "@/server/config/supabase";
+import { REWRITE_HISTORY_TURNS } from "../constants/chat.constants";
 import { ConversationNotFoundError } from "../errors";
 import type {
   ChatTurn,
   Citation,
   ConversationHistoryRepository,
   ConversationRepository,
+  HistoryTurn,
   StoredConversation,
   StoredMessage,
 } from "../interfaces/chat.interface";
@@ -58,8 +60,32 @@ export class SupabaseConversationRepository
     if (!data) throw new ConversationNotFoundError();
   }
 
-  // Only the caller's own previous question can disambiguate a follow-up.
-  // Never re-send assistant text that might quote a now-restricted document.
+  async recentHistory(
+    conversationId: string,
+    accessToken: string,
+    maxTurns: number = REWRITE_HISTORY_TURNS,
+  ): Promise<HistoryTurn[]> {
+    if (!Number.isInteger(maxTurns) || maxTurns <= 0) return [];
+    const { data, error } = await this.userClient(accessToken)
+      .from("messages")
+      .select("role, content")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(maxTurns * 2);
+    if (error) throw new Error(`messages history read failed: ${error.message}`);
+
+    const chronological = [...(data ?? [])].reverse();
+    const turns: HistoryTurn[] = [];
+    for (const row of chronological) {
+      if ((row.role === "user" || row.role === "assistant") && row.content.trim() !== "") {
+        turns.push({ role: row.role, text: row.content });
+      }
+    }
+    return turns;
+  }
+
+  // Only the caller's own previous question (kept for backwards compatibility with callers).
   async previousQuestion(conversationId: string, accessToken: string): Promise<string | null> {
     const { data, error } = await this.userClient(accessToken)
       .from("messages")

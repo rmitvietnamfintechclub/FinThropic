@@ -700,6 +700,67 @@ describe("eval metrics (PBI-013.2)", () => {
     }
   });
 
+  it("resolves support-label chunkIds through renumbered citations during rescore (#457)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "eval-rescore-citations-"));
+    try {
+      const resultFile = join(dir, "run.json");
+      const labelsFile = join(dir, "support-labels.jsonl");
+      const q1 = makeItem({
+        id: "q-457",
+        answer: "Budget rules apply [1].",
+        retrievedChunks: [
+          { chunkId: "raw-0", matchesGold: false },
+          { chunkId: "chunk-events", matchesGold: true },
+        ],
+        citations: [{ number: 1, chunkId: "chunk-events", matchesGold: true }],
+        faithfulnessReview: { citedSentences: 1, supportedSentences: null },
+      });
+      const initial = {
+        kind: "pipeline-eval",
+        commit: "abc123",
+        dirty: false,
+        promptVersion: "answer-v2",
+        metrics: computeEvalMetrics([q1]),
+        questions: [
+          {
+            ...q1,
+            scores: {
+              answerCorrect: true,
+              citationValid: true,
+              citesGold: true,
+              fallbackCorrect: null,
+            },
+          },
+        ],
+      };
+      writeFileSync(resultFile, JSON.stringify(initial, null, 2));
+      writeFileSync(
+        labelsFile,
+        JSON.stringify({
+          questionId: "q-457",
+          sentenceIndex: 0,
+          sentence: "Budget rules apply [1].",
+          citationNumbers: [1],
+          chunkIds: ["chunk-events"],
+          label: "supported",
+        }),
+      );
+
+      const updated = rescoreResultFile(resultFile, undefined, { supportLabelsPath: labelsFile });
+      expect(updated.metrics.faithfulness).toEqual({
+        reviewedAnswers: 1,
+        totalCitedSentences: 1,
+        supportedSentences: 1,
+        partlySupportedSentences: 0,
+        notSupportedSentences: 0,
+        supportedShare: 1,
+        score: 1,
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("accepts both English and Vietnamese fallback replies and scores expectedLanguage (#424)", () => {
     expect(
       scoreFallback({

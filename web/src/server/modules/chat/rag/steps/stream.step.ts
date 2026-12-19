@@ -1,7 +1,12 @@
 import "server-only";
 import { chatStreamEventDtoSchema, type ChatStreamEventDto } from "@/contracts/chat.dto";
 import { FALLBACK_REPLIES } from "../../constants/chat.constants";
-import { parseCitationMarkerList } from "../citations";
+import {
+  CitationNumbering,
+  mapMarkerNumbers,
+  parseCitationMarkerList,
+  type CitationChunkInput,
+} from "../citations";
 import type { RagContext, RagStep } from "../types";
 
 const TRAILING_PUNCTUATION = /^[.,;:!?)\r\n]/;
@@ -37,8 +42,11 @@ const BARE_FALLBACKS_NFD = BARE_FALLBACKS.map((sentence) => sentence.normalize("
  * Guarantees:
  * - Out-of-range citation numbers (outside `1..chunkCount`) never appear in any emitted delta:
  *   an open `[` followed by digits/commas/spaces is held back until `]` closes (plus 1 character
- *   when numbers are invalid so Markdown links `[7](url)` stay untouched and whitespace before
- *   punctuation cleans up identically to `checkCitationsStep`).
+ *   so Markdown links `[7](url)` stay untouched and whitespace before punctuation cleans up
+ *   identically to `checkCitationsStep`).
+ * - Valid citations merge by document section and renumber causally 1..k in order of first
+ *   appearance, deduping comma lists and contiguous bracket runs, so streamed text matches
+ *   `checkCitationsStep.answer` char-by-char (#457).
  * - Closed inline code spans and fenced code blocks pass through untouched so array subscripts like
  *   `arr[9]` are preserved, while unclosed backticks fall back to prose filtering so invalid
  *   citations after a stray backtick still never stream.
@@ -52,11 +60,26 @@ export class CitationStreamFilter {
   private inFence: { char: "`" | "~"; length: number } | null = null;
   private atLineStart = true;
   private skipLineStartSpaces = false;
+  private readonly numbering: CitationNumbering;
+  private citationRunSeen: Set<number> | null = null;
 
   /** Largest buffered holdback in characters observed during this stream (for diagnostics/tests). */
   maxHoldbackChars = 0;
 
-  constructor(private readonly chunkCount: number) {}
+  constructor(chunksOrCount: number | readonly CitationChunkInput[]) {
+    this.numbering = new CitationNumbering(chunksOrCount);
+  }
+
+  private resetCitationRun(): void {
+    this.citationRunSeen = null;
+  }
+
+  private mapMarker(numbers: readonly number[]): number[] {
+    if (this.citationRunSeen === null) {
+      this.citationRunSeen = new Set<number>();
+    }
+    return mapMarkerNumbers(this.numbering, numbers, this.citationRunSeen);
+  }
 
   push(rawDelta: string): string {
     if (rawDelta.length === 0) return "";
@@ -123,8 +146,12 @@ export class CitationStreamFilter {
 
     while (i < this.pending.length) {
       if (this.skipLineStartSpaces) {
+        const skipStart = i;
         while (i < this.pending.length && (this.pending[i] === " " || this.pending[i] === "\t")) {
           i += 1;
+        }
+        if (i > skipStart) {
+          this.resetCitationRun();
         }
         if (i === this.pending.length) break;
         this.skipLineStartSpaces = false;
@@ -132,6 +159,7 @@ export class CitationStreamFilter {
 
       // 1. Inside fenced code block: pass through until a closing fence line appears.
       if (this.inFence) {
+        this.resetCitationRun();
         const nl = this.pending.indexOf("\n", i);
         if (nl === -1) {
           if (!isFlush) break;
@@ -172,6 +200,7 @@ export class CitationStreamFilter {
             const info = this.pending.slice(end, nl === -1 ? this.pending.length : nl);
             // CommonMark: backtick fence info strings cannot contain backticks.
             if (fenceChar === "~" || !info.includes("`")) {
+              this.resetCitationRun();
               this.inFence = { char: fenceChar, length: runLen };
               emit(this.pending.slice(i, lineEnd));
               i = lineEnd;
@@ -186,6 +215,7 @@ export class CitationStreamFilter {
       // 3. Potential inline code span: confirm a matching closing backtick run before a blank line
       //    so closed `arr[9]` spans stay intact while an unclosed stray backtick stays prose.
       if (ch === "`") {
+        this.resetCitationRun();
         let openEnd = i;
         while (openEnd < this.pending.length && this.pending[openEnd] === "`") openEnd += 1;
         if (openEnd === this.pending.length && !isFlush) break;
@@ -242,11 +272,13 @@ export class CitationStreamFilter {
         }
         if (wsEnd === this.pending.length) {
           if (!isFlush) break;
+          this.resetCitationRun();
           emit(this.pending.slice(i, wsEnd));
           i = wsEnd;
           continue;
         }
         if (this.pending[wsEnd] !== "[") {
+          this.resetCitationRun();
           emit(this.pending.slice(i, wsEnd));
           i = wsEnd;
           continue;
@@ -257,6 +289,9 @@ export class CitationStreamFilter {
       if (this.pending[wsEnd] === "[") {
         const leadingWs = this.pending.slice(i, wsEnd);
         const bracketStart = wsEnd;
+        if (leadingWs.length > 0) {
+          this.resetCitationRun();
+        }
         let scan = bracketStart + 1;
         let closed = false;
         let nonCitation = false;
@@ -279,12 +314,14 @@ export class CitationStreamFilter {
 
         if (!closed && !nonCitation) {
           if (!isFlush) break;
+          this.resetCitationRun();
           emit(this.pending.slice(i));
           i = this.pending.length;
           break;
         }
 
         if (nonCitation) {
+          this.resetCitationRun();
           emit(`${leadingWs}[`);
           i = bracketStart + 1;
           continue;
@@ -293,25 +330,17 @@ export class CitationStreamFilter {
         // `closed` is true and `this.pending[scan] === "]"`.
         const inner = this.pending.slice(bracketStart + 1, scan);
         if (!CITATION_LIST_PATTERN.test(inner)) {
+          this.resetCitationRun();
           emit(this.pending.slice(i, scan + 1));
           i = scan + 1;
           continue;
         }
 
         const numbers = parseCitationMarkerList(inner);
-        const valid = numbers.filter(
-          (num) => Number.isSafeInteger(num) && num >= 1 && num <= this.chunkCount,
-        );
+        const valid = numbers.filter((num) => this.numbering.isValid(num));
 
-        if (valid.length === numbers.length) {
-          emit(this.pending.slice(i, scan + 1));
-          i = scan + 1;
-          continue;
-        }
-
-        // At least one number is out of range: wait for 1 lookahead character (or flush) so
-        // Markdown links `[7](url)` stay untouched (matching CITATION_MARKER_REGEX `(?!\()`) and
-        // whitespace cleanup around removed citations matches `checkCitationsStep`.
+        // Wait for 1 lookahead character (or flush) before assigning a source number so Markdown
+        // links `[2](url)` stay untouched and never consume a sequential source number (#457).
         const afterClose = scan + 1;
         if (afterClose === this.pending.length && !isFlush) {
           break;
@@ -319,13 +348,17 @@ export class CitationStreamFilter {
 
         const nextChar = this.pending[afterClose];
         if (nextChar === "(") {
+          this.resetCitationRun();
           emit(this.pending.slice(i, afterClose));
           i = afterClose;
           continue;
         }
 
         if (valid.length > 0) {
-          emit(`${leadingWs}[${valid.join(", ")}]`);
+          const mapped = this.mapMarker(valid);
+          if (mapped.length > 0) {
+            emit(`${leadingWs}[${mapped.join(", ")}]`);
+          }
           i = afterClose;
           continue;
         }
@@ -356,6 +389,7 @@ export class CitationStreamFilter {
       }
 
       // 6. Ordinary character: emit up to the next special character (`[`, `` ` ``, space/tab, newline).
+      this.resetCitationRun();
       let next = i + 1;
       while (next < this.pending.length) {
         const c = this.pending[next];

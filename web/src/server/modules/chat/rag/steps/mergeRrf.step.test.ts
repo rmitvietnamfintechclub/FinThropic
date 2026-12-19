@@ -243,4 +243,38 @@ describe("mergeRrfStep", () => {
       }),
     ]);
   });
+
+  it("preserves documentId through RRF fusion for section identity (#457)", () => {
+    const merged = mergeRrf(
+      [
+        {
+          chunkId: "docx-1",
+          documentId: "doc-policy",
+          documentName: "Policy.docx",
+          text: "Board rules.",
+          page: null,
+          section: "3.2 Governance",
+          score: 0.85,
+        },
+      ],
+      [
+        {
+          chunkId: "xlsx-1",
+          documentId: "doc-budget",
+          documentName: "Budget.xlsx",
+          text: "[Events, rows 4-9]\nEvent | Cost",
+          page: null,
+          sheet: "Events",
+          row: 4,
+          rowEnd: 9,
+          keywordRank: 0.7,
+        },
+      ],
+    );
+
+    expect(merged.map((entry) => [entry.chunk.chunkId, entry.chunk.documentId])).toEqual([
+      ["docx-1", "doc-policy"],
+      ["xlsx-1", "doc-budget"],
+    ]);
+  });
 });

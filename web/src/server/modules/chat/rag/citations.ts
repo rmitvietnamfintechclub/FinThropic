@@ -15,7 +15,7 @@ const SHEET_ROWS_HEADER_REGEX = /^\[[^\]\n]+,\s*rows\s+(\d+)-(\d+)\]/;
 
 export type CitationChunkInput = Pick<
   RagChunk,
-  "chunkId" | "documentName" | "page" | "section" | "sheet" | "row" | "rowEnd"
+  "chunkId" | "documentId" | "documentName" | "page" | "section" | "sheet" | "row" | "rowEnd"
 > & { text?: string };
 
 export type BuiltCitation = Omit<RagCitation, "number">;
@@ -157,6 +157,154 @@ function resolveRowEnd(chunk: CitationChunkInput, startRow: number): number | nu
     return headerEnd;
   }
   return null;
+}
+
+function normalizeKeyPart(value: string | null | undefined): string {
+  return (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function buildCitationPlaceKey(chunk: CitationChunkInput): string {
+  if (typeof chunk.page === "number") {
+    return `page:${chunk.page}`;
+  }
+  const section = normalizeKeyPart(chunk.section);
+  if (section.length > 0) {
+    return `section:${section}`;
+  }
+  const sheet = normalizeKeyPart(chunk.sheet);
+  const row = typeof chunk.row === "number" ? chunk.row : null;
+  if (sheet.length > 0 || row !== null) {
+    const rowEnd = row !== null ? resolveRowEnd(chunk, row) : null;
+    return `sheet:${sheet}|row:${row ?? ""}|rowEnd:${rowEnd ?? ""}`;
+  }
+  // Headingless DOCX paragraphs have no location fields; CitationViewer shows them at
+  // "Start of document" (citation.service.ts), so they share one null-place key per document.
+  return "section:start of document";
+}
+
+/**
+ * Stable identity of a citation source: one document plus one place (page, heading, sheet row block,
+ * or the shared headingless "start of document" place). Chunks that share this key merge into one
+ * source even when they are separate pieces of the same section (#457).
+ */
+export function buildCitationSectionKey(chunk: CitationChunkInput): string {
+  const documentKey = chunk.documentId ?? chunk.documentName.trim();
+  return `${documentKey}\u0000${buildCitationPlaceKey(chunk)}`;
+}
+
+const INDEX_KEY_PREFIX = "chunk-index:";
+
+/**
+ * Assigns gap-free citation numbers 1..k in order of first appearance, merging chunks that share a
+ * section key. Plain numeric input gives each chunk index a distinct key for isolated stream tests.
+ */
+export class CitationNumbering {
+  readonly chunkCount: number;
+  private readonly chunks: readonly CitationChunkInput[] | null;
+  private readonly numberByKey = new Map<string, number>();
+  private readonly citationsList: RagCitation[] = [];
+
+  constructor(chunksOrCount: number | readonly CitationChunkInput[]) {
+    if (typeof chunksOrCount === "number") {
+      this.chunks = null;
+      this.chunkCount = Math.max(0, Math.trunc(chunksOrCount));
+    } else {
+      this.chunks = chunksOrCount;
+      this.chunkCount = chunksOrCount.length;
+    }
+  }
+
+  isValid(rawNumber: number): boolean {
+    return Number.isSafeInteger(rawNumber) && rawNumber >= 1 && rawNumber <= this.chunkCount;
+  }
+
+  /** Map a 1-based chunk number to its sequential source number, assigning on first use. */
+  numberOf(rawNumber: number): number | null {
+    if (!this.isValid(rawNumber)) return null;
+    if (this.chunks) {
+      const chunk = this.chunks[rawNumber - 1];
+      return this.numberForKey(buildCitationSectionKey(chunk), chunk);
+    }
+    return this.numberForKey(`${INDEX_KEY_PREFIX}${rawNumber}`);
+  }
+
+  private numberForKey(key: string, chunk?: CitationChunkInput): number {
+    const existing = this.numberByKey.get(key);
+    if (existing !== undefined) return existing;
+    const number = this.numberByKey.size + 1;
+    this.numberByKey.set(key, number);
+    if (chunk) {
+      this.citationsList.push(buildCitation(chunk, number));
+    }
+    return number;
+  }
+
+  get citations(): readonly RagCitation[] {
+    return this.citationsList;
+  }
+}
+
+/**
+ * Renumber one citation marker's raw numbers, dropping invalid chunks and duplicates already seen in
+ * the current contiguous bracket run (resetting on any non-citation character including whitespace).
+ */
+export function mapMarkerNumbers(
+  numbering: CitationNumbering,
+  rawNumbers: readonly number[],
+  runSeen: Set<number>,
+): number[] {
+  const mapped: number[] = [];
+  for (const raw of rawNumbers) {
+    const number = numbering.numberOf(raw);
+    if (number === null || runSeen.has(number)) continue;
+    runSeen.add(number);
+    mapped.push(number);
+  }
+  return mapped;
+}
+
+/**
+ * Merge citations by document section and renumber prose markers sequentially in order of first
+ * appearance (#457). Code blocks, inline code, and Markdown links are left untouched.
+ */
+export function mergeAndRenumberCitations(
+  text: string,
+  chunks: readonly RagChunk[],
+): { text: string; citations: RagCitation[] } {
+  if (text.length === 0) return { text: "", citations: [] };
+  const numbering = new CitationNumbering(chunks);
+  const segments = splitMarkdownCodeSegments(text);
+  let mergedText = "";
+  let runSeen: Set<number> | null = null;
+
+  for (const segment of segments) {
+    if (segment.isCode) {
+      mergedText += segment.text;
+      runSeen = null;
+      continue;
+    }
+
+    let cursor = 0;
+    for (const match of segment.text.matchAll(CITATION_MARKER_REGEX)) {
+      const start = match.index;
+      if (start !== cursor || runSeen === null) {
+        runSeen = new Set<number>();
+      }
+      mergedText += segment.text.slice(cursor, start);
+      const mapped = mapMarkerNumbers(numbering, parseCitationMarkerList(match[1]), runSeen);
+      if (mapped.length > 0) {
+        mergedText += `[${mapped.join(", ")}]`;
+      }
+      cursor = start + match[0].length;
+    }
+    const rest = segment.text.slice(cursor);
+    if (rest.length > 0) {
+      runSeen = null;
+    }
+    mergedText += rest;
+  }
+
+  return { text: mergedText, citations: [...numbering.citations] };
 }
 
 function formatRowRange(startRow: number, endRow: number | null): string {

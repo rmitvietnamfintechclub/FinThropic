@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { FALLBACK_REPLY, FALLBACK_REPLY_VI } from "../../constants/chat.constants";
+import type { CitationChunkInput } from "../citations";
+import type { RagContext } from "../types";
 import { checkCitationsStep } from "./checkCitations.step";
 import { CitationStreamFilter, formatNdjsonEvent } from "./stream.step";
 
 function runFilter(
   chunks: string[],
-  chunkCount: number,
+  chunksOrCount: number | readonly CitationChunkInput[],
 ): {
   deltas: string[];
   joined: string;
   maxHoldbackChars: number;
 } {
-  const filter = new CitationStreamFilter(chunkCount);
+  const filter = new CitationStreamFilter(chunksOrCount);
   const deltas: string[] = [];
   for (const chunk of chunks) {
     const out = filter.push(chunk);
@@ -182,7 +184,7 @@ describe("CitationStreamFilter (PBI-028.1 #405)", () => {
     [
       "long citation list over 32 characters",
       "Rules apply [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 7, 8].",
-      "Rules apply [1, 2, 1, 2, 1, 2, 1, 2, 1, 2].",
+      "Rules apply [1, 2].",
     ],
     [
       "brackets with leading and trailing spaces",
@@ -212,6 +214,81 @@ describe("CitationStreamFilter (PBI-028.1 #405)", () => {
     });
     expect(joined).toBe(expected);
     expect(joined).toBe(checked.answer);
+  });
+
+  describe("section merging and gap-free renumbering parity (#457)", () => {
+    const sectionChunks: CitationChunkInput[] = [
+      {
+        chunkId: "chunk-1",
+        documentId: "doc-policy",
+        documentName: "Policy.docx",
+        page: null,
+        section: "3.2 Budget",
+      },
+      {
+        chunkId: "chunk-2",
+        documentId: "doc-policy",
+        documentName: "Policy.docx",
+        page: null,
+        section: " 3.2   BUDGET ",
+      },
+      {
+        chunkId: "chunk-3",
+        documentId: "doc-policy",
+        documentName: "Policy.docx",
+        page: null,
+        section: "4 Governance",
+      },
+    ];
+
+    function checkedCtx(answer: string): RagContext {
+      return {
+        question: "q",
+        history: [],
+        chunks: sectionChunks.map((chunk) => ({
+          chunkId: chunk.chunkId,
+          documentId: chunk.documentId ?? "doc-policy",
+          documentName: chunk.documentName,
+          text: "t",
+          page: chunk.page,
+          section: chunk.section ?? "",
+          score: 0.9,
+        })),
+        citations: [],
+        answer,
+        outcome: "answered",
+        timings: {},
+      };
+    }
+
+    it.each([
+      ["See [1][2].", "See [1]."],
+      ["See [1][7][2].", "See [1]."],
+      ["See [1][2][3].", "See [1][2]."],
+      ["See [1, 2].", "See [1]."],
+      ["See [3] ... [1].", "See [1] ... [2]."],
+      ["See [2](https://example.com) then [2].", "See [2](https://example.com) then [1]."],
+    ])("matches checkCitationsStep char-by-char on %s", async (raw, expected) => {
+      const { deltas, joined } = runFilter(charChunks(raw), sectionChunks);
+      const checked = await checkCitationsStep.run(checkedCtx(raw));
+      expect(joined).toBe(expected);
+      expect(joined).toBe(checked.answer);
+      if (raw.includes("(https://")) {
+        expect(deltas.join("")).not.toContain("[2](https://example.com) then [2]");
+      }
+    });
+
+    it("waits for the ( lookahead before assigning a source number to a Markdown link label", () => {
+      const filter = new CitationStreamFilter(sectionChunks);
+      const deltas: string[] = [];
+      for (const piece of ["See [2]", "(https://example.com) ", "then [2", "]."]) {
+        const out = filter.push(piece);
+        if (out.length > 0) deltas.push(out);
+      }
+      const tail = filter.flush();
+      if (tail.length > 0) deltas.push(tail);
+      expect(deltas.join("")).toBe("See [2](https://example.com) then [1].");
+    });
   });
 });
 

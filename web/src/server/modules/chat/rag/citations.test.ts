@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildCitation, extractCitationNumbers, stripMarkdownCodeBlocks } from "./citations";
+import {
+  buildCitation,
+  buildCitationSectionKey,
+  extractCitationNumbers,
+  stripMarkdownCodeBlocks,
+} from "./citations";
 
 describe("buildCitation (PBI-010.1 #87)", () => {
   it("AC1 TC1: builds a PDF citation with page and label", () => {
@@ -179,5 +184,142 @@ describe("buildCitation (PBI-010.1 #87)", () => {
       "| `b[4] \\| c` | Real [1] |",
     ].join("\n");
     expect(extractCitationNumbers(table)).toEqual([5, 1]);
+  });
+});
+
+describe("buildCitationSectionKey (#457)", () => {
+  it("keys PDF chunks by document identity plus page", () => {
+    const page3 = buildCitationSectionKey({
+      chunkId: "pdf-1",
+      documentId: "doc-handbook",
+      documentName: "Handbook.pdf",
+      page: 3,
+    });
+    const page3OtherPiece = buildCitationSectionKey({
+      chunkId: "pdf-2",
+      documentId: "doc-handbook",
+      documentName: "Renamed handbook.pdf",
+      page: 3,
+    });
+    const page4 = buildCitationSectionKey({
+      chunkId: "pdf-3",
+      documentId: "doc-handbook",
+      documentName: "Handbook.pdf",
+      page: 4,
+    });
+    const otherDocument = buildCitationSectionKey({
+      chunkId: "pdf-4",
+      documentId: "doc-other",
+      documentName: "Handbook.pdf",
+      page: 3,
+    });
+
+    expect(page3).toBe(page3OtherPiece);
+    expect(page3).not.toBe(page4);
+    expect(page3).not.toBe(otherDocument);
+  });
+
+  it("normalizes DOCX headings and separates different headings", () => {
+    const heading = buildCitationSectionKey({
+      chunkId: "docx-1",
+      documentId: "doc-policy",
+      documentName: "Policy.docx",
+      page: null,
+      section: " 3.2   Budget ",
+    });
+    const normalizedSame = buildCitationSectionKey({
+      chunkId: "docx-2",
+      documentId: "doc-policy",
+      documentName: "Policy.docx",
+      page: null,
+      section: "3.2 BUDGET",
+    });
+    const otherHeading = buildCitationSectionKey({
+      chunkId: "docx-3",
+      documentId: "doc-policy",
+      documentName: "Policy.docx",
+      page: null,
+      section: "3.3 Budget",
+    });
+
+    expect(heading).toBe(normalizedSame);
+    expect(heading).not.toBe(otherHeading);
+  });
+
+  it("keys XLSX and CSV chunks by normalized sheet, row, and resolved rowEnd", () => {
+    const block = buildCitationSectionKey({
+      chunkId: "xlsx-1",
+      documentId: "doc-budget",
+      documentName: "Budget.xlsx",
+      page: null,
+      sheet: "Events",
+      row: 2,
+      rowEnd: 21,
+    });
+    const sameBlockFromHeader = buildCitationSectionKey({
+      chunkId: "xlsx-2",
+      documentId: "doc-budget",
+      documentName: "Budget.xlsx",
+      page: null,
+      sheet: " events ",
+      row: 2,
+      text: "[Events, rows 2-21]\nMore columns",
+    });
+    const nextBlock = buildCitationSectionKey({
+      chunkId: "xlsx-3",
+      documentId: "doc-budget",
+      documentName: "Budget.xlsx",
+      page: null,
+      sheet: "Events",
+      row: 22,
+      rowEnd: 41,
+    });
+    const csvBlock = buildCitationSectionKey({
+      chunkId: "csv-1",
+      documentId: "doc-roster",
+      documentName: "roster.csv",
+      page: null,
+      row: 2,
+      text: "[CSV, rows 2-21]\nName | Role",
+    });
+    const csvSameBlock = buildCitationSectionKey({
+      chunkId: "csv-2",
+      documentId: "doc-roster",
+      documentName: "roster.csv",
+      page: null,
+      row: 2,
+      rowEnd: 21,
+    });
+
+    expect(block).toBe(sameBlockFromHeader);
+    expect(block).not.toBe(nextBlock);
+    expect(csvBlock).toBe(csvSameBlock);
+  });
+
+  it("shares one null-place key per DOCX document when all location fields are null", () => {
+    const first = buildCitationSectionKey({
+      chunkId: "docx-1",
+      documentId: "doc-policy",
+      documentName: "Policy.docx",
+      page: null,
+    });
+    const second = buildCitationSectionKey({
+      chunkId: "docx-2",
+      documentId: "doc-policy",
+      documentName: "Policy.docx",
+      page: null,
+      section: null,
+      sheet: null,
+      row: null,
+    });
+    const otherDocument = buildCitationSectionKey({
+      chunkId: "docx-3",
+      documentId: "doc-other",
+      documentName: "Policy.docx",
+      page: null,
+    });
+
+    expect(first).toBe(second);
+    expect(first).not.toBe(otherDocument);
   });
 });

@@ -80,7 +80,7 @@ function applySupportLabels(
 
     const extracted =
       question.outcome === "answered"
-        ? extractCitedSentences(question.answer, question.retrievedChunks)
+        ? extractCitedSentences(question.answer, question.retrievedChunks, question.citations)
         : [];
     const sortedLabels = [...qLabels].sort((a, b) => a.sentenceIndex - b.sentenceIndex);
     if (sortedLabels.length !== extracted.length) {

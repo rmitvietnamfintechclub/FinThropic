@@ -21,5 +21,9 @@ export interface LanguageModel {
 
 export interface Reranker {
   /** Returns the indexes of `passages`, best first, with a score for each. */
-  rerank(query: string, passages: string[]): Promise<{ index: number; score: number }[]>;
+  rerank(
+    query: string,
+    passages: string[],
+    signal?: AbortSignal,
+  ): Promise<{ index: number; score: number }[]>;
 }

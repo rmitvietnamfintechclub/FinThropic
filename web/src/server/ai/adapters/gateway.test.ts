@@ -923,3 +923,95 @@ it("does not retry a failed extra query embedding", async () => {
   await expect(expansionEmbedder.embed(["Alternate query"], "query")).rejects.toThrow();
   expect(mocks.google.doEmbed).toHaveBeenCalledTimes(1);
 });
+
+describe("gatewayReranker", () => {
+  it("handles empty or single-passage lists without calling the provider", async () => {
+    const { gatewayReranker } = await import("./gateway");
+    expect(await gatewayReranker.rerank("What is the email?", [])).toEqual([]);
+    expect(await gatewayReranker.rerank("What is the email?", ["only passage"])).toEqual([
+      { index: 0, score: 1 },
+    ]);
+    expect(mocks.google.doGenerate).not.toHaveBeenCalled();
+  });
+
+  it("ranks compact top JSON best-first, fills omitted indexes, and escapes prompt markup", async () => {
+    const { gatewayReranker } = await import("./gateway");
+    mocks.google.doGenerate.mockResolvedValueOnce(
+      generateResult(JSON.stringify({ top: [2, 0] }), 16),
+    );
+
+    const ranked = await gatewayReranker.rerank("What <email>?", [
+      "blank form",
+      "other rule",
+      "Club email <info>",
+    ]);
+
+    expect(ranked).toEqual([
+      { index: 2, score: 1 },
+      { index: 0, score: 0.6667 },
+      { index: 1, score: 0 },
+    ]);
+    expect(mocks.google.doGenerate).toHaveBeenCalledTimes(1);
+    expect(mocks.google.languageModelIds).toContain("gemini-3.5-flash-lite");
+    const call = mocks.google.doGenerate.mock.calls[0][0];
+    expect(call.maxOutputTokens).toBe(128);
+    const userPrompt = String(call.prompt[1].content[0].text);
+    expect(userPrompt).toContain("<question>What &lt;email&gt;?</question>");
+    expect(userPrompt).toContain('<c i="2">Club email &lt;info&gt;</c>');
+  });
+
+  it("accepts fenced JSON and rejects duplicate, out-of-range, or malformed outputs without retry", async () => {
+    const { gatewayReranker } = await import("./gateway");
+    mocks.google.doGenerate.mockResolvedValueOnce(
+      generateResult('```json\n[{"index":1,"score":0.9},{"index":0,"score":0.1}]\n```', 20),
+    );
+    expect(await gatewayReranker.rerank("q", ["a", "b"])).toEqual([
+      { index: 1, score: 0.9 },
+      { index: 0, score: 0.1 },
+    ]);
+
+    for (const bad of [
+      "not json",
+      JSON.stringify({ top: [] }),
+      JSON.stringify({ top: [0, 0] }),
+      JSON.stringify({ top: [5] }),
+      JSON.stringify({ results: [] }),
+      JSON.stringify({
+        results: [
+          { index: 0, score: 0.9 },
+          { index: 0, score: 0.8 },
+        ],
+      }),
+      JSON.stringify({ results: [{ index: 5, score: 0.9 }] }),
+      JSON.stringify({ results: [{ index: 0, score: 1.5 }] }),
+    ]) {
+      mocks.google.doGenerate.mockResolvedValueOnce(generateResult(bad, 10));
+      await expect(gatewayReranker.rerank("q", ["a", "b"])).rejects.toMatchObject({
+        name: "ProviderError",
+        kind: "failure",
+      });
+    }
+  });
+
+  it("throws ProviderError timeout when rerank exceeds timeout without retry", async () => {
+    const { createGatewayReranker } = await import("./gateway");
+    const reranker = createGatewayReranker("google:gemini-3.1-flash-lite", 5);
+    mocks.google.doGenerate.mockImplementationOnce(
+      (_opts: unknown) =>
+        new Promise((_resolve, reject) => {
+          setTimeout(() => reject(new DOMException("Timed out", "TimeoutError")), 10);
+        }),
+    );
+
+    await expect(reranker.rerank("q", ["a", "b"])).rejects.toMatchObject({
+      name: "ProviderError",
+      kind: "timeout",
+    });
+    expect(mocks.google.doGenerate).toHaveBeenCalledTimes(1);
+
+    const callerAbort = new AbortController();
+    callerAbort.abort();
+    await expect(reranker.rerank("q", ["a", "b"], callerAbort.signal)).rejects.toThrow();
+    expect(mocks.google.doGenerate).toHaveBeenCalledTimes(1);
+  });
+});

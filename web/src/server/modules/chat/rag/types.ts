@@ -67,6 +67,8 @@ export interface RagContext {
   informalRewriteAttempted?: boolean;
   /** Duration in ms of the informal-question rewrite call when it ran (#416), reported in eval. */
   informalRewriteMs?: number;
+  /** Duration in ms of any rerank call triggered inside `retryRetrieval` (#466), reported in eval. */
+  rerankRetryMs?: number;
   /** The question as a normalized vector (task "query"), set by the embedQuestion step for vector search. */
   questionEmbedding?: number[];
   /** Ranked vector matches produced by the search step before RRF fusion (#85). */

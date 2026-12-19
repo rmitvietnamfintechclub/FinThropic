@@ -22,12 +22,12 @@ export const UNTITLED_CONVERSATION = "Untitled conversation";
 export const RELEVANCE_THRESHOLD = 0.5;
 
 /**
- * Candidate count per branch (SQL functions allow 1 to 50). Fetching 20 from vector and keyword
- * gives RRF enough rank intersection before `mergeRrfStep` slices down to `MERGED_CONTEXT_LIMIT`.
+ * Candidate count per vector query (SQL functions allow 1 to 50). Fetching 30 ensures specific
+ * answers beyond rank 20 stay in the candidate pool before reranking down to `MERGED_CONTEXT_LIMIT`.
  */
-export const VECTOR_SEARCH_LIMIT = 20;
+export const VECTOR_SEARCH_LIMIT = 30;
 
-/** Candidate count for keyword search (matches `VECTOR_SEARCH_LIMIT`, SQL allows 1 to 50). */
+/** Candidate count for keyword search (SQL allows 1 to 50). */
 export const KEYWORD_SEARCH_LIMIT = 20;
 
 /** Reciprocal Rank Fusion smoothing constant (PBI-009 AC2): score = sum of 1 / (RRF_K + rank). */
@@ -35,6 +35,15 @@ export const RRF_K = 60;
 
 /** Maximum post-fusion chunks passed to generation, balancing context recall against prompt noise. */
 export const MERGED_CONTEXT_LIMIT = 6;
+
+/** Maximum distinct candidates passed to `rerankStep` before trimming to `MERGED_CONTEXT_LIMIT`. */
+export const RERANK_CANDIDATE_LIMIT = 30;
+
+/** Number of top RRF-ranked chunks guaranteed a slot in the rerank candidate pool before backfilling from vector matches. */
+export const RERANK_RRF_QUOTA = 15;
+
+/** Maximum time in milliseconds `createRerankStep` waits before falling back to merged RRF order. */
+export const RERANK_TIMEOUT_MS = 3_000;
 
 /**
  * How many earlier conversation turns (user + assistant pairs, i.e. `2 * turns` messages)

@@ -19,6 +19,8 @@ export {
   FALLBACK_REPLY_VI,
   MERGED_CONTEXT_LIMIT,
   RELEVANCE_THRESHOLD,
+  RERANK_CANDIDATE_LIMIT,
+  RERANK_TIMEOUT_MS,
 } from "./constants/chat.constants";
 export {
   detectAnswerLanguage,

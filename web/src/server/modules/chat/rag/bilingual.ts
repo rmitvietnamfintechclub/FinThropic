@@ -58,6 +58,7 @@ export function fuseSearch(
   english: KeywordMatch[],
   local: KeywordMatch[],
   policy: keyof typeof RETRIEVAL_WEIGHTS,
+  limit: number = MERGED_CONTEXT_LIMIT,
 ): RagChunk[] {
   const entries = new Map<string, { chunk: RagChunk; value: number }>();
   const weights = RETRIEVAL_WEIGHTS[policy];
@@ -81,10 +82,13 @@ export function fuseSearch(
     const max = policy === "rewritten" ? MERGED_CONTEXT_LIMIT - 1 : 0;
     if (pos > max) ranked.splice(max, 0, ranked.splice(pos, 1)[0]);
   }
-  const context = ranked.slice(0, MERGED_CONTEXT_LIMIT);
-  // A rewrite can be the only relevant vector even when six weak originals outrank it.
+  const cap = Math.max(0, limit);
+  const context = ranked.slice(0, cap);
+  // A rewrite can be the only relevant vector even when weak originals outrank it.
   const rescue = rewritten[0];
   if (
+    cap > 0 &&
+    context.length > 0 &&
     rescue?.score >= RELEVANCE_THRESHOLD &&
     !context.some((c) => c.score >= RELEVANCE_THRESHOLD)
   ) {

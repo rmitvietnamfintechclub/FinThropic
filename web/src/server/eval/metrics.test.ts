@@ -595,6 +595,12 @@ describe("eval metrics (PBI-013.2)", () => {
             totalDurationMs: 10,
             avgDurationMs: 10,
           },
+          rerankEnabled: false,
+          rerankStats: {
+            rerankCalls: 0,
+            totalRerankMs: 0,
+            avgRerankMs: 0,
+          },
           metrics: updated.metrics,
           questions: [],
         },

@@ -31,7 +31,10 @@ export type RewriteValidation =
   { ok: true; value: string } | { ok: false; reason: Exclude<FallbackReason, "timeout" | "error"> };
 
 export type TimedResult<T> =
-  { kind: "ok"; value: T } | { kind: "timeout" } | { kind: "error"; error: unknown };
+  | { kind: "ok"; value: T }
+  | { kind: "timeout" }
+  | { kind: "aborted" }
+  | { kind: "error"; error: unknown };
 
 function unescapeMarkupOnce(value: string): string {
   return value.replaceAll(
@@ -58,27 +61,52 @@ export function validateRewriteOutput(rawText: string): RewriteValidation {
   return { ok: true, value: candidate };
 }
 
+export function withTimeout<T>(
+  operation: Promise<T>,
+  timeoutMs: number,
+): Promise<Exclude<TimedResult<T>, { kind: "aborted" }>>;
+export function withTimeout<T>(
+  operation: Promise<T>,
+  timeoutMs: number,
+  signal: AbortSignal | undefined,
+): Promise<TimedResult<T>>;
 export async function withTimeout<T>(
   operation: Promise<T>,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<TimedResult<T>> {
-  // Attach handlers before racing so a rejection arriving after timeout never goes unhandled.
+  // Attach handlers before racing so a rejection arriving after timeout or abort never goes unhandled.
   const settled = operation.then(
     (value): TimedResult<T> => ({ kind: "ok", value }),
     (error: unknown): TimedResult<T> => ({ kind: "error", error }),
   );
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    return settled;
+  if (signal?.aborted) {
+    return { kind: "aborted" };
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<TimedResult<T>>((resolve) => {
-    timer = setTimeout(() => resolve({ kind: "timeout" }), timeoutMs);
-  });
+  let onAbort: (() => void) | undefined;
+  const racers: Promise<TimedResult<T>>[] = [settled];
+  if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+    racers.push(
+      new Promise<TimedResult<T>>((resolve) => {
+        timer = setTimeout(() => resolve({ kind: "timeout" }), timeoutMs);
+      }),
+    );
+  }
+  if (signal) {
+    racers.push(
+      new Promise<TimedResult<T>>((resolve) => {
+        onAbort = () => resolve({ kind: "aborted" });
+        signal.addEventListener("abort", onAbort, { once: true });
+      }),
+    );
+  }
   try {
-    return await Promise.race([settled, timeout]);
+    return racers.length === 1 ? await settled : await Promise.race(racers);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
+    if (onAbort && signal) signal.removeEventListener("abort", onAbort);
   }
 }
 

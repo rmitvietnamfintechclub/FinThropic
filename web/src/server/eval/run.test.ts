@@ -174,4 +174,49 @@ describe("eval CLI config checks", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 20_000);
+
+  it("supports --no-rerank to bypass reranking cleanly (#466)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "eval-cli-norerank-"));
+    try {
+      const outPath = join(dir, "out.json");
+      const result = spawnSync(
+        "bun",
+        [
+          "--no-env-file",
+          "--conditions=react-server",
+          "src/server/eval/run.ts",
+          "--chunks",
+          "src/server/eval/example/chunks.jsonl",
+          "--questions",
+          "src/server/eval/example/questions.jsonl",
+          "--mode",
+          "fake",
+          "--no-cache",
+          "--no-rerank",
+          "--out",
+          outPath,
+        ],
+        {
+          cwd: WEB_DIR,
+          encoding: "utf8",
+          env: {
+            PATH: process.env.PATH ?? "",
+            HOME: process.env.HOME ?? "",
+            NODE_ENV: "test",
+          },
+        },
+      );
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("Rerank             off (0 calls");
+      const saved = JSON.parse(readFileSync(outPath, "utf8")) as {
+        rerankEnabled: boolean;
+        rerankStats: { rerankCalls: number };
+      };
+      expect(saved.rerankEnabled).toBe(false);
+      expect(saved.rerankStats.rerankCalls).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20_000);
 });

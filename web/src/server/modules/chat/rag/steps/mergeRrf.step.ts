@@ -92,21 +92,25 @@ export function mergeRrf(
 }
 
 /**
- * Merge the two result lists by rank (Reciprocal Rank Fusion) and trim to MERGED_CONTEXT_LIMIT.
+ * Merge the two result lists by rank (Reciprocal Rank Fusion) and trim to `limit`.
  *
  * Owner: AI/RAG 3. PBI-009.2 (#84).
  * When neither vectorMatches nor keywordMatches is set (pre-#85 callers), passes ctx through unchanged.
  */
-export const mergeRrfStep: RagStep = {
-  name: "mergeRrf",
-  async run(ctx: RagContext): Promise<RagContext> {
-    if (ctx.vectorMatches === undefined && ctx.keywordMatches === undefined) {
-      return ctx;
-    }
-    const merged = mergeRrf(ctx.vectorMatches ?? [], ctx.keywordMatches ?? []);
-    return {
-      ...ctx,
-      chunks: merged.map((entry) => entry.chunk),
-    };
-  },
-};
+export function createMergeRrfStep(limit: number = MERGED_CONTEXT_LIMIT): RagStep {
+  return {
+    name: "mergeRrf",
+    async run(ctx: RagContext): Promise<RagContext> {
+      if (ctx.vectorMatches === undefined && ctx.keywordMatches === undefined) {
+        return ctx;
+      }
+      const merged = mergeRrf(ctx.vectorMatches ?? [], ctx.keywordMatches ?? [], limit);
+      return {
+        ...ctx,
+        chunks: merged.map((entry) => entry.chunk),
+      };
+    },
+  };
+}
+
+export const mergeRrfStep: RagStep = createMergeRrfStep();

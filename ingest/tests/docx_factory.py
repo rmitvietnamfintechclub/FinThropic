@@ -131,6 +131,20 @@ def vietnamese_docx() -> BytesIO:
     return _save(document)
 
 
+def keycap_social_post_docx() -> BytesIO:
+    document = Document()
+    document.add_heading("Round 1\ufe0f\u20e3 : Idea Proposal", level=2)
+    document.add_paragraph("Link: https://example.org/1\nText: S O U R C E\nMedia: picture")
+    return _save(document)
+
+
+def nfd_letter_spaced_docx() -> BytesIO:
+    document = Document()
+    document.add_heading("P H I\u0301  T H A M", level=1)
+    document.add_paragraph("Noi dung")
+    return _save(document)
+
+
 def empty_docx() -> BytesIO:
     return _save(Document())
 

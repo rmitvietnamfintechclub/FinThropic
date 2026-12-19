@@ -2,7 +2,7 @@ import "server-only";
 import { ProviderError } from "@/server/ai/errors";
 import type { LanguageModel } from "@/server/ai/ports";
 import { FALLBACK_REPLY, FALLBACK_REPLY_VI } from "../../constants/chat.constants";
-import { citationsForText } from "../citations";
+import { citationsForText, type CitationChunkInput } from "../citations";
 import { fallbackReplyFor, questionLanguage } from "../language";
 import { buildPrompt, SYSTEM_PROMPT } from "../prompt";
 import type { RagContext, RagStep } from "../types";
@@ -43,7 +43,7 @@ export function createGenerateStep(
               system: SYSTEM_PROMPT,
               prompt,
               signal: ctx.signal,
-              chunkCount: ctx.chunks.length,
+              chunks: ctx.chunks,
               onDelta: ctx.onDelta,
             })
           : (await callModel(model, { system: SYSTEM_PROMPT, prompt })).text;
@@ -69,7 +69,7 @@ export function createGenerateStep(
                       system: SYSTEM_PROMPT,
                       prompt: retryPrompt,
                       signal: retried.signal,
-                      chunkCount: retried.chunks.length,
+                      chunks: retried.chunks,
                       onDelta: (delta) => {
                         retryEmittedAny = true;
                         retried.onDelta?.(delta);
@@ -131,11 +131,11 @@ async function streamModel(
     system: string;
     prompt: string;
     signal?: AbortSignal;
-    chunkCount: number;
+    chunks: readonly CitationChunkInput[];
     onDelta: (text: string) => void;
   },
 ): Promise<string> {
-  const filter = new CitationStreamFilter(input.chunkCount);
+  const filter = new CitationStreamFilter(input.chunks);
   let fullText = "";
   try {
     for await (const chunk of stream({

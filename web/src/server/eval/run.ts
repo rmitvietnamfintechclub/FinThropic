@@ -243,7 +243,7 @@ async function main(): Promise<number> {
 
     for (const q of summary.questions) {
       if (q.outcome !== "answered") continue;
-      for (const item of extractCitedSentences(q.answer, q.retrievedChunks)) {
+      for (const item of extractCitedSentences(q.answer, q.retrievedChunks, q.citations)) {
         judgeInputs.push({
           questionId: q.id,
           sentenceIndex: item.sentenceIndex,

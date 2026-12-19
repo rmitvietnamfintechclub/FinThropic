@@ -7,17 +7,20 @@ from pathlib import Path
 import pytest
 
 from models.chunk import Context
-from steps.parse import NoReadableTextError, ParseStep, PdfParseError, parse
+from steps.parse import NoReadableTextError, ParseStep, PdfParseError, parse, read_raw_pages
 from tests.pdf_factory import (
     corrupt_pdf,
     footer_pdf,
+    formatted_blocks_pdf,
     image_only_pdf,
+    middle_footer_pdf,
     mixed_pdf,
     partly_repeated_pdf,
     printed_number_pdf,
     single_printed_number_pdf,
     table_pdf,
     text_pdf,
+    two_blocks_pdf,
     year_once_pdf,
 )
 
@@ -88,3 +91,35 @@ def test_step_sets_pages_on_the_context(tmp_path: Path) -> None:
     out = ParseStep().run(ctx)
     assert out.pages
     assert out.chunks == []
+
+
+def test_raw_pages_separate_text_blocks_with_one_blank_line(tmp_path: Path) -> None:
+    raw = read_raw_pages(two_blocks_pdf(str(tmp_path / "blocks.pdf")))
+    assert raw == [(1, ["First block", "", "Second block"], 0)]
+
+
+def test_parse_keeps_a_paragraph_break_between_blocks(tmp_path: Path) -> None:
+    pages = parse(two_blocks_pdf(str(tmp_path / "paragraphs.pdf")))
+    assert pages[0].text == "First block\n\nSecond block"
+
+
+def test_parse_cleans_spaced_heading_and_joins_wrapped_lines(tmp_path: Path) -> None:
+    pages = parse(formatted_blocks_pdf(str(tmp_path / "formatted.pdf")))
+    assert pages[0].text == (
+        "SOURCE · CFA LEARNING\n\n"
+        "FinTech Club members who are interested in CFA and Finance knowledge"
+    )
+
+
+def test_parse_collapses_blank_lines_left_by_a_removed_footer(tmp_path: Path) -> None:
+    pages = parse(middle_footer_pdf(str(tmp_path / "middle.pdf")))
+    assert [page.text for page in pages] == [
+        f"Page {index} opening\n\nPage {index} closing." for index in (1, 2, 3)
+    ]
+
+
+def test_parse_trims_blank_lines_at_page_edges(tmp_path: Path) -> None:
+    pages = parse(footer_pdf(str(tmp_path / "trim.pdf")))
+    for page in pages:
+        assert page.text == page.text.strip("\n")
+        assert "\n\n\n" not in page.text

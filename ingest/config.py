@@ -4,7 +4,8 @@ import os
 
 EMBEDDING_DIMENSIONS = 768
 # S2 tuning (#220): 300-token chunk target with 20% overlap so v2 chunks re-index.
-PIPELINE_VERSION = "v3"
+# #455 cleans stored text (control bytes, emojis, wraps, spaced letters) so old chunks re-index.
+PIPELINE_VERSION = "v4"
 EMBEDDING_BATCH_SIZE = 100  # max texts per batchEmbedContents API call
 EMBEDDING_MAX_TOKENS_PER_CALL = 25_000  # estimated token cap per embedding call
 EMBEDDING_TOKENS_PER_MINUTE = 30_000  # free-key TPM limit; paid key raises via env

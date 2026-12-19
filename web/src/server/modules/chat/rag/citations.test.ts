@@ -322,4 +322,61 @@ describe("buildCitationSectionKey (#457)", () => {
     expect(first).toBe(second);
     expect(first).not.toBe(otherDocument);
   });
+
+  it("keeps headingless null-location chunks separate from a real 'Start of document' heading", () => {
+    const headingless = buildCitationSectionKey({
+      chunkId: "docx-intro",
+      documentId: "doc-policy",
+      documentName: "Policy.docx",
+      page: null,
+    });
+    const realHeading = buildCitationSectionKey({
+      chunkId: "docx-heading",
+      documentId: "doc-policy",
+      documentName: "Policy.docx",
+      page: null,
+      section: "Start of document",
+    });
+
+    expect(headingless).not.toBe(realHeading);
+  });
+
+  it("normalizes single-row rowEnd equal to row or missing to the same key", () => {
+    const xlsxExplicitEnd = buildCitationSectionKey({
+      chunkId: "xlsx-1",
+      documentId: "doc-budget",
+      documentName: "Budget.xlsx",
+      page: null,
+      sheet: "Events",
+      row: 5,
+      rowEnd: 5,
+    });
+    const xlsxMissingEnd = buildCitationSectionKey({
+      chunkId: "xlsx-2",
+      documentId: "doc-budget",
+      documentName: "Budget.xlsx",
+      page: null,
+      sheet: "Events",
+      row: 5,
+    });
+    const csvExplicitEnd = buildCitationSectionKey({
+      chunkId: "csv-1",
+      documentId: "doc-roster",
+      documentName: "roster.csv",
+      page: null,
+      row: 5,
+      rowEnd: 5,
+    });
+    const csvMissingEnd = buildCitationSectionKey({
+      chunkId: "csv-2",
+      documentId: "doc-roster",
+      documentName: "roster.csv",
+      page: null,
+      row: 5,
+      rowEnd: null,
+    });
+
+    expect(xlsxExplicitEnd).toBe(xlsxMissingEnd);
+    expect(csvExplicitEnd).toBe(csvMissingEnd);
+  });
 });

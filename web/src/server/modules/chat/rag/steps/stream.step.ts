@@ -58,6 +58,11 @@ export class CitationStreamFilter {
   private fallbackBuf = "";
   private pending = "";
   private inFence: { char: "`" | "~"; length: number } | null = null;
+  private inIndentedCode = false;
+  private indentedCodeThreshold = 4;
+  private listContentIndent = 0;
+  private paragraphOpen = false;
+  private lineStartHandled = false;
   private atLineStart = true;
   private skipLineStartSpaces = false;
   private readonly numbering: CitationNumbering;
@@ -142,6 +147,9 @@ export class CitationStreamFilter {
       if (slice.length === 0) return;
       out += slice;
       this.atLineStart = slice.endsWith("\n");
+      if (this.atLineStart) {
+        this.lineStartHandled = false;
+      }
     };
 
     while (i < this.pending.length) {
@@ -160,6 +168,7 @@ export class CitationStreamFilter {
       // 1. Inside fenced code block: pass through until a closing fence line appears.
       if (this.inFence) {
         this.resetCitationRun();
+        this.paragraphOpen = false;
         const nl = this.pending.indexOf("\n", i);
         if (nl === -1) {
           if (!isFlush) break;
@@ -177,6 +186,29 @@ export class CitationStreamFilter {
         if (this.isClosingFence(line, this.inFence)) {
           this.inFence = null;
         }
+        continue;
+      }
+
+      // 1b. Inside an indented code block: pass lines through untouched until a non-blank line
+      //     outdented below the block threshold ends the block.
+      if (this.inIndentedCode) {
+        const nl = this.pending.indexOf("\n", i);
+        if (nl === -1 && !isFlush) break;
+        const lineEnd = nl === -1 ? this.pending.length : nl + 1;
+        const line = this.pending.slice(i, lineEnd);
+        const content = line.replace(/\r?\n$/, "");
+        const indent = this.scanIndent(content, 0);
+        const blank = indent.next === content.length;
+        if (blank || indent.columns >= this.indentedCodeThreshold) {
+          this.resetCitationRun();
+          emit(line);
+          i = lineEnd;
+          this.paragraphOpen = false;
+          continue;
+        }
+        this.inIndentedCode = false;
+        this.indentedCodeThreshold = 4;
+        this.lineStartHandled = false;
         continue;
       }
 
@@ -201,12 +233,83 @@ export class CitationStreamFilter {
             // CommonMark: backtick fence info strings cannot contain backticks.
             if (fenceChar === "~" || !info.includes("`")) {
               this.resetCitationRun();
+              this.paragraphOpen = false;
               this.inFence = { char: fenceChar, length: runLen };
               emit(this.pending.slice(i, lineEnd));
               i = lineEnd;
               continue;
             }
           }
+        }
+      }
+
+      // 2b. Classify the start of a prose line so indented code blocks match CommonMark.
+      if (this.atLineStart && !this.lineStartHandled) {
+        const indent = this.scanIndent(this.pending, i);
+        if (indent.next === this.pending.length && !isFlush) break;
+        const firstIndex = indent.next;
+        const firstChar = firstIndex < this.pending.length ? this.pending[firstIndex] : undefined;
+
+        if (firstChar === undefined || firstChar === "\n" || firstChar === "\r") {
+          const lineEnd =
+            firstChar === undefined
+              ? isFlush
+                ? this.pending.length
+                : null
+              : this.lineEndAtNewline(firstIndex, isFlush);
+          if (lineEnd === null) break;
+          this.resetCitationRun();
+          this.paragraphOpen = false;
+          this.lineStartHandled = true;
+          emit(this.pending.slice(i, lineEnd));
+          i = lineEnd;
+          continue;
+        }
+
+        const codeThreshold = this.listContentIndent + 4;
+        if (!this.paragraphOpen && indent.columns >= codeThreshold) {
+          this.inIndentedCode = true;
+          this.indentedCodeThreshold = codeThreshold;
+          this.lineStartHandled = true;
+          continue;
+        }
+
+        if (firstChar === "#") {
+          const atx = this.scanAtxHeading(firstIndex, isFlush);
+          if (atx === "need-more") break;
+          if (atx === true) {
+            this.paragraphOpen = false;
+            if (indent.columns < this.listContentIndent) {
+              this.listContentIndent = 0;
+            }
+            this.lineStartHandled = true;
+          } else if (
+            this.classifyListOrProse(indent.columns, firstIndex, isFlush) === "need-more"
+          ) {
+            break;
+          } else {
+            this.lineStartHandled = true;
+          }
+        } else if (firstChar === "-" || firstChar === "*" || firstChar === "_") {
+          const thematic = this.scanThematicBreak(firstIndex, isFlush);
+          if (thematic === "need-more") break;
+          if (thematic) {
+            this.paragraphOpen = false;
+            if (indent.columns < this.listContentIndent) {
+              this.listContentIndent = 0;
+            }
+            this.lineStartHandled = true;
+          } else if (
+            this.classifyListOrProse(indent.columns, firstIndex, isFlush) === "need-more"
+          ) {
+            break;
+          } else {
+            this.lineStartHandled = true;
+          }
+        } else if (this.classifyListOrProse(indent.columns, firstIndex, isFlush) === "need-more") {
+          break;
+        } else {
+          this.lineStartHandled = true;
         }
       }
 
@@ -416,6 +519,159 @@ export class CitationStreamFilter {
     const trimmedEnd = line.replace(/\r?\n$/, "");
     const match = /^( {0,3})(`{3,}|~{3,})[ \t]*$/.exec(trimmedEnd);
     return match !== null && match[2][0] === fence.char && match[2].length >= fence.length;
+  }
+
+  private scanIndent(text: string, start: number): { columns: number; next: number } {
+    let columns = 0;
+    let index = start;
+    while (index < text.length) {
+      const ch = text[index];
+      if (ch === " ") {
+        columns += 1;
+        index += 1;
+      } else if (ch === "\t") {
+        columns += 4 - (columns % 4);
+        index += 1;
+      } else {
+        break;
+      }
+    }
+    return { columns, next: index };
+  }
+
+  private lineEndAtNewline(index: number, isFlush: boolean): number | null {
+    const ch = this.pending[index];
+    if (ch === "\n") return index + 1;
+    if (ch !== "\r") return null;
+    if (index + 1 < this.pending.length) {
+      return this.pending[index + 1] === "\n" ? index + 2 : index + 1;
+    }
+    return isFlush ? index + 1 : null;
+  }
+
+  private scanAtxHeading(start: number, isFlush: boolean): boolean | "need-more" {
+    let index = start;
+    while (index < this.pending.length && this.pending[index] === "#" && index - start < 7) {
+      index += 1;
+    }
+    const count = index - start;
+    if (index === this.pending.length && !isFlush && count <= 6) {
+      return "need-more";
+    }
+    if (count < 1 || count > 6) return false;
+    if (index === this.pending.length) return isFlush;
+    const next = this.pending[index];
+    return next === " " || next === "\t" || next === "\n" || next === "\r";
+  }
+
+  private scanThematicBreak(start: number, isFlush: boolean): boolean | "need-more" {
+    const marker = this.pending[start];
+    if (marker !== "-" && marker !== "*" && marker !== "_") return false;
+    let count = 0;
+    let index = start;
+    while (index < this.pending.length) {
+      const ch = this.pending[index];
+      if (ch === "\n" || ch === "\r") return count >= 3;
+      if (ch === " " || ch === "\t") {
+        index += 1;
+        continue;
+      }
+      if (ch === marker) {
+        count += 1;
+        index += 1;
+        continue;
+      }
+      return false;
+    }
+    return isFlush ? count >= 3 : "need-more";
+  }
+
+  private parseListMarker(
+    baseColumns: number,
+    start: number,
+    isFlush: boolean,
+  ): {
+    matched: boolean;
+    needMore: boolean;
+    contentIndent: number;
+    hasContent: boolean;
+  } {
+    const none = { matched: false, needMore: false, contentIndent: 0, hasContent: false };
+    const first = this.pending[start];
+    let index = start;
+    let markerLength = 0;
+    if (first === "-" || first === "+" || first === "*") {
+      markerLength = 1;
+      index += 1;
+    } else if (first !== undefined && first >= "0" && first <= "9") {
+      let digitsEnd = index;
+      while (digitsEnd < this.pending.length && digitsEnd - index < 10) {
+        const ch = this.pending[digitsEnd];
+        if (ch < "0" || ch > "9") break;
+        digitsEnd += 1;
+      }
+      if (digitsEnd === this.pending.length && !isFlush) {
+        return digitsEnd - index < 10 ? { ...none, needMore: true } : none;
+      }
+      const digits = digitsEnd - index;
+      if (digits < 1 || digits > 9 || digitsEnd >= this.pending.length) return none;
+      const delimiter = this.pending[digitsEnd];
+      if (delimiter !== "." && delimiter !== ")") return none;
+      markerLength = digits + 1;
+      index = digitsEnd + 1;
+    } else {
+      return none;
+    }
+    if (index === this.pending.length && !isFlush) {
+      return { ...none, needMore: true };
+    }
+    if (index < this.pending.length) {
+      const separator = this.pending[index];
+      if (separator !== " " && separator !== "\t" && separator !== "\n" && separator !== "\r") {
+        return none;
+      }
+    }
+    const separatorStartColumn = baseColumns + markerLength;
+    let column = separatorStartColumn;
+    while (
+      index < this.pending.length &&
+      (this.pending[index] === " " || this.pending[index] === "\t")
+    ) {
+      if (this.pending[index] === " ") {
+        column += 1;
+      } else {
+        column += 4 - (column % 4);
+      }
+      index += 1;
+    }
+    if (index === this.pending.length && !isFlush) {
+      return { ...none, needMore: true };
+    }
+    const separatorColumns = column - separatorStartColumn;
+    const nextChar = this.pending[index];
+    const hasContent = nextChar !== undefined && nextChar !== "\n" && nextChar !== "\r";
+    const contentIndent =
+      separatorColumns === 0 || separatorColumns > 4 ? baseColumns + markerLength + 1 : column;
+    return { matched: true, needMore: false, contentIndent, hasContent };
+  }
+
+  private classifyListOrProse(
+    baseColumns: number,
+    start: number,
+    isFlush: boolean,
+  ): "need-more" | "done" {
+    const list = this.parseListMarker(baseColumns, start, isFlush);
+    if (list.needMore) return "need-more";
+    if (list.matched) {
+      this.listContentIndent = list.contentIndent;
+      this.paragraphOpen = list.hasContent;
+    } else {
+      if (baseColumns < this.listContentIndent) {
+        this.listContentIndent = 0;
+      }
+      this.paragraphOpen = true;
+    }
+    return "done";
   }
 }
 

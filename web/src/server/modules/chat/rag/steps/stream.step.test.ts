@@ -289,6 +289,116 @@ describe("CitationStreamFilter (PBI-028.1 #405)", () => {
       if (tail.length > 0) deltas.push(tail);
       expect(deltas.join("")).toBe("See [2](https://example.com) then [1].");
     });
+
+    describe("indented code block parity", () => {
+      const pageChunks: CitationChunkInput[] = [
+        {
+          chunkId: "page-1",
+          documentId: "doc-handbook",
+          documentName: "handbook.pdf",
+          page: 1,
+        },
+        {
+          chunkId: "page-2",
+          documentId: "doc-handbook",
+          documentName: "handbook.pdf",
+          page: 2,
+        },
+      ];
+
+      function pageCtx(answer: string): RagContext {
+        return {
+          question: "q",
+          history: [],
+          chunks: pageChunks.map((chunk) => ({
+            chunkId: chunk.chunkId,
+            documentId: chunk.documentId ?? "doc-handbook",
+            documentName: chunk.documentName,
+            text: "t",
+            page: chunk.page,
+            score: 0.9,
+          })),
+          citations: [],
+          answer,
+          outcome: "answered",
+          timings: {},
+        };
+      }
+
+      async function expectParity(
+        raw: string,
+        pieces: string[],
+        expected: string,
+        chunks: CitationChunkInput[],
+        makeContext: (answer: string) => RagContext,
+      ): Promise<void> {
+        const { joined } = runFilter(pieces, chunks);
+        const checked = await checkCitationsStep.run(makeContext(raw));
+        expect(joined).toBe(expected);
+        expect(joined).toBe(checked.answer);
+      }
+
+      it("ignores citations inside 4-space indented code blocks on single-char and split chunks", async () => {
+        const raw = "Example:\n\n    first = cells[1]\n\nSee [2].";
+        const expected = "Example:\n\n    first = cells[1]\n\nSee [1].";
+
+        await expectParity(raw, charChunks(raw), expected, pageChunks, pageCtx);
+        await expectParity(
+          raw,
+          ["Example:\n\n    first = cells[", "1]\n\nSee [", "2]."],
+          expected,
+          pageChunks,
+          pageCtx,
+        );
+      });
+
+      it("matches checkCitationsStep on multi-line indented code blocks with blank lines and tabs", async () => {
+        const raw = "Example:\n\n    first = cells[1]\n\n\tsecond = cells[9]\n\nSee [2].";
+        const expected = "Example:\n\n    first = cells[1]\n\n\tsecond = cells[9]\n\nSee [1].";
+
+        await expectParity(raw, charChunks(raw), expected, pageChunks, pageCtx);
+      });
+
+      it("matches checkCitationsStep on a tab-indented code block", async () => {
+        const raw = "Example:\n\n\tfirst = cells[1]\n\nSee [2].";
+        const expected = "Example:\n\n\tfirst = cells[1]\n\nSee [1].";
+
+        await expectParity(raw, charChunks(raw), expected, pageChunks, pageCtx);
+      });
+
+      it("treats indented text inside a list item as prose, not code", async () => {
+        const raw = "- First item [1]\n\n    Continuation [2].";
+        const expected = "- First item [1]\n\n    Continuation [1].";
+
+        await expectParity(raw, charChunks(raw), expected, sectionChunks, checkedCtx);
+      });
+
+      it("strips an out-of-range citation in an indented list continuation like checkCitationsStep", async () => {
+        const raw = "- First item [1]\n\n    Continuation text [9].";
+        const expected = "- First item [1]\n\n    Continuation text.";
+
+        await expectParity(raw, charChunks(raw), expected, pageChunks, pageCtx);
+      });
+
+      it.each([
+        ["after a heading", "## Formula\n    total = cells[9]\n\nCheck it [1]."],
+        ["after a fenced code block", "```\nx = 1\n```\n    total = cells[9]\n\nCheck it [1]."],
+        ["after a thematic break", "---\n    total = cells[9]\n\nCheck it [1]."],
+        [
+          "inside a list item with 6 spaces",
+          "- Step one [1]\n\n      total = cells[9]\n\nCheck it [2].",
+        ],
+      ])("matches checkCitationsStep on an indented code block %s", async (_label, raw) => {
+        await expectParity(raw, charChunks(raw), raw, pageChunks, pageCtx);
+      });
+
+      it("keeps a paragraph continuation as prose when it is indented 4 spaces", async () => {
+        const raw = "Paragraph line [1]\n    continued line [8].";
+        const expected = "Paragraph line [1]\n    continued line.";
+
+        await expectParity(raw, charChunks(raw), expected, pageChunks, pageCtx);
+      });
+    });
   });
 });
 

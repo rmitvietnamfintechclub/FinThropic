@@ -528,6 +528,97 @@ describe("checkCitationsStep section merging and gap-free renumbering (#457)", (
       },
     ]);
   });
+
+  it("keeps a real 'Start of document' heading separate from headingless null-location chunks", async () => {
+    vi.spyOn(logger, "info").mockImplementation(() => {});
+    const chunks: RagChunk[] = [
+      {
+        chunkId: "docx-intro-1",
+        documentId: "doc-a",
+        documentName: "Policy.docx",
+        text: "First paragraph.",
+        page: null,
+        score: 0.9,
+      },
+      {
+        chunkId: "docx-start-heading",
+        documentId: "doc-a",
+        documentName: "Policy.docx",
+        text: "Start heading body.",
+        page: null,
+        section: "Start of document",
+        score: 0.8,
+      },
+      {
+        chunkId: "docx-intro-2",
+        documentId: "doc-a",
+        documentName: "Policy.docx",
+        text: "Second paragraph.",
+        page: null,
+        score: 0.7,
+      },
+    ];
+
+    const out = await checkCitationsStep.run(
+      makeCtx({
+        chunks,
+        answer: "Intro [1]. Heading [2]. More intro [3].",
+      }),
+    );
+
+    expect(out.answer).toBe("Intro [1]. Heading [2]. More intro [1].");
+    expect(out.citations.map((c) => [c.number, c.chunkId])).toEqual([
+      [1, "docx-intro-1"],
+      [2, "docx-start-heading"],
+    ]);
+  });
+
+  it("merges single-row rowEnd equal to row with missing rowEnd into one source", async () => {
+    vi.spyOn(logger, "info").mockImplementation(() => {});
+    const chunks: RagChunk[] = [
+      {
+        chunkId: "sheet-single-1",
+        documentId: "doc-budget",
+        documentName: "Budget.xlsx",
+        text: "[Events, rows 5-5]\nEvent | Budget",
+        page: null,
+        sheet: "Events",
+        row: 5,
+        rowEnd: 5,
+        score: 0.9,
+      },
+      {
+        chunkId: "sheet-single-2",
+        documentId: "doc-budget",
+        documentName: "Budget.xlsx",
+        text: "[Events, rows 5-5]\nMore columns",
+        page: null,
+        sheet: "Events",
+        row: 5,
+        score: 0.8,
+      },
+    ];
+
+    const out = await checkCitationsStep.run(
+      makeCtx({
+        chunks,
+        answer: "Single row [1][2].",
+      }),
+    );
+
+    expect(out.answer).toBe("Single row [1].");
+    expect(out.citations).toEqual([
+      {
+        number: 1,
+        chunkId: "sheet-single-1",
+        documentName: "Budget.xlsx",
+        page: null,
+        sheet: "Events",
+        row: 5,
+        label: "sheet Events, row 5",
+      },
+    ]);
+  });
 });
 
 describe("checkCitationsStep fact-block marking (PBI-010.3 #89)", () => {

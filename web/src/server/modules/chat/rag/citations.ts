@@ -174,17 +174,19 @@ function buildCitationPlaceKey(chunk: CitationChunkInput): string {
   const sheet = normalizeKeyPart(chunk.sheet);
   const row = typeof chunk.row === "number" ? chunk.row : null;
   if (sheet.length > 0 || row !== null) {
-    const rowEnd = row !== null ? resolveRowEnd(chunk, row) : null;
+    const resolvedRowEnd = row !== null ? resolveRowEnd(chunk, row) : null;
+    const rowEnd =
+      row !== null && resolvedRowEnd !== null && resolvedRowEnd > row ? resolvedRowEnd : null;
     return `sheet:${sheet}|row:${row ?? ""}|rowEnd:${rowEnd ?? ""}`;
   }
-  // Headingless DOCX paragraphs have no location fields; CitationViewer shows them at
-  // "Start of document" (citation.service.ts), so they share one null-place key per document.
-  return "section:start of document";
+  // Headingless DOCX paragraphs have no location fields; they share one dedicated null-place key
+  // per document without colliding with a real section heading.
+  return "place:none";
 }
 
 /**
  * Stable identity of a citation source: one document plus one place (page, heading, sheet row block,
- * or the shared headingless "start of document" place). Chunks that share this key merge into one
+ * or the shared headingless null place). Chunks that share this key merge into one
  * source even when they are separate pieces of the same section (#457).
  */
 export function buildCitationSectionKey(chunk: CitationChunkInput): string {

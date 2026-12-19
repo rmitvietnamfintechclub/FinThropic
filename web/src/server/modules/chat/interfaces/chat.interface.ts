@@ -59,12 +59,27 @@ export interface ChatTurn {
   requestId: string;
 }
 
+/** One turn message loaded from `messages` for follow-up rewriting (#147). */
+export interface HistoryTurn {
+  role: "user" | "assistant";
+  text: string;
+}
+
 export interface ConversationRepository {
   /**
    * Throws ConversationNotFoundError unless the conversation exists and is the caller's. Reads with
    * the caller's token, so Row Level Security decides.
    */
   assertOwn(conversationId: string, accessToken: string): Promise<void>;
+  /**
+   * Loads the last `maxTurns` question-and-answer turns from `messages` in chronological order
+   * (oldest first) using the caller's token (#147).
+   */
+  recentHistory?(
+    conversationId: string,
+    accessToken: string,
+    maxTurns?: number,
+  ): Promise<HistoryTurn[]>;
   /**
    * Saves the question and its answer in one transaction and returns the conversation id. Throws
    * ConversationNotFoundError when `conversationId` is gone or is not `userId`'s.

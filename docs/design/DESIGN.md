@@ -327,9 +327,9 @@ Sources: #19 (PBI-016), #108, #109, #211. Decline behaviour **approved by Fronte
 
 The decline toast stays until closed or a sign-in field changes. Signing in again shows the notice again.
 
-**Not built:** the real consent route (#108). Locally the temporary mock saves the acceptance in a signed cookie until the browser closes or `/api/mock/reset` is opened; with the mock off, Accept shows the save error.
+**Built:** Accept calls the real `POST /api/consent` (#108), which saves `profiles.consent_at` once and answers `{consentAt, role}`; the server sends everyone who has not accepted to `/consent` and everyone who has away from it. Locally, with the mock on, the temporary mock answers instead and saves the acceptance in a signed cookie until the browser closes or `/api/mock/reset` is opened. The text is still a draft until the Head of Technology approves it.
 
-**Open:** route paths and responses (`contracts/accounts.dto.ts`, `contracts/auth.dto.ts`) are proposed. `docs/ARCHITECTURE.md` names Frontend 2 for this page; #109 names Frontend 3.
+**Open:** `docs/ARCHITECTURE.md` names Frontend 2 for this page; #109 names Frontend 3.
 
 ## Wireframe rules (#210 and #211)
 

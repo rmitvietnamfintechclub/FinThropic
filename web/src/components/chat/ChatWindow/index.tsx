@@ -67,6 +67,18 @@ export function ChatWindow() {
               </button>
             </div>
           ) : null}
+          {chat.load === "gone" ? (
+            <div className="m-auto flex flex-col items-center gap-3 text-center">
+              <p role="alert">This conversation no longer exists.</p>
+              <button
+                type="button"
+                onClick={chat.startNew}
+                className="min-h-11 cursor-pointer rounded-full border border-neutral-500 px-5 text-sm font-medium hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-ink"
+              >
+                Start a new chat
+              </button>
+            </div>
+          ) : null}
           {chat.turns.length > 0 ? (
             // Retry takes its button away, so the focus moves here rather than to the page. Not
             // the question box: on a phone that would open the keyboard over the answer.

@@ -16,7 +16,7 @@ export function listConversations(): Promise<ConversationListDto> {
   return getJson(`${API_ROUTES.conversations}?page=1&pageSize=100`, conversationListDtoSchema);
 }
 
-/** PROPOSED route: gives a conversation a new title and answers with the renamed row. */
+/** Gives a conversation a new title and answers with the renamed row. */
 export async function renameConversation(
   id: string,
   title: string,

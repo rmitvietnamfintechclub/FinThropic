@@ -1,8 +1,15 @@
 import "server-only";
-import { gatewayEmbedder, gatewayLanguageModel } from "@/server/ai/adapters/gateway";
+import {
+  gatewayEmbedder,
+  expansionEmbedder,
+  gatewayLanguageModel,
+  gatewayQueryRewriter,
+} from "@/server/ai/adapters/gateway";
+import { translateQuestion } from "@/server/ai/adapters/translate";
 import type { Embedder, LanguageModel } from "@/server/ai/ports";
 import { createSearchRepository, type SearchRepository } from "@/server/modules/documents";
 import { logger } from "@/server/utils/logger";
+import { createBilingualSearchStep } from "./steps/bilingualSearch.step";
 import { checkCitationsStep } from "./steps/checkCitations.step";
 import { createEmbedQuestionStep } from "./steps/embedQuestion.step";
 import { createGenerateStep } from "./steps/generate.step";
@@ -118,6 +125,23 @@ export const defaultSteps: RagStep[] = createRagSteps({
   languageModel: gatewayLanguageModel,
 });
 
+// This path owns the single rewrite opportunity. Neither legacy retry hook runs here.
+export const bilingualSteps: RagStep[] = [
+  sessionStep,
+  createBilingualSearchStep({
+    embedder: gatewayEmbedder,
+    expansionEmbedder,
+    rewriter: gatewayQueryRewriter,
+    repository: (ctx) => createSearchRepository(ctx.session?.accessToken ?? ""),
+    translate: translateQuestion,
+  }),
+  rerankStep,
+  createThresholdStep(),
+  createGenerateStep(gatewayLanguageModel),
+  checkCitationsStep,
+  streamStep,
+];
+
 export async function runPipeline(
   input: Pick<RagContext, "question" | "history" | "session" | "onDelta" | "signal">,
   steps: RagStep[] = defaultSteps,
@@ -125,6 +149,7 @@ export async function runPipeline(
   let ctx: RagContext = { ...input, chunks: [], citations: [], timings: {} };
   for (const step of steps) {
     const started = performance.now();
+    ctx.signal?.throwIfAborted();
     ctx = await step.run(ctx);
     ctx.timings[step.name] = Math.round(performance.now() - started);
     if (ctx.outcome === "not_available") break;

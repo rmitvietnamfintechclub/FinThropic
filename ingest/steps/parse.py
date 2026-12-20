@@ -98,13 +98,17 @@ def read_raw_pages(path: str) -> list[tuple[int, list[str], int]]:
             raise PasswordProtected("the file is password protected")
         for index in range(doc.page_count):
             page = doc.load_page(index)  # type: ignore[no-untyped-call]
-            raw.append(
-                (
-                    index + 1,
-                    page.get_text("text").splitlines(),
-                    len(page.get_images(full=True)),
-                )
-            )
+            lines: list[str] = []
+            for block in page.get_text("blocks", sort=False):
+                if block[6] != 0:
+                    continue
+                block_lines = str(block[4]).splitlines()
+                if not any(line.strip() for line in block_lines):
+                    continue
+                if lines:
+                    lines.append("")
+                lines.extend(block_lines)
+            raw.append((index + 1, lines, len(page.get_images(full=True))))
     return raw
 
 
@@ -142,14 +146,20 @@ def parse(path: str) -> list[Page]:
         edges = _edge_indexes(lines)
         kept: list[str] = []
         for index, line in enumerate(lines):
-            if not line.strip() or _norm(line) in repeated:
+            if not line.strip():
+                if kept and kept[-1] != "":
+                    kept.append("")
+                continue
+            if _norm(line) in repeated:
                 continue
             if index in edges:
                 printed = _page_number(line)
                 if printed is not None and (printed == number or printed - number in shared_gaps):
                     continue
             kept.append(line)
-        pages.append(Page(number=number, text="\n".join(kept).strip(), image_count=images))
+        while kept and kept[-1] == "":
+            kept.pop()
+        pages.append(Page(number=number, text="\n".join(kept), image_count=images))
 
     pages = clean_pages(pages, path)
     if not any(page.text.strip() for page in pages):

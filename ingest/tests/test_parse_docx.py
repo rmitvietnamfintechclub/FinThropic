@@ -18,7 +18,9 @@ from tests.docx_factory import (
     header_docx,
     images_docx,
     images_in_heading_and_table_docx,
+    keycap_social_post_docx,
     merged_header_docx,
+    nfd_letter_spaced_docx,
     table_docx,
     two_headings_docx,
     vietnamese_docx,
@@ -130,6 +132,22 @@ def test_chunks_carry_the_heading_path(tmp_path: Path) -> None:
         "2. Events",
     ]
     assert all(item.page is None for item in chunks)
+
+
+def test_keycap_and_spaced_text_are_cleaned_without_joining_docx_lines(
+    tmp_path: Path,
+) -> None:
+    section = parse_docx(_write(tmp_path, keycap_social_post_docx()))[0]
+    assert section.heading_path == "Round 1 : Idea Proposal"
+    assert section.text == (
+        "Round 1 : Idea Proposal\nLink: https://example.org/1\nText: SOURCE\nMedia: picture"
+    )
+
+
+def test_letter_spaced_nfd_heading_is_normalised_and_joined(tmp_path: Path) -> None:
+    section = parse_docx(_write(tmp_path, nfd_letter_spaced_docx()))[0]
+    assert section.heading_path == "PHÍ THAM"
+    assert section.text.startswith("PHÍ THAM\n")
 
 
 def test_contract_still_passes() -> None:

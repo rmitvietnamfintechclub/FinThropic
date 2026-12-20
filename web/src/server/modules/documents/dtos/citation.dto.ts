@@ -26,5 +26,14 @@ export function toCitationSourceDto(source: CitationSource): CitationSourceDto {
     documentName: source.documentName,
     place: toPlaceDto(source.place),
     passage: source.passage,
+    ...(source.context
+      ? {
+          context: {
+            text: source.context.text,
+            passageStart: source.context.passageStart,
+            passageEnd: source.context.passageEnd,
+          },
+        }
+      : {}),
   };
 }

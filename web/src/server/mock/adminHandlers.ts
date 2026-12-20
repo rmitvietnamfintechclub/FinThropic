@@ -4,8 +4,6 @@ import {
   rosterPreviewDtoSchema,
   rosterRequestDtoSchema,
   rosterResultDtoSchema,
-  userListDtoSchema,
-  userQueryDtoSchema,
   type RosterRowDto,
   type UserDto,
 } from "@/contracts/accounts.dto";
@@ -177,17 +175,6 @@ export const mockBatchStatus = adminOnly(async (request, { requestId }) => {
 
 // Accounts -------------------------------------------------------------------
 
-export const mockListUsers = adminOnly(async (request) => {
-  const filter = userQueryDtoSchema.parse(query(request));
-  const found = adminState().users.filter(
-    (user) =>
-      (has(user.name, filter.search) || has(user.email, filter.search)) &&
-      (!filter.role || user.role === filter.role) &&
-      (!filter.status || user.status === filter.status),
-  );
-  return Response.json(userListDtoSchema.parse(paged(found, filter)));
-});
-
 const newUser = (
   name: string,
   email: string,
@@ -206,13 +193,6 @@ const newUser = (
 
 const emailTaken = (email: string) =>
   adminState().users.some((user) => user.email.toLowerCase() === email.toLowerCase());
-
-export const mockResendInvitation = adminOnly(async (request, { requestId }) => {
-  const user = adminState().users.find((item) => item.id === idAt(request, 1));
-  if (!user) return notFound(requestId);
-  if (user.lastSignInAt || user.status !== "active") return fail(409, "conflict", requestId);
-  return noContent();
-});
 
 // Roster import --------------------------------------------------------------
 

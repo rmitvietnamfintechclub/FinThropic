@@ -381,6 +381,26 @@ export type Database = {
       deactivate_account: { Args: { p_actor_id: string; p_user_id: string }; Returns: string };
       immutable_unaccent: { Args: { input: string }; Returns: string };
       keyword_tsquery: { Args: { question: string }; Returns: unknown };
+      list_accounts: {
+        Args: {
+          p_limit?: number;
+          p_offset?: number;
+          p_role?: string;
+          p_search?: string;
+          p_status?: string;
+        };
+        Returns: {
+          created_at: string;
+          email: string;
+          last_sign_in_at: string | null;
+          name: string;
+          role: string;
+          semester: string | null;
+          status: string;
+          total: number;
+          user_id: string;
+        }[];
+      };
       record_consent: {
         Args: { p_at: string; p_user_id: string };
         Returns: string;

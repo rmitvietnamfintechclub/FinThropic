@@ -226,3 +226,56 @@ describe("ChatWindow", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   });
 });
+
+describe("ChatWindow conversation id", () => {
+  const SAVED = "5d1f8e2a-3c4b-4a6d-9e7f-1a2b3c4d5e6f";
+  const sentBodies = (fetchMock: ReturnType<typeof reply>) =>
+    fetchMock.mock.calls
+      .filter(([url]) => url === "/api/chat")
+      .map(([, init]) => JSON.parse(String(init?.body)));
+
+  afterEach(() => act(() => useChatStore.getState().show(null)));
+
+  it("keeps the id of a new chat, sends it with the next question and updates the history", async () => {
+    const fetchMock = reply(() => json({ ...ANSWER, conversationId: SAVED }));
+    const before = useChatStore.getState().historyVersion;
+    render(<ChatWindow />);
+
+    ask("First question");
+    await screen.findByRole("list", { name: "Sources" });
+    expect(sentBodies(fetchMock)[0]).toEqual({ question: "First question" });
+    expect(useChatStore.getState().activeId).toBe(SAVED);
+    expect(useChatStore.getState().historyVersion).toBeGreaterThan(before);
+
+    ask("Second question");
+    await waitFor(() => expect(sentBodies(fetchMock)).toHaveLength(2));
+    expect(sentBodies(fetchMock)[1]).toEqual({
+      question: "Second question",
+      conversationId: SAVED,
+    });
+  });
+
+  it("starts a new conversation again after New chat", async () => {
+    const fetchMock = reply(() => json({ ...ANSWER, conversationId: SAVED }));
+    render(<ChatWindow />);
+    ask("First question");
+    await screen.findByRole("list", { name: "Sources" });
+
+    act(() => useChatStore.getState().show(null));
+    ask("Another topic");
+    await waitFor(() => expect(sentBodies(fetchMock)).toHaveLength(2));
+    expect(sentBodies(fetchMock)[1]).toEqual({ question: "Another topic" });
+  });
+
+  it("says so when the conversation was deleted elsewhere, and offers a new chat", async () => {
+    reply(() => json({ error: "not_found" }, 404));
+    const before = useChatStore.getState().historyVersion;
+    render(<ChatWindow />);
+    act(() => useChatStore.getState().show(SAVED));
+    await screen.findByText("This conversation no longer exists.");
+    expect(useChatStore.getState().historyVersion).toBeGreaterThan(before);
+    fireEvent.click(screen.getByRole("button", { name: "Start a new chat" }));
+    await waitFor(() => expect(useChatStore.getState().activeId).toBeNull());
+    expect(screen.queryByText("This conversation no longer exists.")).toBeNull();
+  });
+});

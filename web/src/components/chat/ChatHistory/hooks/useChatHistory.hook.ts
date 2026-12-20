@@ -5,6 +5,7 @@ import { toast } from "@/common/ui/toast/toastStore";
 import type { ConversationSummaryDto } from "@/contracts/conversations.dto";
 import { useChatStore } from "@/stores/chat.store";
 import { leaveIfSignedOut } from "@/utils/leaveIfSignedOut";
+import { problemWith } from "../historyMessages";
 import {
   deleteConversation,
   listConversations,
@@ -49,6 +50,12 @@ export function useChatHistory() {
     };
   }, [version, attempt]);
 
+  /** The server no longer has this conversation, so the list drops it (and a chat showing it starts anew). */
+  function forget(id: string) {
+    setItems((all) => all.filter((item) => item.id !== id));
+    if (id === useChatStore.getState().activeId) show(null);
+  }
+
   async function confirmDelete() {
     if (!toDelete || deleting) return;
     setDeleting(true);
@@ -65,11 +72,14 @@ export function useChatHistory() {
       });
     } catch (error) {
       if (leaveIfSignedOut(error)) return;
+      const problem = problemWith("delete", error);
       setToDelete(null);
+      if (problem.gone) forget(toDelete.id);
       toast.show({
         id: "history",
         tone: "error",
-        title: "We could not delete the conversation. Try again.",
+        title: problem.title,
+        lines: problem.lines,
         duration: 6000,
       });
     } finally {
@@ -100,11 +110,14 @@ export function useChatHistory() {
       });
     } catch (error) {
       if (leaveIfSignedOut(error)) return;
+      const problem = problemWith("rename", error);
       setEditingId(null);
+      if (problem.gone) forget(conversation.id);
       toast.show({
         id: "history",
         tone: "error",
-        title: "We could not rename the conversation. Try again.",
+        title: problem.title,
+        lines: problem.lines,
         duration: 6000,
       });
     } finally {

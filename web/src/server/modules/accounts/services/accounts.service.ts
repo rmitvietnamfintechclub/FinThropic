@@ -1,7 +1,7 @@
 import "server-only";
 import type { AuditService } from "@/server/modules/audit";
 import { logger } from "@/server/utils/logger";
-import { AccountNotFoundError, NotAdminError, OwnAccountError } from "../errors";
+import { AccountNotFoundError, NotAdminError, NotInvitableError, OwnAccountError } from "../errors";
 import type {
   Account,
   AccountReader,
@@ -23,7 +23,7 @@ import type {
 // Admin creates the account again; nothing is left half-made.
 export class DefaultAccountsService implements Pick<
   AccountsService,
-  "createAccount" | "deactivateAccount"
+  "createAccount" | "deactivateAccount" | "resendInvitation"
 > {
   constructor(
     private readonly authUsers: AuthUserRepository,
@@ -94,6 +94,28 @@ export class DefaultAccountsService implements Pick<
         // Checked above already; kept so every answer of the function is handled.
         throw new OwnAccountError();
     }
+  }
+
+  // Resending an invitation (#236): for someone whose link expired before they set a password.
+  // Accounts are never deleted, so creating the account again is no way out.
+  async resendInvitation(actorId: string, userId: string): Promise<void> {
+    // Refusals first, so a refused request leaves no audit row. Both reads before any change.
+    const [target, accepted] = await Promise.all([
+      this.accounts.findById(userId),
+      // Throws AccountNotFoundError when there is no auth user: the same answer as no profile.
+      this.authUsers.invitationAccepted(userId),
+    ]);
+    if (!target) throw new AccountNotFoundError();
+    // A deactivated account must not get a link that sets its password. An accepted one has a
+    // password already, and Supabase would refuse anyway.
+    if (target.status !== "active" || accepted) throw new NotInvitableError();
+
+    // Logged before the email, as in createAccount: the email is the step that cannot be taken back,
+    // so the log never misses a sent link. If sending then fails, the row stays for an attempt that
+    // sent nothing (the trade-off of #294). The target is the user id, never the email (#372).
+    await this.audit.record({ actorId, action: "account.resend_invitation", target: userId });
+    // To the address the account was created with, read from its profile.
+    await this.authUsers.sendInvitation(target.email);
   }
 
   private async undo(userId: string): Promise<void> {

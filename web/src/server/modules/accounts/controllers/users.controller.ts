@@ -1,18 +1,36 @@
 import "server-only";
 import type { AuthedHandler } from "@/server/middlewares/withAuth";
 import { toUserDto } from "../dtos/users.dto";
-import { AccountNotFoundError, EmailTakenError, NotAdminError, OwnAccountError } from "../errors";
+import {
+  AccountNotFoundError,
+  EmailRateLimitError,
+  EmailTakenError,
+  NotAdminError,
+  NotInvitableError,
+  OwnAccountError,
+} from "../errors";
 import type { AccountsService } from "../interfaces/accounts.interface";
-import { readCreateUserRequest, readDeactivateUserRequest } from "../validators/users.validator";
+import {
+  readCreateUserRequest,
+  readDeactivateUserRequest,
+  readResendInvitationRequest,
+} from "../validators/users.validator";
+
+/**
+ * Retry-After for Supabase Auth's email limit, which counts emails per hour and does not say when the
+ * next one may go. An hour is the longest the wait can be.
+ */
+const EMAIL_LIMIT_RETRY_AFTER_SECONDS = 3600;
 
 // Controller: HTTP in, HTTP out. Validates, calls one service, shapes the response.
 // It runs inside withAuth and withRole(["admin"]) (app/api/users/route.ts), so the session is an
 // Admin's. The acting Admin comes from that session, never from the body.
 export function createUsersController(
-  service: Pick<AccountsService, "createAccount" | "deactivateAccount">,
+  service: Pick<AccountsService, "createAccount" | "deactivateAccount" | "resendInvitation">,
 ): {
   create: AuthedHandler;
   deactivate: AuthedHandler;
+  resendInvitation: AuthedHandler;
 } {
   return {
     async create(request, { requestId, session }) {
@@ -47,6 +65,30 @@ export function createUsersController(
         // The session said Admin, but the database found them deactivated a moment ago.
         if (error instanceof NotAdminError) {
           return Response.json({ error: "forbidden", requestId }, { status: 403 });
+        }
+        throw error;
+      }
+    },
+
+    // POST /api/users/:id/invitation (#236): 204 with no body once Supabase Auth has sent the email.
+    async resendInvitation(request, { requestId, session }) {
+      const userId = readResendInvitationRequest(request);
+      try {
+        await service.resendInvitation(session.userId, userId);
+        return new Response(null, { status: 204 });
+      } catch (error) {
+        if (error instanceof AccountNotFoundError) {
+          return Response.json({ error: "not_found", requestId }, { status: 404 });
+        }
+        // Accepted already, or deactivated: 409 conflict (docs/ENDPOINTS.md).
+        if (error instanceof NotInvitableError) {
+          return Response.json({ error: "conflict", requestId }, { status: 409 });
+        }
+        if (error instanceof EmailRateLimitError) {
+          return Response.json(
+            { error: "rate_limited", requestId },
+            { status: 429, headers: { "Retry-After": String(EMAIL_LIMIT_RETRY_AFTER_SECONDS) } },
+          );
         }
         throw error;
       }

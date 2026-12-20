@@ -84,8 +84,17 @@ export interface AccountReader {
 export interface AuthUserRepository {
   /** Creates an auth user with no password and returns its id. Throws EmailTakenError if the email exists. */
   create(email: string): Promise<string>;
-  /** Emails the invitation link with which the person sets a password and signs in. */
+  /**
+   * Emails the invitation link with which the person sets a password and signs in. Sending it again
+   * makes the earlier link stop working. Throws NotInvitableError when the person has already
+   * accepted, and EmailRateLimitError when Supabase Auth sends no more emails for now.
+   */
   sendInvitation(email: string): Promise<void>;
+  /**
+   * Whether the person accepted their invitation: their email is confirmed in Supabase Auth.
+   * Throws AccountNotFoundError when there is no such auth user.
+   */
+  invitationAccepted(userId: string): Promise<boolean>;
   /** Deletes the auth user; its profile goes with it (on delete cascade). */
   remove(userId: string): Promise<void>;
   /** When the person last signed in, or null if never (or no such auth user). */
@@ -99,6 +108,11 @@ export interface AccountsService {
   listAccounts(query: UserQueryDto): Promise<AccountPage>;
   /** Deactivates the account as the given Admin and ends the person's sessions (#106). */
   deactivateAccount(actorId: string, userId: string): Promise<Account>;
+  /**
+   * Emails the invitation again, as the given Admin, to an account that never accepted it (#236), and
+   * writes the audit event.
+   */
+  resendInvitation(actorId: string, userId: string): Promise<void>;
   /**
    * Saves that the person accepted the privacy notice, and returns when they did (#108). The first
    * time is kept: accepting again returns the time already saved.

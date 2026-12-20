@@ -5,7 +5,6 @@ import {
   accountDtoSchema,
   changePasswordResponseDtoSchema,
   consentResponseDtoSchema,
-  invitationResponseDtoSchema,
   rosterPreviewDtoSchema,
   rosterResultDtoSchema,
 } from "@/contracts/accounts.dto";
@@ -104,8 +103,6 @@ interface Fixtures {
   failedDocumentId: string;
   batchId: string;
   ownUserId: string;
-  signedInUserId: string;
-  invitedUserId: string;
   conversationId: string;
   answerRequestId: string;
   chunkId: string;
@@ -139,8 +136,6 @@ async function makeFixtures(): Promise<Fixtures> {
     failedDocumentId: idOf(state.documents, (item) => item.status === "failed"),
     batchId: batchCreatedDtoSchema.parse(batch).batchId,
     ownUserId: idOf(state.users, (user) => user.email === ADMIN),
-    signedInUserId: idOf(state.users, (user) => user.email === "thi.thu@example.com"),
-    invitedUserId: idOf(state.users, (user) => user.lastSignInAt === null),
     conversationId: answer.conversationId ?? "",
     answerRequestId: answer.requestId,
     chunkId: answer.citations[0].chunkId,
@@ -376,14 +371,6 @@ const success: Case[] = [
   },
   // Accounts and roster
   {
-    route: "POST /api/users/:id/invitation",
-    handler: admin.mockResendInvitation,
-    who: "admin",
-    path: (fx) => `/api/users/${fx.invitedUserId}/invitation`,
-    status: 204,
-    schema: invitationResponseDtoSchema,
-  },
-  {
     route: "POST /api/users/import/preview",
     handler: admin.mockRosterPreview,
     who: "admin",
@@ -594,13 +581,6 @@ const errors: Case[] = [
     who: "admin",
     path: `/api/documents/batches/${UNKNOWN}`,
     status: 404,
-  },
-  {
-    route: "POST /api/users/:id/invitation, already signed in",
-    handler: admin.mockResendInvitation,
-    who: "admin",
-    path: (fx) => `/api/users/${fx.signedInUserId}/invitation`,
-    status: 409,
   },
   {
     route: "POST /api/users/import/preview, no email column",

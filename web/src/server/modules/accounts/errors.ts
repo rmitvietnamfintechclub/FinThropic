@@ -34,3 +34,22 @@ export class NotAdminError extends Error {
     this.name = "NotAdminError";
   }
 }
+
+/**
+ * No invitation can be sent again: the person already accepted it (their email is confirmed in
+ * Supabase Auth), or the account is deactivated (#236). The controller answers 409 conflict.
+ */
+export class NotInvitableError extends Error {
+  constructor() {
+    super("the account has accepted its invitation or is deactivated");
+    this.name = "NotInvitableError";
+  }
+}
+
+/** Supabase Auth refused to send another email for now (429). The controller answers 429 rate_limited. */
+export class EmailRateLimitError extends Error {
+  constructor() {
+    super("Supabase Auth email rate limit");
+    this.name = "EmailRateLimitError";
+  }
+}

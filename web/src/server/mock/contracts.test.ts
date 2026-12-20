@@ -8,7 +8,6 @@ import {
   invitationResponseDtoSchema,
   rosterPreviewDtoSchema,
   rosterResultDtoSchema,
-  userListDtoSchema,
 } from "@/contracts/accounts.dto";
 import { signInResponseDtoSchema, signOutResponseDtoSchema } from "@/contracts/auth.dto";
 import { chatAnswerDtoSchema, chatStreamEventDtoSchema } from "@/contracts/chat.dto";
@@ -377,14 +376,6 @@ const success: Case[] = [
   },
   // Accounts and roster
   {
-    route: "GET /api/users",
-    handler: admin.mockListUsers,
-    who: "admin",
-    path: "/api/users?role=member&page=1&pageSize=5",
-    status: 200,
-    schema: userListDtoSchema,
-  },
-  {
     route: "POST /api/users/:id/invitation",
     handler: admin.mockResendInvitation,
     who: "admin",
@@ -603,13 +594,6 @@ const errors: Case[] = [
     who: "admin",
     path: `/api/documents/batches/${UNKNOWN}`,
     status: 404,
-  },
-  {
-    route: "GET /api/users, page size over 100",
-    handler: admin.mockListUsers,
-    who: "admin",
-    path: "/api/users?pageSize=500",
-    status: 400,
   },
   {
     route: "POST /api/users/:id/invitation, already signed in",

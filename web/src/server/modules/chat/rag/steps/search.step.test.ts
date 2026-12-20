@@ -135,6 +135,7 @@ describe("search step", () => {
     expect(ctx.vectorMatches).toEqual([
       {
         chunkId: "c1",
+        documentId: "d1",
         documentName: "Club handbook 2026.pdf",
         text: "Members meet every second Thursday.",
         page: 3,
@@ -144,6 +145,7 @@ describe("search step", () => {
     expect(ctx.keywordMatches).toEqual([
       {
         chunkId: "c2",
+        documentId: "d2",
         documentName: "Operations guide.pdf",
         text: "KPI-7 counts active members per semester.",
         page: 5,
@@ -316,7 +318,7 @@ describe("AC3: access filter in both searches", () => {
     expect(memberCtx.keywordMatches).toEqual([]);
     expect(memberCtx.outcome).toBe("not_available");
     expect(memberCtx.answer).toBe(FALLBACK_REPLY);
-    expect("documentId" in (memberCtx.vectorMatches?.[0] ?? {})).toBe(false);
+    expect(memberCtx.vectorMatches?.[0]?.documentId).toBe("doc-member-1");
   });
 
   it("excludes EBMB chunks from both lists even when Member and EBMB chunks share a search term", async () => {
@@ -343,8 +345,12 @@ describe("AC3: access filter in both searches", () => {
 
     expect(ebmbCtx.vectorMatches?.[0]?.chunkId).toBe("ebmb-xq9");
     expect(ebmbCtx.keywordMatches?.map((c) => c.chunkId)).toEqual(["ebmb-xq9"]);
-    expect("documentId" in (ebmbCtx.keywordMatches?.[0] ?? {})).toBe(false);
-    expect(ebmbCtx.chunks[0]).toMatchObject({ chunkId: "ebmb-xq9", score: 0.94 });
+    expect(ebmbCtx.keywordMatches?.[0]?.documentId).toBe("doc-ebmb-1");
+    expect(ebmbCtx.chunks[0]).toMatchObject({
+      chunkId: "ebmb-xq9",
+      documentId: "doc-ebmb-1",
+      score: 0.94,
+    });
     expect(ebmbCtx.outcome).toBeUndefined();
   });
 });
@@ -415,6 +421,7 @@ describe("search -> mergeRrf -> threshold pipeline integration", () => {
     expect(ctx.chunks).toHaveLength(MERGED_CONTEXT_LIMIT);
     expect(ctx.chunks[0]).toEqual({
       chunkId: "c-kpi7",
+      documentId: "d-ops",
       documentName: "Operations guide.pdf",
       text: "KPI-7 tracks semester retention.",
       page: 7,

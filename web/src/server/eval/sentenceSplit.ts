@@ -94,28 +94,40 @@ export function splitAnswerSentences(answer: string): string[] {
 
 /**
  * Extract every sentence from an answer that carries at least one valid citation marker pointing
- * into `retrievedChunks`, mapping each `[n]` marker to its `chunkId`.
+ * into `citations` (number -> chunkId after #457 section merging and renumbering), or falling back
+ * to `retrievedChunks[n - 1]` for pre-#457 saved results when `citations` is omitted.
  */
 export function extractCitedSentences(
   answer: string,
   retrievedChunks: readonly { chunkId: string }[],
+  citations?: readonly { number: number; chunkId: string }[],
 ): ExtractedCitedSentence[] {
+  const chunkIdByNumber = citations
+    ? new Map(citations.map((citation) => [citation.number, citation.chunkId]))
+    : null;
   const extracted: ExtractedCitedSentence[] = [];
   for (const sentence of splitAnswerSentences(answer)) {
     const seen = new Set<number>();
     const validNumbers: number[] = [];
+    const chunkIds: string[] = [];
     for (const num of extractCitationNumbers(sentence)) {
       if (seen.has(num)) continue;
-      if (num < 1 || num > retrievedChunks.length) continue;
+      const chunkId = chunkIdByNumber
+        ? chunkIdByNumber.get(num)
+        : num >= 1 && num <= retrievedChunks.length
+          ? retrievedChunks[num - 1].chunkId
+          : undefined;
+      if (chunkId === undefined) continue;
       seen.add(num);
       validNumbers.push(num);
+      chunkIds.push(chunkId);
     }
     if (validNumbers.length === 0) continue;
     extracted.push({
       sentenceIndex: extracted.length,
       sentence,
       citationNumbers: validNumbers,
-      chunkIds: validNumbers.map((n) => retrievedChunks[n - 1].chunkId),
+      chunkIds,
     });
   }
   return extracted;

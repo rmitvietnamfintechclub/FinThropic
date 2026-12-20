@@ -233,9 +233,11 @@ describe("checkCitationsStep (PBI-010.2 #88)", () => {
     const multiOut = await checkCitationsStep.run(
       makeCtx({ chunks: makeChunks(2), answer: multiIndented }),
     );
-    expect(multiOut.answer).toBe(multiIndented);
+    expect(multiOut.answer).toBe(
+      "Example:\n\n    first = cells[1]\n\n\tsecond = cells[9]\n\nSee [1].",
+    );
     // [1] inside the indented code block must not be extracted as a citation.
-    expect(multiOut.citations.map((c) => c.number)).toEqual([2]);
+    expect(multiOut.citations.map((c) => c.number)).toEqual([1]);
     expect(warnSpy).not.toHaveBeenCalled();
 
     // Indented continuation inside a list is prose, so out-of-range [9] is still stripped.
@@ -270,6 +272,352 @@ describe("checkCitationsStep (PBI-010.2 #88)", () => {
 
     expect(out).toBe(ctx);
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkCitationsStep section merging and gap-free renumbering (#457)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function sectionChunk(chunkId: string, section: string, overrides: Partial<RagChunk> = {}) {
+    return {
+      chunkId,
+      documentId: "doc-policy",
+      documentName: "Policy.docx",
+      text: `Secret ${chunkId}`,
+      page: null,
+      section,
+      score: 0.9,
+      ...overrides,
+    } satisfies RagChunk;
+  }
+
+  it("merges two chunks of one section into one source and keeps the first-cited chunkId", async () => {
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    const infoSpy = vi.spyOn(logger, "info").mockImplementation(() => {});
+    const chunks = [
+      sectionChunk("chunk-1", "3.2 Budget"),
+      sectionChunk("chunk-2", "  3.2   BUDGET "),
+    ];
+
+    const out = await checkCitationsStep.run(
+      makeCtx({
+        chunks,
+        answer: "Budget needs approval [1]. The treasurer signs [2].",
+      }),
+    );
+
+    expect(out.answer).toBe("Budget needs approval [1]. The treasurer signs [1].");
+    expect(out.citations).toEqual([
+      {
+        number: 1,
+        chunkId: "chunk-1",
+        documentName: "Policy.docx",
+        page: null,
+        section: "3.2 Budget",
+        label: "section 3.2 Budget",
+      },
+    ]);
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(infoSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("renumbers [1][3] to [1][2] when chunks 1 and 2 share a section", async () => {
+    vi.spyOn(logger, "info").mockImplementation(() => {});
+    const chunks = [
+      sectionChunk("chunk-1", "3.2 Budget"),
+      sectionChunk("chunk-2", "3.2 Budget"),
+      sectionChunk("chunk-3", "4 Governance"),
+    ];
+
+    const out = await checkCitationsStep.run(makeCtx({ chunks, answer: "See [1][3]." }));
+
+    expect(out.answer).toBe("See [1][2].");
+    expect(out.citations.map((c) => [c.number, c.chunkId])).toEqual([
+      [1, "chunk-1"],
+      [2, "chunk-3"],
+    ]);
+  });
+
+  it("renumbers [3] ... [1] to [1] ... [2] in order of first appearance", async () => {
+    vi.spyOn(logger, "info").mockImplementation(() => {});
+    const out = await checkCitationsStep.run(
+      makeCtx({ chunks: makeChunks(3), answer: "First [3]. Second [1]." }),
+    );
+
+    expect(out.answer).toBe("First [1]. Second [2].");
+    expect(out.citations.map((c) => [c.number, c.chunkId])).toEqual([
+      [1, "chunk-3"],
+      [2, "chunk-1"],
+    ]);
+  });
+
+  it.each([
+    ["[1][2]", "[1]"],
+    ["[1][7][2]", "[1]"],
+    ["[1][2][3]", "[1][2]"],
+    ["[1, 2]", "[1]"],
+    ["[1, 3]", "[1, 2]"],
+    ["[3][1]", "[1][2]"],
+  ])("deduplicates contiguous bracket runs and comma lists: %s -> %s", async (raw, expected) => {
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    vi.spyOn(logger, "info").mockImplementation(() => {});
+    const chunks = [
+      sectionChunk("chunk-1", "Section A"),
+      sectionChunk("chunk-2", "Section A"),
+      sectionChunk("chunk-3", "Section B"),
+      sectionChunk("chunk-4", "Section C"),
+      sectionChunk("chunk-5", "Section D"),
+      sectionChunk("chunk-6", "Section E"),
+      sectionChunk("chunk-7", "Section A"),
+    ];
+
+    const out = await checkCitationsStep.run(makeCtx({ chunks, answer: `See ${raw}.` }));
+
+    expect(out.answer).toBe(`See ${expected}.`);
+    expect(out.citations.map((c) => c.number)).toEqual(
+      Array.from({ length: out.citations.length }, (_, idx) => idx + 1),
+    );
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it("leaves Markdown links untouched and does not let them consume source number 1", async () => {
+    vi.spyOn(logger, "info").mockImplementation(() => {});
+    const chunks = [sectionChunk("chunk-1", "Section A"), sectionChunk("chunk-2", "Section B")];
+
+    const out = await checkCitationsStep.run(
+      makeCtx({
+        chunks,
+        answer: "See [2](https://example.com) then [2].",
+      }),
+    );
+
+    expect(out.answer).toBe("See [2](https://example.com) then [1].");
+    expect(out.citations).toEqual([
+      {
+        number: 1,
+        chunkId: "chunk-2",
+        documentName: "Policy.docx",
+        page: null,
+        section: "Section B",
+        label: "Section B",
+      },
+    ]);
+  });
+
+  it("keeps distinct spreadsheet row blocks separate while merging split pieces of one row block", async () => {
+    vi.spyOn(logger, "info").mockImplementation(() => {});
+    const chunks: RagChunk[] = [
+      {
+        chunkId: "sheet-wide-1",
+        documentId: "doc-budget",
+        documentName: "Budget.xlsx",
+        text: "[Events, rows 2-21]\nEvent | Budget",
+        page: null,
+        sheet: "Events",
+        row: 2,
+        rowEnd: 21,
+        score: 0.9,
+      },
+      {
+        chunkId: "sheet-wide-2",
+        documentId: "doc-budget",
+        documentName: "Budget.xlsx",
+        text: "[Events, rows 2-21]\nMore columns",
+        page: null,
+        sheet: " events ",
+        row: 2,
+        score: 0.8,
+      },
+      {
+        chunkId: "sheet-next",
+        documentId: "doc-budget",
+        documentName: "Budget.xlsx",
+        text: "[Events, rows 22-41]\nNext block",
+        page: null,
+        sheet: "Events",
+        row: 22,
+        rowEnd: 41,
+        score: 0.7,
+      },
+    ];
+
+    const out = await checkCitationsStep.run(
+      makeCtx({
+        chunks,
+        answer: "Wide block [1][2]. Next block [3].",
+      }),
+    );
+
+    expect(out.answer).toBe("Wide block [1]. Next block [2].");
+    expect(out.citations).toEqual([
+      {
+        number: 1,
+        chunkId: "sheet-wide-1",
+        documentName: "Budget.xlsx",
+        page: null,
+        sheet: "Events",
+        row: 2,
+        label: "sheet Events, rows 2 to 21",
+      },
+      {
+        number: 2,
+        chunkId: "sheet-next",
+        documentName: "Budget.xlsx",
+        page: null,
+        sheet: "Events",
+        row: 22,
+        label: "sheet Events, rows 22 to 41",
+      },
+    ]);
+  });
+
+  it("merges headingless DOCX chunks with all location fields null per document", async () => {
+    vi.spyOn(logger, "info").mockImplementation(() => {});
+    const chunks: RagChunk[] = [
+      {
+        chunkId: "docx-intro-1",
+        documentId: "doc-a",
+        documentName: "Policy.docx",
+        text: "First paragraph.",
+        page: null,
+        score: 0.9,
+      },
+      {
+        chunkId: "docx-intro-2",
+        documentId: "doc-a",
+        documentName: "Policy.docx",
+        text: "Second paragraph.",
+        page: null,
+        section: null,
+        sheet: null,
+        row: null,
+        score: 0.8,
+      },
+      {
+        chunkId: "docx-other",
+        documentId: "doc-b",
+        documentName: "Policy.docx",
+        text: "Other document.",
+        page: null,
+        score: 0.7,
+      },
+    ];
+
+    const out = await checkCitationsStep.run(
+      makeCtx({
+        chunks,
+        answer: "Intro [1]. More intro [2]. Other doc [3].",
+      }),
+    );
+
+    expect(out.answer).toBe("Intro [1]. More intro [1]. Other doc [2].");
+    expect(out.citations).toEqual([
+      {
+        number: 1,
+        chunkId: "docx-intro-1",
+        documentName: "Policy.docx",
+        page: null,
+      },
+      {
+        number: 2,
+        chunkId: "docx-other",
+        documentName: "Policy.docx",
+        page: null,
+      },
+    ]);
+  });
+
+  it("keeps a real 'Start of document' heading separate from headingless null-location chunks", async () => {
+    vi.spyOn(logger, "info").mockImplementation(() => {});
+    const chunks: RagChunk[] = [
+      {
+        chunkId: "docx-intro-1",
+        documentId: "doc-a",
+        documentName: "Policy.docx",
+        text: "First paragraph.",
+        page: null,
+        score: 0.9,
+      },
+      {
+        chunkId: "docx-start-heading",
+        documentId: "doc-a",
+        documentName: "Policy.docx",
+        text: "Start heading body.",
+        page: null,
+        section: "Start of document",
+        score: 0.8,
+      },
+      {
+        chunkId: "docx-intro-2",
+        documentId: "doc-a",
+        documentName: "Policy.docx",
+        text: "Second paragraph.",
+        page: null,
+        score: 0.7,
+      },
+    ];
+
+    const out = await checkCitationsStep.run(
+      makeCtx({
+        chunks,
+        answer: "Intro [1]. Heading [2]. More intro [3].",
+      }),
+    );
+
+    expect(out.answer).toBe("Intro [1]. Heading [2]. More intro [1].");
+    expect(out.citations.map((c) => [c.number, c.chunkId])).toEqual([
+      [1, "docx-intro-1"],
+      [2, "docx-start-heading"],
+    ]);
+  });
+
+  it("merges single-row rowEnd equal to row with missing rowEnd into one source", async () => {
+    vi.spyOn(logger, "info").mockImplementation(() => {});
+    const chunks: RagChunk[] = [
+      {
+        chunkId: "sheet-single-1",
+        documentId: "doc-budget",
+        documentName: "Budget.xlsx",
+        text: "[Events, rows 5-5]\nEvent | Budget",
+        page: null,
+        sheet: "Events",
+        row: 5,
+        rowEnd: 5,
+        score: 0.9,
+      },
+      {
+        chunkId: "sheet-single-2",
+        documentId: "doc-budget",
+        documentName: "Budget.xlsx",
+        text: "[Events, rows 5-5]\nMore columns",
+        page: null,
+        sheet: "Events",
+        row: 5,
+        score: 0.8,
+      },
+    ];
+
+    const out = await checkCitationsStep.run(
+      makeCtx({
+        chunks,
+        answer: "Single row [1][2].",
+      }),
+    );
+
+    expect(out.answer).toBe("Single row [1].");
+    expect(out.citations).toEqual([
+      {
+        number: 1,
+        chunkId: "sheet-single-1",
+        documentName: "Budget.xlsx",
+        page: null,
+        sheet: "Events",
+        row: 5,
+        label: "sheet Events, row 5",
+      },
+    ]);
   });
 });
 

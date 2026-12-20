@@ -96,6 +96,14 @@ describe("joinPlaceChunks", () => {
     );
   });
 
+  it("returns null rather than an empty highlight when the cited chunk has no text", () => {
+    const chunks = [
+      { chunkIndex: 0, text: "The treasurer signs every budget request." },
+      { chunkIndex: 1, text: "" },
+    ];
+    expect(joinPlaceChunks(chunks, 1, "pdf")).toBeNull();
+  });
+
   it("returns null when the cited chunk is not among its neighbours", () => {
     expect(joinPlaceChunks([{ chunkIndex: 0, text: "Other text." }], 3, "pdf")).toBeNull();
     expect(joinPlaceChunks([], 0, "pdf")).toBeNull();

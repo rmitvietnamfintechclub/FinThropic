@@ -119,5 +119,8 @@ export function joinPlaceChunks(
 
   if (span === null) return null;
   const { start, end }: { start: number; end: number } = span;
+  // An empty highlight would break the contract (passageStart < passageEnd) and fail the whole
+  // citation; the passage alone is the safe answer.
+  if (end <= start) return null;
   return aroundPassage({ text, passageStart: start, passageEnd: end });
 }

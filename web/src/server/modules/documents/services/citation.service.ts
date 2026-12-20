@@ -1,5 +1,6 @@
 import "server-only";
 import type { Session } from "@/server/modules/auth";
+import { logger } from "@/server/utils/logger";
 import { DEFAULT_DOCX_SECTION } from "../constants/documents.constants";
 import type {
   AccessibleChunk,
@@ -75,7 +76,13 @@ export class DefaultCitationService implements CitationService {
     try {
       const neighbours = await this.citations.findPlaceChunks(accessToken, chunk);
       return joinPlaceChunks(neighbours, chunk.chunkIndex, chunk.fileType);
-    } catch {
+    } catch (error) {
+      // Logged without any text: the document, the chunk's place in it and the reason are enough.
+      logger.warn("citation context not read", {
+        documentId: chunk.documentId,
+        chunkIndex: chunk.chunkIndex,
+        reason: error instanceof Error ? error.message : "unknown",
+      });
       return null;
     }
   }

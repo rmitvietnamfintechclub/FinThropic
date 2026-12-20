@@ -47,6 +47,12 @@ const schema = z
         .min(1)
         .refine((value) => !/\s/.test(value)),
     ),
+    OPUS_MT_URL: optionalString(z.custom<string>(isHttpsUrl)),
+    OPUS_MT_TOKEN: optionalString(z.string().min(1)),
+    CHAT_BILINGUAL_SEARCH: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((v) => v === "true"),
     // Feature flag for POST /api/chat while it has no sign-in (PBI-004.5 until PBI-017 and PBI-018).
     // Off unless set to "true", so production stays closed by default. Anything else fails at start-up.
     CHAT_API_ENABLED: z
@@ -71,6 +77,13 @@ const schema = z
     NODE_ENV: z.string().optional(),
   })
   .superRefine((env, ctx) => {
+    if (Boolean(env.OPUS_MT_URL) !== Boolean(env.OPUS_MT_TOKEN)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["OPUS_MT_URL"],
+        message: "Provide both OPUS_MT_URL and OPUS_MT_TOKEN",
+      });
+    }
     const usesCompat = [env.AI_CHAT_MODEL, env.AI_CHAT_FALLBACK_MODEL].some(
       (id) => id !== undefined && parseAiModelId(id)?.provider === "openai-compatible",
     );

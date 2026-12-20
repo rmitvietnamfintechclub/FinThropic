@@ -36,7 +36,7 @@ export function createGenerateStep(
   return {
     name: "generate",
     async run(ctx: RagContext): Promise<RagContext> {
-      const prompt = buildPrompt(ctx.rewritten ?? ctx.question, ctx.chunks);
+      const prompt = buildPrompt(ctx.rewritten ?? ctx.question, ctx.chunks, ctx.previousQuestion);
       const text =
         ctx.onDelta && model.stream
           ? await streamModel(model.stream.bind(model), {

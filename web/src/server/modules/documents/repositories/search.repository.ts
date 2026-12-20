@@ -5,7 +5,7 @@ import { createUserClient } from "@/server/config/supabase";
 import type {
   ChunkMatch,
   KeywordChunkMatch,
-  SearchRepository,
+  BilingualSearchRepository,
 } from "../interfaces/documents.interface";
 
 function baseMatchFields(row: {
@@ -34,7 +34,7 @@ function baseMatchFields(row: {
 // The client must be the signed-in person's (createUserClient): the search functions are
 // security invoker, so Row Level Security decides which chunks come back. The admin client
 // bypasses it and must never be passed here for a member's question.
-export class SupabaseSearchRepository implements SearchRepository {
+export class SupabaseSearchRepository implements BilingualSearchRepository {
   constructor(private readonly db: SupabaseClient<Database>) {}
 
   async searchVector(embedding: number[], limit: number): Promise<ChunkMatch[]> {
@@ -45,6 +45,20 @@ export class SupabaseSearchRepository implements SearchRepository {
     });
     if (error) throw new Error(`search_chunks_vector failed: ${error.message}`);
     return (data ?? []).map((row) => ({ ...baseMatchFields(row), score: row.similarity }));
+  }
+
+  async searchBm25(english: string, original: string, limit: number) {
+    const { data, error } = await this.db.rpc("search_chunks_bm25", {
+      english_query: english,
+      original_query: original,
+      match_count: limit,
+    });
+    if (error) throw new Error("BM25 search failed");
+    const matches = (arm: string) =>
+      (data ?? [])
+        .filter((row) => row.arm === arm)
+        .map((row) => ({ ...baseMatchFields(row), keywordRank: row.keyword_rank }));
+    return { english: matches("en"), original: matches("original") };
   }
 
   async searchKeyword(query: string, limit: number): Promise<KeywordChunkMatch[]> {
@@ -61,7 +75,7 @@ export class SupabaseSearchRepository implements SearchRepository {
  * Build a search repository authenticated as the signed-in caller so Postgres RLS applies.
  * Fails closed when the access token is blank; never uses createAdminClient().
  */
-export function createSearchRepository(accessToken: string): SearchRepository {
+export function createSearchRepository(accessToken: string): BilingualSearchRepository {
   const token = accessToken.trim();
   if (!token) {
     throw new Error("search requires a non-empty caller access token");

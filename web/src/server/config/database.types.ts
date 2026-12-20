@@ -381,6 +381,26 @@ export type Database = {
       deactivate_account: { Args: { p_actor_id: string; p_user_id: string }; Returns: string };
       immutable_unaccent: { Args: { input: string }; Returns: string };
       keyword_tsquery: { Args: { question: string }; Returns: unknown };
+      list_accounts: {
+        Args: {
+          p_limit?: number;
+          p_offset?: number;
+          p_role?: string;
+          p_search?: string;
+          p_status?: string;
+        };
+        Returns: {
+          created_at: string;
+          email: string;
+          last_sign_in_at: string | null;
+          name: string;
+          role: string;
+          semester: string | null;
+          status: string;
+          total: number;
+          user_id: string;
+        }[];
+      };
       record_consent: {
         Args: { p_at: string; p_user_id: string };
         Returns: string;
@@ -408,6 +428,21 @@ export type Database = {
           p_user_id: string;
         };
         Returns: string;
+      };
+      search_chunks_bm25: {
+        Args: { english_query: string; original_query?: string; match_count?: number };
+        Returns: {
+          arm: string;
+          chunk_id: string;
+          chunk_text: string;
+          document_id: string;
+          document_name: string;
+          keyword_rank: number;
+          page: number;
+          row: number;
+          section: string;
+          sheet: string;
+        }[];
       };
       search_chunks_keyword: {
         Args: { match_count?: number; query: string };

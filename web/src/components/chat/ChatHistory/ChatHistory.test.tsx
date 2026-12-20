@@ -237,6 +237,21 @@ describe("ChatHistory rename", () => {
     expect(screen.getByRole("button", { name: /^Sample question/ })).toBeInTheDocument();
   });
 
+  it("wraps a long title inside its outline and saves a pasted line break as a space", async () => {
+    const fetchMock = serve();
+    render(<ChatHistory />);
+    fireEvent.click(await editButton());
+    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    // A multi-line field, so a long title wraps instead of scrolling its start out of sight.
+    expect(field.tagName).toBe("TEXTAREA");
+    // The outline is inside the box, where the scrolling history list cannot clip it.
+    expect(field.parentElement).toHaveClass("ring-inset");
+    fireEvent.change(field, { target: { value: "Budget\nnotes" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await screen.findByRole("button", { name: /^Budget notes/ });
+    expect(JSON.parse(String(patches(fetchMock)[0][1]?.body))).toEqual({ title: "Budget notes" });
+  });
+
   it("saves when the field is left", async () => {
     const fetchMock = serve();
     render(<ChatHistory />);
@@ -398,5 +413,91 @@ describe("ChatHistory focus after the delete question", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     // The "New chat" of the list; the phone's top bar has one with the same name.
     await waitFor(() => expect(document.querySelector("[data-new-chat]")).toHaveFocus());
+  });
+});
+
+describe("ChatHistory after a new chat and on server errors", () => {
+  const NEW = "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d";
+  const AFTER = list([
+    { id: NEW, title: "Brand new question", updatedAt: "2026-12-02T00:00:00.000Z" },
+    { id: ID, title: "Sample question", updatedAt: "2026-12-01T00:00:00.000Z" },
+  ]);
+
+  it("shows a new conversation at the top once the chat asks for a new list", async () => {
+    let body: object = ONE;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(body)),
+    );
+    render(<ChatHistory />);
+    await screen.findByRole("button", { name: /^Sample question/ });
+
+    body = AFTER;
+    act(() => useChatStore.getState().refreshHistory());
+    const first = await screen.findByRole("button", { name: /^Brand new question/ });
+    const rows = screen.getAllByRole("listitem");
+    expect(rows[0]).toContainElement(first);
+  });
+
+  function failWith(status: number) {
+    const fetchMock = vi.fn<typeof fetch>(async (_url, init) =>
+      init?.method === "PATCH" || init?.method === "DELETE"
+        ? Response.json({ error: "x" }, { status, headers: { "x-request-id": "req-77" } })
+        : Response.json(ONE),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    toast.reset();
+    render(
+      <>
+        <ChatHistory />
+        <Toaster />
+      </>,
+    );
+  }
+  const renameTo = async (value: string) => {
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Rename conversation: Sample question" }),
+    );
+    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    fireEvent.change(field, { target: { value } });
+    fireEvent.keyDown(field, { key: "Enter" });
+  };
+
+  it("drops the row and says it is gone when a rename gets 404", async () => {
+    failWith(404);
+    await renameTo("Other title");
+    await screen.findByText("This conversation no longer exists.");
+    expect(screen.queryByRole("button", { name: /^Sample question/ })).toBeNull();
+  });
+
+  it("tells a bad title and a rate limit apart, with the request id", async () => {
+    failWith(400);
+    await renameTo("Other title");
+    await screen.findByText("That title is not valid. Use 1 to 100 characters.");
+    expect(screen.getByText("Request id: req-77")).toBeInTheDocument();
+    cleanup();
+    failWith(429);
+    await renameTo("Other title");
+    await screen.findByText("Too many requests. Wait a moment, then try again.");
+  });
+
+  it("drops the row when a delete gets 404, and keeps it on another error", async () => {
+    failWith(503);
+    const ask = async () => {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Delete conversation: Sample question" }),
+      );
+      fireEvent.click(
+        within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }),
+      );
+    };
+    await ask();
+    await screen.findByText("We could not delete the conversation. Try again.");
+    expect(screen.getByRole("button", { name: /^Sample question/ })).toBeInTheDocument();
+    cleanup();
+    failWith(404);
+    await ask();
+    await screen.findByText("This conversation no longer exists.");
+    expect(screen.queryByRole("button", { name: /^Sample question/ })).toBeNull();
   });
 });

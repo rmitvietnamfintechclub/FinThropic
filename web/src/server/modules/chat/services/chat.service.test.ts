@@ -211,3 +211,26 @@ describe("conversationTitle", () => {
     expect(title.length).toBeLessThanOrEqual(100);
   });
 });
+
+it("reads only the owned previous question before a bilingual follow-up", async () => {
+  const { run, conversations } = serviceReturning(
+    context({ outcome: "answered", answer: "Monday." }),
+  );
+  const previous = vi.fn().mockResolvedValue("When is the workshop?");
+  const service = new DefaultChatService(run, conversations, previous);
+  const input = {
+    question: "Where?",
+    session: MEMBER_SESSION,
+    conversationId: CONVERSATION_ID,
+    requestId: REQUEST_ID,
+  };
+  await service.ask(input);
+  expect(previous).toHaveBeenCalledWith(CONVERSATION_ID, MEMBER_SESSION.accessToken);
+  expect(run).toHaveBeenCalledWith(
+    expect.objectContaining({ history: [{ role: "user", text: "When is the workshop?" }] }),
+  );
+  conversations.assertOwn.mockRejectedValue(new ConversationNotFoundError());
+  await expect(service.ask(input)).rejects.toBeInstanceOf(ConversationNotFoundError);
+  expect(previous).toHaveBeenCalledTimes(1);
+  expect(run).toHaveBeenCalledTimes(1);
+});

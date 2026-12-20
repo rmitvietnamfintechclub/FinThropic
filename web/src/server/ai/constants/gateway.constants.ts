@@ -44,6 +44,9 @@ export function parseAiEmbeddingModelId(
 
 // Draft models (PBI-004). PBI-020 and PBI-027 pick the final ones by measurement and set them in the environment.
 export const DEFAULT_EMBEDDING_MODEL: AiEmbeddingModelId = "google:gemini-embedding-001";
+export const SEARCH_REWRITE_MODEL: AiModelId = "google:gemini-3.1-flash-lite";
+export const SEARCH_REWRITE_TIMEOUT_MS = 5000;
+export const SEARCH_REWRITE_OUTPUT_TOKENS = 256;
 export const DEFAULT_CHAT_MODEL: AiModelId = "google:gemini-3.5-flash-lite";
 
 /** Matches the vector(768) column. Changing it needs a migration and a re-index. */

@@ -4,7 +4,7 @@ import { getEnv } from "@/server/config/env";
 import type { Handler } from "@/server/middlewares/withErrorHandler";
 import { createChatController, withChatEnabled } from "./controllers/chat.controller";
 import { createConversationController } from "./controllers/conversation.controller";
-import { runPipeline } from "./rag/pipeline";
+import { runPipeline, bilingualSteps } from "./rag/pipeline";
 import { SupabaseConversationRepository } from "./repositories/conversation.repository";
 import { DefaultChatService } from "./services/chat.service";
 import { DefaultConversationService } from "./services/conversation.service";
@@ -44,7 +44,12 @@ export type { KeywordMatch, RagChunk, RagCitation, RagContext, RagStep } from ".
 const conversations = new SupabaseConversationRepository();
 
 export const chatController = createChatController(
-  new DefaultChatService((input) => runPipeline(input), conversations),
+  new DefaultChatService(
+    (input) => runPipeline(input, getEnv().CHAT_BILINGUAL_SEARCH ? bilingualSteps : undefined),
+    conversations,
+    async (id, token) =>
+      getEnv().CHAT_BILINGUAL_SEARCH ? conversations.previousQuestion(id, token) : null,
+  ),
 );
 
 /** List, open, rename and delete the caller's own conversations (#401). */

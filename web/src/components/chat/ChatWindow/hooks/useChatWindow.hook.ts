@@ -38,7 +38,8 @@ export interface Turn {
   ratingPending: boolean;
 }
 
-type Load = "ready" | "loading" | "failed";
+/** "gone": the server no longer has the conversation (deleted elsewhere). */
+type Load = "ready" | "loading" | "failed" | "gone";
 
 const isBusy = (turn: Turn) => turn.status === "waiting" || turn.status === "streaming";
 
@@ -219,7 +220,13 @@ export function useChatWindow() {
       setLoad("ready");
     } catch (error) {
       if (mine !== generation.current || leftChat(error)) return;
-      setLoad("failed");
+      if (error instanceof HttpError && error.status === 404) {
+        setLoad("gone");
+        // Its row is stale too.
+        useChatStore.getState().refreshHistory();
+      } else {
+        setLoad("failed");
+      }
     }
   }
 
@@ -257,5 +264,6 @@ export function useChatWindow() {
     stop,
     rate,
     reload: () => void open(conversationId.current ?? null),
+    startNew: () => useChatStore.getState().show(null),
   };
 }

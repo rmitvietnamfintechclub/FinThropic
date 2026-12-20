@@ -22,6 +22,7 @@ const CONVERSATION_ID = "5f0c2d7e-8b1a-4c3d-9e2f-0a1b2c3d4e5f";
 /** Saving is the repository's job (conversation.repository.test.ts); here every turn "saves". */
 const savingConversations: ConversationRepository = {
   assertOwn: async () => {},
+  recentHistory: async () => [],
   saveTurn: async () => CONVERSATION_ID,
 };
 
@@ -416,6 +417,7 @@ describe("POST /api/chat streaming (PBI-028.1 #405)", () => {
     const savedTurns: Parameters<ConversationRepository["saveTurn"]>[0][] = [];
     const repo: ConversationRepository = {
       assertOwn: async () => {},
+      recentHistory: async () => [],
       saveTurn:
         options.saveTurn ??
         (async (turn) => {
@@ -739,6 +741,7 @@ describe("POST /api/chat streaming (PBI-028.1 #405)", () => {
       });
       const service = new DefaultChatService((input) => runPipeline(input, steps), {
         assertOwn: async () => {},
+        recentHistory: async () => [],
         saveTurn: async (turn) => {
           savedTurns.push(turn);
           return CONVERSATION_ID;

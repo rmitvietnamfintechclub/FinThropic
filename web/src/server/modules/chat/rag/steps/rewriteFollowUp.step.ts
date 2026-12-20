@@ -25,13 +25,18 @@ const ENTITY_VALUES: Record<string, string> = {
   "&#39;": "'",
 };
 
+export type RewriteOutcome = "skipped" | "used" | "fallback" | "timeout";
+
 export type FallbackReason = "empty" | "multiline" | "markup" | "too_long" | "timeout" | "error";
 
 export type RewriteValidation =
   { ok: true; value: string } | { ok: false; reason: Exclude<FallbackReason, "timeout" | "error"> };
 
 export type TimedResult<T> =
-  { kind: "ok"; value: T } | { kind: "timeout" } | { kind: "error"; error: unknown };
+  | { kind: "ok"; value: T }
+  | { kind: "timeout" }
+  | { kind: "aborted" }
+  | { kind: "error"; error: unknown };
 
 function unescapeMarkupOnce(value: string): string {
   return value.replaceAll(
@@ -58,31 +63,57 @@ export function validateRewriteOutput(rawText: string): RewriteValidation {
   return { ok: true, value: candidate };
 }
 
+export function withTimeout<T>(
+  operation: Promise<T>,
+  timeoutMs: number,
+): Promise<Exclude<TimedResult<T>, { kind: "aborted" }>>;
+export function withTimeout<T>(
+  operation: Promise<T>,
+  timeoutMs: number,
+  signal: AbortSignal | undefined,
+): Promise<TimedResult<T>>;
 export async function withTimeout<T>(
   operation: Promise<T>,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<TimedResult<T>> {
-  // Attach handlers before racing so a rejection arriving after timeout never goes unhandled.
+  // Attach handlers before racing so a rejection arriving after timeout or abort never goes unhandled.
   const settled = operation.then(
     (value): TimedResult<T> => ({ kind: "ok", value }),
     (error: unknown): TimedResult<T> => ({ kind: "error", error }),
   );
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    return settled;
+  if (signal?.aborted) {
+    return { kind: "aborted" };
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<TimedResult<T>>((resolve) => {
-    timer = setTimeout(() => resolve({ kind: "timeout" }), timeoutMs);
-  });
+  let onAbort: (() => void) | undefined;
+  const racers: Promise<TimedResult<T>>[] = [settled];
+  if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+    racers.push(
+      new Promise<TimedResult<T>>((resolve) => {
+        timer = setTimeout(() => resolve({ kind: "timeout" }), timeoutMs);
+      }),
+    );
+  }
+  if (signal) {
+    racers.push(
+      new Promise<TimedResult<T>>((resolve) => {
+        onAbort = () => resolve({ kind: "aborted" });
+        signal.addEventListener("abort", onAbort, { once: true });
+      }),
+    );
+  }
   try {
-    return await Promise.race([settled, timeout]);
+    return racers.length === 1 ? await settled : await Promise.race(racers);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
+    if (onAbort && signal) signal.removeEventListener("abort", onAbort);
   }
 }
 
-function nonEmptyRecentHistory(history: RagContext["history"]): RagContext["history"] {
+/** Filter non-empty turns and cap to the last `REWRITE_HISTORY_TURNS` Q&A turns. */
+export function nonEmptyRecentHistory(history: RagContext["history"]): RagContext["history"] {
   const nonEmpty = history.filter((turn) => turn.text.trim() !== "");
   return nonEmpty.slice(-(REWRITE_HISTORY_TURNS * 2));
 }
@@ -103,7 +134,11 @@ function logRewriteFallback(
   reason: FallbackReason,
   meta: { historyMessages: number; questionLength: number; errorName?: string },
 ): void {
+  const outcome: Extract<RewriteOutcome, "fallback" | "timeout"> =
+    reason === "timeout" ? "timeout" : "fallback";
   logger.warn("chat.rewrite_followup_fallback", {
+    ran: true,
+    outcome,
     rewritten: false,
     reason,
     ...(meta.errorName ? { errorName: meta.errorName } : {}),
@@ -117,9 +152,9 @@ function logRewriteFallback(
  * Rewrite a follow-up question into a standalone one using the last `REWRITE_HISTORY_TURNS` turns.
  * Skips the model when there is no history, unescapes and validates the reply (single line, no
  * markup tags, bounded by `CHAT_QUESTION_MAX_LENGTH`), falls back within `timeoutMs` on stall or
- * error, and logs only booleans, counts, and string lengths (never prompt or question prose).
+ * error, and logs only booleans, outcome, counts, and string lengths (never prompt or question prose).
  *
- * Owner: AI/RAG 3. PBI-030.1 (#146).
+ * Owner: AI/RAG 3. PBI-030.1 (#146), PBI-030.2 (#147).
  */
 export function createRewriteFollowUpStep(
   model: LanguageModel,
@@ -131,14 +166,26 @@ export function createRewriteFollowUpStep(
     async run(ctx: RagContext): Promise<RagContext> {
       const recent = nonEmptyRecentHistory(ctx.history);
       if (recent.length === 0) {
+        logger.info("chat.rewrite_followup", {
+          ran: false,
+          outcome: "skipped" satisfies RewriteOutcome,
+          rewritten: false,
+          historyMessages: 0,
+        });
         return ctx;
       }
 
+      ctx.signal?.throwIfAborted();
       const prompt = formatRewritePrompt(ctx.question, recent);
       const outcome = await withTimeout(
         model.generate({ system: REWRITE_SYSTEM_PROMPT, prompt }),
         timeoutMs,
+        ctx.signal,
       );
+      if (outcome.kind === "aborted") {
+        ctx.signal?.throwIfAborted();
+        return ctx;
+      }
       if (outcome.kind === "timeout") {
         logRewriteFallback("timeout", {
           historyMessages: recent.length,
@@ -165,6 +212,8 @@ export function createRewriteFollowUpStep(
       }
 
       logger.info("chat.rewrite_followup", {
+        ran: true,
+        outcome: "used" satisfies RewriteOutcome,
         rewritten: true,
         historyMessages: recent.length,
         questionLength: ctx.question.length,

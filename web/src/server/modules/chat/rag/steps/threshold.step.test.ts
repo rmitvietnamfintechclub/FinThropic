@@ -206,7 +206,11 @@ describe("PBI-017 AC1: a Member asks a question answered only in an EBMB documen
         capturedCtx = await runPipeline(input, steps);
         return capturedCtx;
       },
-      { assertOwn: async () => {}, saveTurn: async () => "5f0c2d7e-8b1a-4c3d-9e2f-0a1b2c3d4e5f" },
+      {
+        assertOwn: async () => {},
+        recentHistory: async () => [],
+        saveTurn: async () => "5f0c2d7e-8b1a-4c3d-9e2f-0a1b2c3d4e5f",
+      },
     );
 
     return {

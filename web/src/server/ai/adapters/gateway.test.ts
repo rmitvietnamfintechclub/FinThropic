@@ -963,11 +963,11 @@ describe("gatewayReranker", () => {
   it("accepts fenced JSON and rejects duplicate, out-of-range, or malformed outputs without retry", async () => {
     const { gatewayReranker } = await import("./gateway");
     mocks.google.doGenerate.mockResolvedValueOnce(
-      generateResult('```json\n[{"index":1,"score":0.9},{"index":0,"score":0.1}]\n```', 20),
+      generateResult('```json\n{"top":[1,0]}\n```', 20),
     );
     expect(await gatewayReranker.rerank("q", ["a", "b"])).toEqual([
-      { index: 1, score: 0.9 },
-      { index: 0, score: 0.1 },
+      { index: 1, score: 1 },
+      { index: 0, score: 0.6667 },
     ]);
 
     for (const bad of [
@@ -975,15 +975,11 @@ describe("gatewayReranker", () => {
       JSON.stringify({ top: [] }),
       JSON.stringify({ top: [0, 0] }),
       JSON.stringify({ top: [5] }),
-      JSON.stringify({ results: [] }),
-      JSON.stringify({
-        results: [
-          { index: 0, score: 0.9 },
-          { index: 0, score: 0.8 },
-        ],
-      }),
-      JSON.stringify({ results: [{ index: 5, score: 0.9 }] }),
-      JSON.stringify({ results: [{ index: 0, score: 1.5 }] }),
+      JSON.stringify({ top: [0.5] }),
+      JSON.stringify({ top: ["1"] }),
+      // The scored formats tried before the compact one are no longer read (ADR 0041).
+      JSON.stringify([{ index: 1, score: 0.9 }]),
+      JSON.stringify({ results: [{ index: 0, score: 0.9 }] }),
     ]) {
       mocks.google.doGenerate.mockResolvedValueOnce(generateResult(bad, 10));
       await expect(gatewayReranker.rerank("q", ["a", "b"])).rejects.toMatchObject({

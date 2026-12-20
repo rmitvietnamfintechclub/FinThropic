@@ -197,6 +197,11 @@ function stripJsonFence(raw: string): string {
   return match ? match[1].trim() : trimmed;
 }
 
+/**
+ * Reads the model's `{"top":[i1,i2,...]}` (a Markdown fence around it is allowed): distinct 0-based
+ * indexes, best first. Listed candidates score from 1 down by position; the rest follow with 0, in
+ * their original order. Anything else is a ProviderError, so the step falls back to RRF order.
+ */
 function parseRerankOutput(rawText: string, count: number): { index: number; score: number }[] {
   let parsed: unknown;
   try {
@@ -205,68 +210,22 @@ function parseRerankOutput(rawText: string, count: number): { index: number; sco
     throw new ProviderError("failure", "AI rerank returned invalid JSON");
   }
 
-  if (parsed && typeof parsed === "object" && "top" in parsed) {
-    const top = (parsed as { top: unknown }).top;
-    if (!Array.isArray(top) || top.length === 0) {
-      throw new ProviderError("failure", "AI rerank returned empty top list");
-    }
-    const seen = new Set<number>();
-    const ranked: { index: number; score: number }[] = [];
-    for (const [position, index] of top.entries()) {
-      if (typeof index !== "number" || !Number.isInteger(index) || index < 0 || index >= count) {
-        throw new ProviderError("failure", "AI rerank returned out-of-range index");
-      }
-      if (seen.has(index)) {
-        throw new ProviderError("failure", "AI rerank returned duplicate index");
-      }
-      seen.add(index);
-      ranked.push({ index, score: Number((1 - position / (top.length + 1)).toFixed(4)) });
-    }
-    for (let index = 0; index < count; index++) {
-      if (!seen.has(index)) ranked.push({ index, score: 0 });
-    }
-    return ranked;
+  const top = parsed && typeof parsed === "object" ? (parsed as { top?: unknown }).top : undefined;
+  if (!Array.isArray(top) || top.length === 0) {
+    throw new ProviderError("failure", "AI rerank returned no top list");
   }
-
-  let items: unknown;
-  if (Array.isArray(parsed)) {
-    items = parsed;
-  } else if (parsed && typeof parsed === "object" && "results" in parsed) {
-    items = (parsed as { results: unknown }).results;
-  } else if (parsed && typeof parsed === "object" && "scores" in parsed) {
-    items = (parsed as { scores: unknown }).scores;
-  }
-
-  if (!Array.isArray(items) || items.length === 0) {
-    throw new ProviderError("failure", "AI rerank returned no scored candidates");
-  }
-
   const seen = new Set<number>();
-  const scored: { index: number; score: number; position: number }[] = [];
-  for (const [position, entry] of items.entries()) {
-    if (!entry || typeof entry !== "object") {
-      throw new ProviderError("failure", "AI rerank returned invalid entry");
+  const ranked: { index: number; score: number }[] = [];
+  for (const [position, index] of top.entries()) {
+    if (typeof index !== "number" || !Number.isInteger(index) || index < 0 || index >= count) {
+      throw new ProviderError("failure", "AI rerank returned out-of-range index");
     }
-    const { index, score } = entry as { index?: unknown; score?: unknown };
-    if (
-      typeof index !== "number" ||
-      !Number.isInteger(index) ||
-      index < 0 ||
-      index >= count ||
-      seen.has(index) ||
-      typeof score !== "number" ||
-      !Number.isFinite(score) ||
-      score < 0 ||
-      score > 1
-    ) {
-      throw new ProviderError("failure", "AI rerank returned out-of-range index or score");
+    if (seen.has(index)) {
+      throw new ProviderError("failure", "AI rerank returned duplicate index");
     }
     seen.add(index);
-    scored.push({ index, score, position });
+    ranked.push({ index, score: Number((1 - position / (top.length + 1)).toFixed(4)) });
   }
-
-  scored.sort((a, b) => b.score - a.score || a.position - b.position);
-  const ranked = scored.map(({ index, score }) => ({ index, score }));
   for (let index = 0; index < count; index++) {
     if (!seen.has(index)) ranked.push({ index, score: 0 });
   }

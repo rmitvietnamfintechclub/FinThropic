@@ -75,7 +75,7 @@ export interface ConversationRepository {
    * Loads the last `maxTurns` question-and-answer turns from `messages` in chronological order
    * (oldest first) using the caller's token (#147).
    */
-  recentHistory?(
+  recentHistory(
     conversationId: string,
     accessToken: string,
     maxTurns?: number,

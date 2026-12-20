@@ -85,21 +85,6 @@ export class SupabaseConversationRepository
     return turns;
   }
 
-  // Only the caller's own previous question (kept for backwards compatibility with callers).
-  async previousQuestion(conversationId: string, accessToken: string): Promise<string | null> {
-    const { data, error } = await this.userClient(accessToken)
-      .from("messages")
-      .select("content")
-      .eq("conversation_id", conversationId)
-      .eq("role", "user")
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error) throw new Error("previous question read failed");
-    return data?.content ?? null;
-  }
-
   async saveTurn(turn: ChatTurn): Promise<string> {
     const { data, error } = await this.adminClient().rpc("save_chat_turn", {
       p_user_id: turn.userId,

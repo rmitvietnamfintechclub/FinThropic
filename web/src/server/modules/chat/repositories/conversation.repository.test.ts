@@ -437,20 +437,3 @@ it("returns empty history cleanly when maxTurns <= 0 or non-integer, filters inv
     "messages history read failed: connection refused",
   );
 });
-
-it("reads one previous user question with the caller token and no assistant content", async () => {
-  const { repo, user, admin, tokens } = repository({ data: { content: "Question" }, error: null });
-  expect(await repo.previousQuestion(CONVERSATION_ID, "member-jwt")).toBe("Question");
-  expect(tokens).toEqual(["member-jwt"]);
-  expect(user.calls).toEqual([
-    { method: "from", args: ["messages"] },
-    { method: "select", args: ["content"] },
-    { method: "eq", args: ["conversation_id", CONVERSATION_ID] },
-    { method: "eq", args: ["role", "user"] },
-    { method: "order", args: ["created_at", { ascending: false }] },
-    { method: "order", args: ["id", { ascending: false }] },
-    { method: "limit", args: [1] },
-    { method: "maybeSingle", args: [] },
-  ]);
-  expect(admin.calls).toEqual([]);
-});

@@ -18,9 +18,7 @@ function context(fields: Partial<RagContext>): RagContext {
 function fakeConversations() {
   return {
     assertOwn: vi.fn<ConversationRepository["assertOwn"]>().mockResolvedValue(undefined),
-    recentHistory: vi
-      .fn<NonNullable<ConversationRepository["recentHistory"]>>()
-      .mockResolvedValue([]),
+    recentHistory: vi.fn<ConversationRepository["recentHistory"]>().mockResolvedValue([]),
     saveTurn: vi.fn<ConversationRepository["saveTurn"]>().mockResolvedValue(CONVERSATION_ID),
   };
 }

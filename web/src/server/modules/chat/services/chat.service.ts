@@ -61,12 +61,11 @@ export class DefaultChatService implements ChatService {
     let history: RagContext["history"] = [];
     if (conversationId !== undefined) {
       await this.conversations.assertOwn(conversationId, session.accessToken);
-      history =
-        (await this.conversations.recentHistory?.(
-          conversationId,
-          session.accessToken,
-          REWRITE_HISTORY_TURNS,
-        )) ?? [];
+      history = await this.conversations.recentHistory(
+        conversationId,
+        session.accessToken,
+        REWRITE_HISTORY_TURNS,
+      );
     }
 
     // A provider failure or stream abort throws here, before anything is saved: a retry leaves no half turn.

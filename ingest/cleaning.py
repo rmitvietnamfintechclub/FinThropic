@@ -120,7 +120,7 @@ def _clean(text: str, *, join_lines: bool) -> tuple[str, int]:
 
 
 def clean_text(text: str, *, join_lines: bool = False) -> str:
-    """Clean extracted text with the five idempotent passes from ADR 0041."""
+    """Clean extracted text with the five passes listed at the top of this module (#455)."""
     return _clean(text, join_lines=join_lines)[0]
 
 

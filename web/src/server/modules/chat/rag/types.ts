@@ -60,6 +60,8 @@ export interface RagContext {
   session?: Session;
   /** Caller Access Level derived server-side from `session.role` by `sessionStep`. */
   accessLevel?: AccessLevel;
+  /** Caller-owned question only, for resolving a reference in bilingual chat. */
+  previousQuestion?: string;
   rewritten?: string;
   /** True after a single informal-question rewrite attempt (#416) so no request pays twice. */
   informalRewriteAttempted?: boolean;

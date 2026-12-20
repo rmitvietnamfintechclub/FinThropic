@@ -179,3 +179,31 @@ describe("createSearchRepository", () => {
     }
   });
 });
+
+it("keeps the two BM25 rankings separate and preserves social citation fields", async () => {
+  const row = {
+    chunk_id: "a",
+    document_id: "doc",
+    document_name: "Posts.docx",
+    chunk_text: "post",
+    page: null,
+    section: "2026-03-01",
+    keyword_rank: 1,
+  };
+  const { client, calls } = fakeClient({
+    data: [
+      { ...row, arm: "en" },
+      { ...row, chunk_id: "b", arm: "original" },
+    ],
+    error: null,
+  });
+  const results = await new SupabaseSearchRepository(client).searchBm25("budget", "ngân sách", 20);
+  expect(calls).toEqual([
+    {
+      fn: "search_chunks_bm25",
+      args: { english_query: "budget", original_query: "ngân sách", match_count: 20 },
+    },
+  ]);
+  expect(results.english).toMatchObject([{ chunkId: "a", section: "2026-03-01" }]);
+  expect(results.original).toMatchObject([{ chunkId: "b", section: "2026-03-01" }]);
+});

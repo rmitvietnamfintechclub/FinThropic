@@ -9,7 +9,7 @@ import { pageOf, pageQueryShape } from "./paging";
 /** 200 from the consent route. The request has no body: the session says who is accepting. */
 export const consentResponseDtoSchema = z.object({
   /** When the server saved the acceptance. ISO 8601, UTC. */
-  consentAt: z.iso.datetime(),
+  consentAt: z.iso.datetime({ offset: true }),
   /** Decided by the server; the screen only uses it to choose where to go next. */
   role: roleDtoSchema,
 });
@@ -138,9 +138,9 @@ export const userDtoSchema = z.object({
   /** Null only for an account made without one, such as a seeded Admin. */
   semester: z.string().nullable(),
   /** Null: invited, never signed in. ISO 8601, UTC. */
-  lastSignInAt: z.iso.datetime().nullable(),
+  lastSignInAt: z.iso.datetime({ offset: true }).nullable(),
   /** ISO 8601, UTC. */
-  createdAt: z.iso.datetime(),
+  createdAt: z.iso.datetime({ offset: true }),
 });
 
 export const userListDtoSchema = pageOf(userDtoSchema);
@@ -214,6 +214,7 @@ export const rosterResultDtoSchema = z.object({
 export type UserDto = z.infer<typeof userDtoSchema>;
 export type UserRoleDto = z.infer<typeof userRoleDtoSchema>;
 export type UserListDto = z.infer<typeof userListDtoSchema>;
+export type UserQueryDto = z.infer<typeof userQueryDtoSchema>;
 export type CreateUserRequestDto = z.infer<typeof createUserRequestDtoSchema>;
 export type RosterRowDto = z.infer<typeof rosterRowDtoSchema>;
 export type RosterPreviewDto = z.infer<typeof rosterPreviewDtoSchema>;

@@ -6,6 +6,9 @@ import { type Env, getEnv } from "@/server/config/env";
 import { logger } from "@/server/utils/logger";
 import {
   AI_ATTEMPTS,
+  SEARCH_REWRITE_MODEL,
+  SEARCH_REWRITE_OUTPUT_TOKENS,
+  SEARCH_REWRITE_TIMEOUT_MS,
   AI_RETRY_DELAY_MS,
   AI_TIMEOUT_MS,
   type AiEmbeddingModelId,
@@ -147,15 +150,34 @@ function normalize(values: number[]): number[] {
   return values.map((value) => value / norm);
 }
 
-export const gatewayEmbedder: Embedder = {
-  async embed(texts, task) {
-    if (texts.length === 0) return [];
-    const modelId = getEnv().AI_EMBEDDING_MODEL;
-    const parsed = parseAiEmbeddingModelId(modelId);
-    if (!parsed) throw new ProviderError("failure", `AI embed model ${modelId} is not registered`);
-    const model = providers().embeddingModel(modelId);
-    // Only the provider call is retried: a response with the wrong shape will not fix itself on a second paid call.
-    const { embeddings } = await withRetry("embed", modelId, (abortSignal) =>
+// One bounded attempt, no chat fallback model and no automatic paid retry.
+export const gatewayQueryRewriter: LanguageModel = {
+  async generate({ system, prompt }) {
+    const result = await generateText({
+      model: providers().languageModel(SEARCH_REWRITE_MODEL),
+      instructions: system,
+      prompt,
+      temperature: 0,
+      maxOutputTokens: SEARCH_REWRITE_OUTPUT_TOKENS,
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(SEARCH_REWRITE_TIMEOUT_MS),
+      providerOptions: { google: { thinkingConfig: { thinkingLevel: "minimal" } } },
+    });
+    return { text: result.text, tokens: result.usage.totalTokens ?? 0 };
+  },
+};
+
+async function embed(texts: string[], task: EmbedTask, options?: RetryOptions) {
+  if (texts.length === 0) return [];
+  const modelId = getEnv().AI_EMBEDDING_MODEL;
+  const parsed = parseAiEmbeddingModelId(modelId);
+  if (!parsed) throw new ProviderError("failure", `AI embed model ${modelId} is not registered`);
+  const model = providers().embeddingModel(modelId);
+  // Only the provider call is retried: a response with the wrong shape will not fix itself on a second paid call.
+  const { embeddings } = await withRetry(
+    "embed",
+    modelId,
+    (abortSignal) =>
       embedMany({
         model,
         values: texts,
@@ -164,17 +186,21 @@ export const gatewayEmbedder: Embedder = {
         maxRetries: 0,
         abortSignal,
       }),
-    );
-    if (embeddings.length !== texts.length) {
-      throw new ProviderError("failure", "AI embed returned the wrong number of vectors");
+    options,
+  );
+  if (embeddings.length !== texts.length) {
+    throw new ProviderError("failure", "AI embed returned the wrong number of vectors");
+  }
+  return embeddings.map((values) => {
+    if (values.length !== EMBEDDING_DIMENSIONS) {
+      throw new ProviderError("failure", "AI embed returned a vector of the wrong size");
     }
-    return embeddings.map((values) => {
-      if (values.length !== EMBEDDING_DIMENSIONS) {
-        throw new ProviderError("failure", "AI embed returned a vector of the wrong size");
-      }
-      return normalize(values);
-    });
-  },
+    return normalize(values);
+  });
+}
+export const gatewayEmbedder: Embedder = { embed };
+export const expansionEmbedder: Embedder = {
+  embed: (texts, task) => embed(texts, task, { maxAttempts: 1 }),
 };
 
 async function generateWithModel(

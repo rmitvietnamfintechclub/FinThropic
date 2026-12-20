@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { pageOf, pageQueryShape } from "./paging";
 
-// Admin documents and batch upload. PROPOSED: the routes are planned in docs/ENDPOINTS.md but not
-// built, and their exact fields are open (#128 to #136). Only the local mock serves them.
+// Admin documents and batch upload. POST /api/documents/batches is built (#128). The other routes are
+// planned in docs/ENDPOINTS.md but not built, and their exact fields are open (#129 to #136); only the
+// local mock serves them.
 
 export const MAX_BATCH_FILES = 20;
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -28,7 +29,7 @@ export const documentDtoSchema = z.object({
   owner: z.string().min(1),
   /** Why indexing failed; null unless the status is "failed". */
   error: z.string().nullable(),
-  createdAt: z.iso.datetime(),
+  createdAt: z.iso.datetime({ offset: true }),
   academicYear: z.string().nullable(),
   effectiveDate: z.iso.date().nullable(),
   /** False for an archived version that a newer one replaced. */

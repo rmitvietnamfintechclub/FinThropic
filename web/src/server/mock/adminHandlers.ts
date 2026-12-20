@@ -4,8 +4,6 @@ import {
   rosterPreviewDtoSchema,
   rosterRequestDtoSchema,
   rosterResultDtoSchema,
-  userListDtoSchema,
-  userQueryDtoSchema,
   type RosterRowDto,
   type UserDto,
 } from "@/contracts/accounts.dto";
@@ -176,17 +174,6 @@ export const mockBatchStatus = adminOnly(async (request, { requestId }) => {
 });
 
 // Accounts -------------------------------------------------------------------
-
-export const mockListUsers = adminOnly(async (request) => {
-  const filter = userQueryDtoSchema.parse(query(request));
-  const found = adminState().users.filter(
-    (user) =>
-      (has(user.name, filter.search) || has(user.email, filter.search)) &&
-      (!filter.role || user.role === filter.role) &&
-      (!filter.status || user.status === filter.status),
-  );
-  return Response.json(userListDtoSchema.parse(paged(found, filter)));
-});
 
 const newUser = (
   name: string,

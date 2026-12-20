@@ -8,7 +8,7 @@ How the app is deployed, rolled back and protected. Owner: Backend 2 (runbook), 
 | --- | --- | --- | --- | --- |
 | Local | `bun run dev` on a laptop | working copy | test project, or local `supabase start` | `web/.env.local` (git-ignored), copied from `.env.example` |
 | Preview | none by default; the club account can deploy a branch by hand when a reviewer needs it | a branch, on request | **test** project | Preview variables in Vercel: test URL, test anon key, test secret key, a separate Gemini key with a low quota |
-| Production | https://finthropic.vercel.app (custom domain `finthropic.rmitvietnamfintechclub.com` later, PBI-025) | `main`, deployed by hand by the club account (below) | **production** project | Production variables in Vercel; the production secret key exists only here |
+| Production | https://finthropic.vercel.app (custom domain `finthropic.rmitvietnamfintechclub.com` later, PBI-025) | `main`, deployed after every green merge (below) | **production** project | Production variables in Vercel; the production secret key exists only here |
 
 Rules:
 - Preview and Production variables are separate in Vercel. A preview never holds a production key.
@@ -80,7 +80,8 @@ Project `finthropic` in the club's Vercel account (team "rmitvietnamfintechclub'
 | Install Command | detected from `bun.lock` (`bun install`); if not, `bun install --frozen-lockfile` | same lockfile as CI (ADR 0002) |
 | Node.js version | 22.x (from `engines.node` in `web/package.json`, which overrides the dashboard) | same major as `.node-version` and CI |
 | Production branch | `main` | trunk-based |
-| Automatic deployments | off (`web/vercel.json`, `git.deploymentEnabled: false`) | set while the repository was private, when Vercel Hobby deployed only the account owner's commits (ADR 0012); kept off after the repository became public (ADR 0013), revisit |
+| Automatic deployments | Vercel Git deployments off (`web/vercel.json`, `git.deploymentEnabled: false`); production is built by the deploy hook `github-actions-cd` (ref `main`) | `.github/workflows/deploy.yml` calls the hook only after CI and the migrations (ADR 0039), and no preview is built per branch |
+| Function region | `sin1` (Singapore), set in `web/vercel.json` | next to both Supabase projects (`ap-southeast-1`); in `iad1`, the Vercel default, every database call crosses the Pacific, and a chat answer took 5.6 to 11.1 s instead of 1.8 to 4.5 s (measured 18 Dec 2026) |
 | Git fork protection | on | a fork PR cannot read our variables |
 | Deployment protection | Vercel Authentication on preview and deployment URLs; the production URL is public | a preview link opens only for someone signed in to the club's Vercel account; share one with a Shareable Link |
 | Custom domain | none yet (PBI-025) | |
@@ -89,11 +90,13 @@ HTTPS is forced by Vercel (308 redirect). `*.vercel.app` sends `Strict-Transport
 
 ## Deploy production
 
-Done by someone signed in to the club's Vercel account, when `main` has something worth releasing (at least at the Sunday sprint tag):
-1. Vercel dashboard, project `finthropic`, Deployments, **Create Deployment**, branch `main`.
-2. Wait for Ready, then run the checks below on https://finthropic.vercel.app.
+Automatic (ADR 0039). When CI passes on `main`, `.github/workflows/deploy.yml` calls the Vercel deploy hook, which builds the newest `main` for production. If the merge adds a migration, or a `db-deploy` run is still waiting or running, it waits: the deploy starts when `db-deploy` succeeds, after a production reviewer approves it (below). Nothing is deployed while CI on `main` is red or `db-deploy` fails.
 
-A branch can be deployed the same way as a preview (with Preview variables) when a reviewer needs to click through a change.
+After a merge: Actions, **deploy**, check the run is green, then run the checks below on https://finthropic.vercel.app. A skipped deploy says why in its log.
+
+By hand, only when the workflow cannot run (the club account): Vercel dashboard, project `finthropic`, Deployments, **Create Deployment**, branch `main`. A branch can be deployed the same way as a preview (with Preview variables) when a reviewer needs to click through a change.
+
+Setup, once: deploy hook `github-actions-cd` for branch `main` (Vercel, project Settings, Git, Deploy Hooks); its URL as secret `VERCEL_DEPLOY_HOOK` in the GitHub environment `vercel-production` (deployment branches `main` only, no reviewer). The URL can start builds: if it leaks, delete the hook, make a new one and replace the secret.
 
 ## Check a deployment
 
@@ -169,6 +172,8 @@ What one chunk costs in the database: the vector is 4 x 768 + 8 = 3,080 bytes; w
 ## Load the listed Drive files
 
 `scripts/load-drive-files.py` (#387) loads the rows of the file list into the `documents` bucket and table, with the level from the `Level` column. Run it from the repository root with `ingest/requirements.txt` installed:
+
+For the curated Drive index, use the [protected Drive workflow](drive-index.md). It leaves originals in Drive. The commands below are the separate bucket upload path. Do not run both on the same collection.
 
 The test project holds **synthetic files only**. Use a synthetic CSV with files from `fixtures/public/` for a test upload. Real club files go to **production only**, with the Project Leader or Backend 1 running the upload. Never use a production key for a local dry run.
 

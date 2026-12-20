@@ -1,2 +1,2 @@
 # Only the manually dispatched Drive importer needs a read-only Google identity.
-google-auth[requests]==2.63.6
+google-auth[requests]==2.63.7

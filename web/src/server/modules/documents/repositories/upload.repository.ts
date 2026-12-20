@@ -2,11 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/server/config/database.types";
 import { createAdminClient } from "@/server/config/supabase";
+import { DOCUMENTS_BUCKET } from "../constants/documents.constants";
 import { SupersededNotFoundError } from "../errors";
 import type { NewBatchRows, UploadRepository } from "../interfaces/documents.interface";
-
-/** The private bucket of 20261210130229_documents_bucket.sql. */
-export const DOCUMENTS_BUCKET = "documents";
 
 /** Postgres: a foreign key refused the row (here documents.supersedes_id). */
 const FOREIGN_KEY_VIOLATION = "23503";

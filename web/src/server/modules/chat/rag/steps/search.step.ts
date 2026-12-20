@@ -5,6 +5,7 @@ import type { KeywordMatch, RagChunk, RagContext, RagStep } from "../types";
 
 function pickPassageFields(match: {
   chunkId: string;
+  documentId?: string;
   documentName: string;
   text: string;
   page: number | null;
@@ -15,6 +16,7 @@ function pickPassageFields(match: {
 }) {
   return {
     chunkId: match.chunkId,
+    ...(match.documentId !== undefined ? { documentId: match.documentId } : {}),
     documentName: match.documentName,
     text: match.text,
     page: match.page,

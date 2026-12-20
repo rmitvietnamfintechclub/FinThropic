@@ -2,7 +2,7 @@ import "server-only";
 import { logger } from "@/server/utils/logger";
 import {
   CITATION_MARKER_REGEX,
-  citationsForText,
+  mergeAndRenumberCitations,
   parseCitationMarkerList,
   splitMarkdownCodeSegments,
 } from "../citations";
@@ -107,7 +107,8 @@ function stripInvalidCitations(
 
 /**
  * Check every answer block and flag uncited factual claims (`#89`), after invalid citations are
- * stripped (`#88`) and valid markers are resolved (`#87`).
+ * stripped (`#88`), valid markers are merged by document section and renumbered without gaps
+ * (`#457`), and valid markers are resolved (`#87`).
  *
  * Owner: AI/RAG 2 (`#88`), AI/RAG 3 (`#89`).
  */
@@ -119,8 +120,8 @@ export const checkCitationsStep: RagStep = {
     }
 
     const { cleaned, droppedNumbers } = stripInvalidCitations(ctx.answer, ctx.chunks.length);
-    const citations = citationsForText(cleaned, ctx.chunks);
-    const answerBlocks = markUncitedFactBlocks(cleaned, ctx.chunks.length);
+    const { text: answer, citations } = mergeAndRenumberCitations(cleaned, ctx.chunks);
+    const answerBlocks = markUncitedFactBlocks(answer, citations.length);
 
     if (droppedNumbers.length > 0) {
       logger.warn("chat.invalid_citations_dropped", {
@@ -148,7 +149,7 @@ export const checkCitationsStep: RagStep = {
 
     return {
       ...ctx,
-      answer: cleaned,
+      answer,
       citations,
       answerBlocks,
     };

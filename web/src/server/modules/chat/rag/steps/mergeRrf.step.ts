@@ -40,9 +40,10 @@ function findBestVectorMatch(vectorMatches: readonly RagChunk[]): RagChunk | und
 }
 
 function toRagChunk(match: Omit<RagChunk, "score">, score: number): RagChunk {
-  const { chunkId, documentName, text, page, section, sheet, row, rowEnd } = match;
+  const { chunkId, documentId, documentName, text, page, section, sheet, row, rowEnd } = match;
   return {
     chunkId,
+    ...(documentId !== undefined ? { documentId } : {}),
     documentName,
     text,
     page,

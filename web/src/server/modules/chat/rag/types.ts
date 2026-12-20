@@ -9,6 +9,8 @@ import type { AccessLevel } from "@/server/modules/documents";
  */
 export interface RagChunk {
   chunkId: string;
+  /** Parent document id when available, so same-named documents keep distinct section identities (#457). */
+  documentId?: string;
   documentName: string;
   text: string;
   page: number | null;
@@ -24,7 +26,7 @@ export type KeywordMatch = Omit<RagChunk, "score"> & { keywordRank: number };
 
 /** A structured citation tied to a retrieved chunk and formatted by file type (#87). */
 export interface RagCitation {
-  /** The `[n]` marker in the answer; the passage it names is `chunks[number - 1]`. */
+  /** The `[n]` marker in the answer; this entry names its representative chunk (#457). */
   number: number;
   chunkId: string;
   documentName: string;
@@ -77,7 +79,7 @@ export interface RagContext {
   keywordMatches?: KeywordMatch[];
   chunks: RagChunk[];
   answer?: string;
-  /** `number` is the `[n]` marker in the answer; the passage it names is `chunks[number - 1]`. */
+  /** `number` is the `[n]` marker in the answer after section merging and gap-free renumbering (#457). */
   citations: RagCitation[];
   /** Markdown-aware blocks checked for uncited factual claims by `checkCitationsStep` (#89). */
   answerBlocks?: AnswerBlock[];

@@ -71,4 +71,43 @@ describe("splitAnswerSentences & extractCitedSentences", () => {
       },
     ]);
   });
+
+  it("resolves renumbered [n] markers through citations and falls back when citations are omitted", () => {
+    const answer = "Budget rules apply [1]. Events need approval [2].";
+    const retrievedChunks = [{ chunkId: "raw-first" }, { chunkId: "raw-second" }];
+    const citations = [
+      { number: 1, chunkId: "chunk-events" },
+      { number: 2, chunkId: "chunk-budget" },
+    ];
+
+    expect(extractCitedSentences(answer, retrievedChunks, citations)).toEqual([
+      {
+        sentenceIndex: 0,
+        sentence: "Budget rules apply [1].",
+        citationNumbers: [1],
+        chunkIds: ["chunk-events"],
+      },
+      {
+        sentenceIndex: 1,
+        sentence: "Events need approval [2].",
+        citationNumbers: [2],
+        chunkIds: ["chunk-budget"],
+      },
+    ]);
+
+    expect(extractCitedSentences(answer, retrievedChunks)).toEqual([
+      {
+        sentenceIndex: 0,
+        sentence: "Budget rules apply [1].",
+        citationNumbers: [1],
+        chunkIds: ["raw-first"],
+      },
+      {
+        sentenceIndex: 1,
+        sentence: "Events need approval [2].",
+        citationNumbers: [2],
+        chunkIds: ["raw-second"],
+      },
+    ]);
+  });
 });

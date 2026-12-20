@@ -76,6 +76,17 @@ export type CitationPlace =
   | { type: "xlsx"; sheet: string; row: number }
   | { type: "csv"; row: number };
 
+/**
+ * The text of the cited chunk's page, section or sheet block, joined from its chunks in order with
+ * the repeated overlap removed, and where the passage sits in it (#408). `passageStart` and
+ * `passageEnd` are UTF-16 offsets, as JavaScript's `slice` counts.
+ */
+export interface CitationContext {
+  text: string;
+  passageStart: number;
+  passageEnd: number;
+}
+
 export type CitationSource =
   | { available: false }
   | {
@@ -83,6 +94,8 @@ export type CitationSource =
       documentName: string;
       place: CitationPlace;
       passage: string;
+      /** Left out when the neighbours cannot be read; the passage alone is still shown. */
+      context?: CitationContext;
     };
 
 /**
@@ -90,6 +103,8 @@ export type CitationSource =
  * with its parent document's display name and file type.
  */
 export interface AccessibleChunk {
+  documentId: string;
+  chunkIndex: number;
   documentName: string;
   fileType: DocumentFileType;
   text: string;
@@ -105,6 +120,16 @@ export interface AccessibleChunk {
  */
 export interface CitationRepository {
   findAccessibleChunk(accessToken: string, chunkId: string): Promise<AccessibleChunk | null>;
+  /**
+   * Every chunk of the same document and the same place (page, section, sheet and row all equal,
+   * null equal to null), in order, read with the caller's token: the cited chunk's neighbours.
+   */
+  findPlaceChunks(accessToken: string, of: AccessibleChunk): Promise<PlaceChunk[]>;
+}
+
+export interface PlaceChunk {
+  chunkIndex: number;
+  text: string;
 }
 
 /** Re-checks the caller's live access when a citation is opened (#112). */

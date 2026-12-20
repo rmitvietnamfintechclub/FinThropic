@@ -296,6 +296,9 @@ describe("informal first-question rewrite in RAG pipeline (PBI-052, #416)", () =
     const savedTurns: ChatTurn[] = [];
     const repo: ConversationRepository = {
       async assertOwn() {},
+      async recentHistory() {
+        return [];
+      },
       async saveTurn(turn) {
         savedTurns.push(turn);
         return "5f0c2d7e-8b1a-4c3d-9e2f-0a1b2c3d4e5f";

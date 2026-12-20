@@ -286,4 +286,66 @@ describe("answering pipeline", () => {
     expect(retried.chunks[0].chunkId).toBe("r-7");
     expect(retried.rerankRetryMs).toBeGreaterThanOrEqual(0);
   });
+
+  it("passes the first two turns through createRagSteps to rewriteFollowUp for question 3", async () => {
+    const rewriteInputs: { system: string; prompt: string }[] = [];
+    const rewriteModel: LanguageModel = {
+      generate: vi.fn(async (input) => {
+        rewriteInputs.push(input);
+        return { text: "Phí câu lạc bộ là bao nhiêu?", tokens: 10 };
+      }),
+    };
+    const embedder: Embedder = {
+      embed: vi.fn().mockResolvedValue([[0.8, 0.6]]),
+    };
+    const languageModel: LanguageModel = {
+      generate: vi.fn().mockResolvedValue({ text: "50,000 VND [1].", tokens: 8 }),
+    };
+    const searchRepo: SearchRepository = {
+      searchVector: vi.fn().mockResolvedValue([
+        {
+          chunkId: "c1",
+          documentId: "d1",
+          documentName: "handbook.pdf",
+          text: "50,000 VND per semester.",
+          page: 1,
+          score: 0.9,
+        },
+      ]),
+      searchKeyword: vi.fn().mockResolvedValue([]),
+    };
+
+    const steps = createRagSteps({
+      embedder,
+      getSearchRepository: () => searchRepo,
+      languageModel,
+      rewriteModel,
+    });
+
+    const ctx = await runPipeline(
+      {
+        question: "là sao",
+        history: [
+          { role: "user", text: "Câu lạc bộ họp ở đâu?" },
+          { role: "assistant", text: "Tại phòng B2.14 [1]." },
+          { role: "user", text: "Còn phí thành viên?" },
+          { role: "assistant", text: "50.000 VND sau học kỳ đầu miễn phí [2]." },
+        ],
+        session: { userId: "u-member", role: "member", accessToken: "member-jwt" },
+      },
+      steps,
+    );
+
+    expect(rewriteInputs).toHaveLength(1);
+    expect(rewriteInputs[0]?.prompt).toContain('<turn role="user">Câu lạc bộ họp ở đâu?</turn>');
+    expect(rewriteInputs[0]?.prompt).toContain(
+      '<turn role="assistant">Tại phòng B2.14 [1].</turn>',
+    );
+    expect(rewriteInputs[0]?.prompt).toContain('<turn role="user">Còn phí thành viên?</turn>');
+    expect(rewriteInputs[0]?.prompt).toContain(
+      '<turn role="assistant">50.000 VND sau học kỳ đầu miễn phí [2].</turn>',
+    );
+    expect(ctx.rewritten).toBe("Phí câu lạc bộ là bao nhiêu?");
+    expect(embedder.embed).toHaveBeenCalledWith(["Phí câu lạc bộ là bao nhiêu?"], "query");
+  });
 });

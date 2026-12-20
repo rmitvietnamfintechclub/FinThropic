@@ -5,10 +5,8 @@ import {
   accountDtoSchema,
   changePasswordResponseDtoSchema,
   consentResponseDtoSchema,
-  invitationResponseDtoSchema,
   rosterPreviewDtoSchema,
   rosterResultDtoSchema,
-  userListDtoSchema,
 } from "@/contracts/accounts.dto";
 import { signInResponseDtoSchema, signOutResponseDtoSchema } from "@/contracts/auth.dto";
 import { chatAnswerDtoSchema, chatStreamEventDtoSchema } from "@/contracts/chat.dto";
@@ -105,8 +103,6 @@ interface Fixtures {
   failedDocumentId: string;
   batchId: string;
   ownUserId: string;
-  signedInUserId: string;
-  invitedUserId: string;
   conversationId: string;
   answerRequestId: string;
   chunkId: string;
@@ -140,8 +136,6 @@ async function makeFixtures(): Promise<Fixtures> {
     failedDocumentId: idOf(state.documents, (item) => item.status === "failed"),
     batchId: batchCreatedDtoSchema.parse(batch).batchId,
     ownUserId: idOf(state.users, (user) => user.email === ADMIN),
-    signedInUserId: idOf(state.users, (user) => user.email === "thi.thu@example.com"),
-    invitedUserId: idOf(state.users, (user) => user.lastSignInAt === null),
     conversationId: answer.conversationId ?? "",
     answerRequestId: answer.requestId,
     chunkId: answer.citations[0].chunkId,
@@ -377,22 +371,6 @@ const success: Case[] = [
   },
   // Accounts and roster
   {
-    route: "GET /api/users",
-    handler: admin.mockListUsers,
-    who: "admin",
-    path: "/api/users?role=member&page=1&pageSize=5",
-    status: 200,
-    schema: userListDtoSchema,
-  },
-  {
-    route: "POST /api/users/:id/invitation",
-    handler: admin.mockResendInvitation,
-    who: "admin",
-    path: (fx) => `/api/users/${fx.invitedUserId}/invitation`,
-    status: 204,
-    schema: invitationResponseDtoSchema,
-  },
-  {
     route: "POST /api/users/import/preview",
     handler: admin.mockRosterPreview,
     who: "admin",
@@ -603,20 +581,6 @@ const errors: Case[] = [
     who: "admin",
     path: `/api/documents/batches/${UNKNOWN}`,
     status: 404,
-  },
-  {
-    route: "GET /api/users, page size over 100",
-    handler: admin.mockListUsers,
-    who: "admin",
-    path: "/api/users?pageSize=500",
-    status: 400,
-  },
-  {
-    route: "POST /api/users/:id/invitation, already signed in",
-    handler: admin.mockResendInvitation,
-    who: "admin",
-    path: (fx) => `/api/users/${fx.signedInUserId}/invitation`,
-    status: 409,
   },
   {
     route: "POST /api/users/import/preview, no email column",

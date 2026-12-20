@@ -12,12 +12,19 @@ interface Source {
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 
+/** Made-up text around a passage, so the source panel can show it highlighted in place (#408). */
+function around(before: string, passage: string, after: string) {
+  const text = `${before}${passage}${after}`;
+  return { text, passageStart: before.length, passageEnd: before.length + passage.length };
+}
+
 function source(
   n: number,
   documentName: string,
   place: Extract<CitationSourceDto, { available: true }>["place"],
   label: string | null,
   passage: string,
+  context?: ReturnType<typeof around>,
 ): Source {
   return {
     citation: {
@@ -25,7 +32,7 @@ function source(
       documentName,
       ...(place.type === "pdf" ? { page: place.page } : { label: label ?? "" }),
     },
-    source: { available: true, documentName, place, passage },
+    source: { available: true, documentName, place, passage, ...(context ? { context } : {}) },
   };
 }
 
@@ -35,6 +42,11 @@ const HANDBOOK = source(
   { type: "pdf", page: 12 },
   null,
   "The technology team looks after the club's digital tools and helps other teams with technical projects. This is made-up sample text.",
+  around(
+    "Chapter 3. Teams. Each team has a lead chosen at the start of the semester. ",
+    "The technology team looks after the club's digital tools and helps other teams with technical projects. This is made-up sample text.",
+    " New members join a team after their first month. This is made-up sample text.",
+  ),
 );
 const CHARTER = source(
   2,
@@ -42,6 +54,11 @@ const CHARTER = source(
   { type: "docx", section: "4.2 Technology team" },
   "section 4.2 Technology team",
   "4.2 Technology team. The team gives technical support at club events and reports to the executive board each month. This is made-up sample text.",
+  around(
+    "",
+    "4.2 Technology team. The team gives technical support at club events and reports to the executive board each month. This is made-up sample text.",
+    "\nThe team keeps a list of the club's accounts and passes it on at each handover. This is made-up sample text.",
+  ),
 );
 const BUDGET = source(
   3,

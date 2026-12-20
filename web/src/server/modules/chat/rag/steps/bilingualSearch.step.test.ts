@@ -111,7 +111,7 @@ describe("selective bilingual retrieval", () => {
     const crowded = fuseSearch(originals, [relevant, ...originals.slice(1)], [], [], "rewritten");
     expect(crowded.slice(-2)).toEqual([relevant, originals[0]]);
   });
-  it("starts the original embedding and the follow-up rewrite together, omitting prior answers", async () => {
+  it("starts the original embedding and the follow-up rewrite with the recent turn, keeping prior answers out of the answer prompt", async () => {
     const t = setup(0.9);
     let release!: (vectors: number[][]) => void;
     t.embed.mockImplementationOnce(
@@ -124,7 +124,9 @@ describe("selective bilingual retrieval", () => {
     await vi.waitFor(() => expect(t.generate).toHaveBeenCalledTimes(1));
     expect(t.embed).toHaveBeenCalledWith(["When?"], "query");
     expect(t.generate.mock.calls[0][0].prompt).toContain("Budget &lt;rules&gt;");
-    expect(t.generate.mock.calls[0][0].prompt).not.toContain("secret answer");
+    expect(t.generate.mock.calls[0][0].prompt).toContain(
+      '<turn role="assistant">secret answer</turn>',
+    );
     release([[1]]);
     await task;
     expect(t.answer.mock.calls[0][0].prompt).toContain("<previous>Budget &lt;rules&gt;</previous>");
@@ -210,5 +212,209 @@ describe("selective bilingual retrieval", () => {
     expect(fuseSearch(originals, [other[0], other[0]], [], [], "rewritten")).toEqual(
       fuseSearch(originals, [other[0]], [], [], "rewritten"),
     );
+  });
+
+  it("logs ran and outcome for bilingual rewrite without exposing conversation prose", async () => {
+    const originalLogLevel = process.env.LOG_LEVEL;
+    process.env.LOG_LEVEL = "info";
+    const infoSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const tUsed = setup(0.49);
+      await tUsed.run("When is it due?", "Secret club budget question");
+      const usedLog = infoSpy.mock.calls
+        .map((call) => JSON.parse(String(call[0])))
+        .find((entry) => entry.message === "chat.bilingual_rewrite");
+      expect(usedLog).toMatchObject({
+        message: "chat.bilingual_rewrite",
+        ran: true,
+        outcome: "used",
+      });
+      expect(JSON.stringify(usedLog)).not.toContain("Secret club budget");
+      expect(JSON.stringify(usedLog)).not.toContain("secret answer");
+
+      const tFallback = setup(0.49);
+      tFallback.generate.mockRejectedValueOnce(new Error("gateway down"));
+      await tFallback.run("And the fee?", "Secret fee question");
+      const fallbackLog = warnSpy.mock.calls
+        .map((call) => JSON.parse(String(call[0])))
+        .find((entry) => entry.message === "chat.bilingual_rewrite_fallback");
+      expect(fallbackLog).toMatchObject({
+        message: "chat.bilingual_rewrite_fallback",
+        ran: true,
+        outcome: "fallback",
+      });
+      expect(JSON.stringify(fallbackLog)).not.toContain("Secret fee");
+      expect(JSON.stringify(fallbackLog)).not.toContain("secret answer");
+    } finally {
+      vi.restoreAllMocks();
+      if (originalLogLevel === undefined) {
+        delete process.env.LOG_LEVEL;
+      } else {
+        process.env.LOG_LEVEL = originalLogLevel;
+      }
+    }
+  });
+
+  it("allows clarification numbers from assistant answers while ignoring citation markers", async () => {
+    const t = setup(0.49);
+    t.generate.mockResolvedValueOnce({
+      text: JSON.stringify({
+        semantic: "What is the 7 day receipt rule?",
+        en: "7 day receipt rule",
+        vi: "quy dinh bien lai 7 ngay",
+      }),
+    });
+    await runPipeline(
+      {
+        session,
+        question: "là sao",
+        history: [
+          { role: "user", text: "What about expenses?" },
+          { role: "assistant", text: "Submit receipts within 7 days [1]." },
+        ],
+      },
+      [
+        sessionStep,
+        t.step,
+        thresholdStep,
+        createGenerateStep({ generate: t.answer }),
+        checkCitationsStep,
+      ],
+    );
+    expect(t.embed.mock.calls[1]).toEqual([["What is the 7 day receipt rule?"], "query"]);
+  });
+
+  it("logs skipped without prose on strong standalone queries and aborts follow-up timer on empty corpus", async () => {
+    const originalLogLevel = process.env.LOG_LEVEL;
+    process.env.LOG_LEVEL = "info";
+    const infoSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const tSkipped = setup(0.8);
+      await tSkipped.run("What is the budget?", "");
+      const skippedLog = infoSpy.mock.calls
+        .map((call) => JSON.parse(String(call[0])))
+        .find((entry) => entry.message === "chat.bilingual_rewrite");
+      expect(skippedLog).toMatchObject({
+        message: "chat.bilingual_rewrite",
+        ran: false,
+        outcome: "skipped",
+        historyMessages: 0,
+      });
+
+      infoSpy.mockClear();
+      vi.useFakeTimers();
+      const tEmptyCorpus = setup(0.8);
+      tEmptyCorpus.searchVector.mockReset().mockResolvedValue([]);
+      tEmptyCorpus.generate.mockImplementation(() => new Promise(() => {}));
+
+      const result = await tEmptyCorpus.run("là sao", "Secret question");
+      expect(result.outcome).toBe("not_available");
+      expect(vi.getTimerCount()).toBe(0);
+      const emptyLog = infoSpy.mock.calls
+        .map((call) => JSON.parse(String(call[0])))
+        .find((entry) => entry.message === "chat.bilingual_rewrite");
+      expect(emptyLog).toMatchObject({
+        message: "chat.bilingual_rewrite",
+        ran: true,
+        outcome: "skipped",
+        historyMessages: 2,
+      });
+      expect(JSON.stringify(emptyLog)).not.toContain("Secret question");
+      expect(JSON.stringify(emptyLog)).not.toContain("Handbook.pdf");
+      expect(JSON.stringify(emptyLog)).not.toContain("Due Monday.");
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      if (originalLogLevel === undefined) {
+        delete process.env.LOG_LEVEL;
+      } else {
+        process.env.LOG_LEVEL = originalLogLevel;
+      }
+    }
+  });
+
+  it("logs timeout and invalid fallback outcomes cleanly", async () => {
+    const originalLogLevel = process.env.LOG_LEVEL;
+    process.env.LOG_LEVEL = "info";
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const tTimeout = setup(0.49);
+      tTimeout.generate.mockImplementation(() => new Promise(() => {}));
+      await tTimeout.run("When is it due?");
+      const timeoutLog = warnSpy.mock.calls
+        .map((call) => JSON.parse(String(call[0])))
+        .find((entry) => entry.message === "chat.bilingual_rewrite_fallback");
+      expect(timeoutLog).toMatchObject({
+        message: "chat.bilingual_rewrite_fallback",
+        ran: true,
+        outcome: "timeout",
+        reason: "timeout",
+      });
+
+      warnSpy.mockClear();
+      const tInvalid = setup(0.49);
+      tInvalid.generate.mockResolvedValueOnce({ text: "not json" });
+      await tInvalid.run("When is it due?");
+      const invalidLog = warnSpy.mock.calls
+        .map((call) => JSON.parse(String(call[0])))
+        .find((entry) => entry.message === "chat.bilingual_rewrite_fallback");
+      expect(invalidLog).toMatchObject({
+        message: "chat.bilingual_rewrite_fallback",
+        ran: true,
+        outcome: "fallback",
+        reason: "invalid",
+      });
+    } finally {
+      vi.restoreAllMocks();
+      if (originalLogLevel === undefined) {
+        delete process.env.LOG_LEVEL;
+      } else {
+        process.env.LOG_LEVEL = originalLogLevel;
+      }
+    }
+  });
+
+  it("caps multi-turn history at REWRITE_HISTORY_TURNS and avoids rejecting follow-ups over prior turns' numbers or units", async () => {
+    const t = setup(0.8);
+    t.generate.mockResolvedValueOnce({
+      text: JSON.stringify({
+        semantic: "When are club refunds paid out?",
+        en: "club refunds paid out",
+        vi: "hoan tien cau lac bo khi nao",
+      }),
+    });
+
+    const fourTurns = [
+      { role: "user" as const, text: "Turn 1 oldest with 999?" },
+      { role: "assistant" as const, text: "Turn 1 reply." },
+      { role: "user" as const, text: "What about KPI-7 and 200,000 VND?" },
+      { role: "assistant" as const, text: "Expenses need approval [1]." },
+      { role: "user" as const, text: "Is the ticket 120 nghin?" },
+      { role: "assistant" as const, text: "Yes, 120 nghìn VND [2]." },
+      { role: "user" as const, text: "What about workshops?" },
+      { role: "assistant" as const, text: "They meet on Fridays [3]." },
+    ];
+
+    await runPipeline(
+      {
+        session,
+        question: "When are refunds paid out?",
+        history: fourTurns,
+      },
+      [
+        sessionStep,
+        t.step,
+        thresholdStep,
+        createGenerateStep({ generate: t.answer }),
+        checkCitationsStep,
+      ],
+    );
+
+    const prompt = t.generate.mock.calls[0][0].prompt;
+    expect(prompt).not.toContain("Turn 1 oldest");
+    expect(prompt).toContain("KPI-7");
+    expect(prompt).toContain("Yes, 120 nghìn VND [2].");
+    expect(t.embed.mock.calls[1]).toEqual([["When are club refunds paid out?"], "query"]);
   });
 });

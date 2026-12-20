@@ -21,6 +21,7 @@ export {
   RELEVANCE_THRESHOLD,
   RERANK_CANDIDATE_LIMIT,
   RERANK_TIMEOUT_MS,
+  REWRITE_HISTORY_TURNS,
 } from "./constants/chat.constants";
 export {
   detectAnswerLanguage,
@@ -49,8 +50,6 @@ export const chatController = createChatController(
   new DefaultChatService(
     (input) => runPipeline(input, getEnv().CHAT_BILINGUAL_SEARCH ? bilingualSteps : undefined),
     conversations,
-    async (id, token) =>
-      getEnv().CHAT_BILINGUAL_SEARCH ? conversations.previousQuestion(id, token) : null,
   ),
 );
 

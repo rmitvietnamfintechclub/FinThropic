@@ -92,6 +92,10 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
+      # scripts/*.py import the ingest code, so they get its settings and checks too (#309).
+      - run: ruff check --config pyproject.toml ../scripts
+      - run: ruff format --check --config pyproject.toml ../scripts
+      - run: mypy --config-file pyproject.toml ../scripts/*.py
       - run: pytest -q
 
   database:

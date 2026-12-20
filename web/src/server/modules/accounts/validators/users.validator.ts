@@ -2,7 +2,9 @@ import { z } from "zod";
 import {
   type CreateUserRequestDto,
   createUserRequestDtoSchema,
+  type UserQueryDto,
   updateUserRequestDtoSchema,
+  userQueryDtoSchema,
 } from "@/contracts/accounts.dto";
 
 // Validator: every input is checked here before a service sees it. The rules are the shared contract,
@@ -19,7 +21,31 @@ export async function readCreateUserRequest(request: Request): Promise<CreateUse
   return createUserRequestDtoSchema.parse(body);
 }
 
+/**
+ * Reads and checks the query of GET /api/users (#246). A bad value (a role or status the contract
+ * does not know, a page of 0, a page size over 100) is a ZodError, which withErrorHandler turns into
+ * 400 invalid_request. Unknown parameters are dropped.
+ */
+export function readUserQuery(request: Request): UserQueryDto {
+  return userQueryDtoSchema.parse(Object.fromEntries(new URL(request.url).searchParams));
+}
+
 const userIdSchema = z.uuid();
+
+/**
+ * The :id of /api/users/:id and of the paths under it. A segment that is not a uuid (or not valid
+ * percent-encoding) is a ZodError, so 400 invalid_request, before the service is called.
+ */
+function userIdFromPath(request: Request): string {
+  const raw = new URL(request.url).pathname.split("/")[3] ?? "";
+  let decoded: unknown;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    decoded = undefined;
+  }
+  return userIdSchema.parse(decoded);
+}
 
 /**
  * The part of the PATCH contract that is built. The contract takes a role or a status, one at a time,
@@ -37,15 +63,16 @@ const deactivateOnlySchema = updateUserRequestDtoSchema.pipe(
  * Returns only the id: the body has nothing else to say until #237.
  */
 export async function readDeactivateUserRequest(request: Request): Promise<string> {
-  const raw = new URL(request.url).pathname.split("/").pop() ?? "";
-  let decoded: unknown;
-  try {
-    decoded = decodeURIComponent(raw);
-  } catch {
-    decoded = undefined;
-  }
-  const userId = userIdSchema.parse(decoded);
+  const userId = userIdFromPath(request);
   const body: unknown = await request.json().catch(() => undefined);
   deactivateOnlySchema.parse(body);
   return userId;
+}
+
+/**
+ * Reads POST /api/users/:id/invitation (#236): only the id from the path. The request has no body,
+ * and any body sent is ignored.
+ */
+export function readResendInvitationRequest(request: Request): string {
+  return userIdFromPath(request);
 }

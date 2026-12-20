@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   InputError,
@@ -165,5 +167,25 @@ describe("eval inputs", () => {
     expect(() => parseJsonl(blankTurn, evalQuestionRowSchema, "followups.jsonl")).toThrow(
       InputError,
     );
+  });
+
+  it("validates example followups.jsonl against public-chunks.jsonl with short follow-up phrases", () => {
+    const exampleDir = resolve(import.meta.dirname, "example");
+    const chunks = parseJsonl(
+      readFileSync(resolve(exampleDir, "public-chunks.jsonl"), "utf8"),
+      evalChunkRowSchema,
+      "public-chunks.jsonl",
+    );
+    const followups = parseJsonl(
+      readFileSync(resolve(exampleDir, "followups.jsonl"), "utf8"),
+      evalQuestionRowSchema,
+      "followups.jsonl",
+    );
+
+    expect(() => checkEvalInputs(chunks, followups)).not.toThrow();
+    expect(followups.map((row) => row.question)).toEqual(
+      expect.arrayContaining(["là sao", "giải thích thêm", "còn gì nữa", "and the deadline?"]),
+    );
+    expect(followups.some((row) => (row.history?.length ?? 0) >= 4)).toBe(true);
   });
 });

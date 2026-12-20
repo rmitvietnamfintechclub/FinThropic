@@ -177,6 +177,8 @@ describe("rewriteFollowUp step (PBI-030.1, #146)", () => {
       expect(parsed).toMatchObject({
         level: "warn",
         message: "chat.rewrite_followup_fallback",
+        ran: true,
+        outcome: "fallback",
         rewritten: false,
         reason: "error",
         historyMessages: 1,
@@ -206,6 +208,8 @@ describe("rewriteFollowUp step (PBI-030.1, #146)", () => {
     expect(parsed).toMatchObject({
       level: "info",
       message: "chat.rewrite_followup",
+      ran: true,
+      outcome: "used",
       rewritten: true,
       historyMessages: 1,
       questionLength: question.length,
@@ -320,6 +324,8 @@ describe("rewriteFollowUp step (PBI-030.1, #146)", () => {
     expect(JSON.parse(String(warnSpy.mock.calls[0][0]))).toMatchObject({
       level: "warn",
       message: "chat.rewrite_followup_fallback",
+      ran: true,
+      outcome: "timeout",
       rewritten: false,
       reason: "timeout",
       rewrittenLength: 0,
@@ -329,6 +335,60 @@ describe("rewriteFollowUp step (PBI-030.1, #146)", () => {
     rejectLate?.(new Error("late gateway abort"));
     await Promise.resolve();
   });
+
+  it("logs outcome skipped without prose when history is empty", async () => {
+    process.env.LOG_LEVEL = "info";
+    const infoSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { model } = recordingModel("Unused");
+    const question = "Secret standalone question";
+
+    const ctx = await createRewriteFollowUpStep(model).run(contextFor(question, []));
+
+    expect(ctx.rewritten).toBeUndefined();
+    expect(infoSpy).toHaveBeenCalledTimes(1);
+    const serialized = String(infoSpy.mock.calls[0][0]);
+    const parsed = JSON.parse(serialized) as Record<string, unknown>;
+    expect(parsed).toMatchObject({
+      level: "info",
+      message: "chat.rewrite_followup",
+      ran: false,
+      outcome: "skipped",
+      rewritten: false,
+      historyMessages: 0,
+    });
+    delete parsed.time;
+    expect(JSON.stringify(parsed)).not.toContain(question);
+    expect(JSON.stringify(parsed)).not.toContain(String(question.length));
+  });
+
+  it.each(["là sao", "giải thích thêm", "còn gì nữa", "and the deadline?"])(
+    "rewrites short follow-up %s with two prior Q&A turns",
+    async (shortFollowUp) => {
+      const { model, inputs } = recordingModel(`Standalone for ${shortFollowUp}`);
+      const twoTurnHistory: RagContext["history"] = [
+        { role: "user", text: "Turn 1 user question" },
+        { role: "assistant", text: "Turn 1 assistant answer [1]." },
+        { role: "user", text: "Turn 2 user question" },
+        { role: "assistant", text: "Turn 2 assistant answer [2]." },
+      ];
+
+      const ctx = await createRewriteFollowUpStep(model).run(
+        contextFor(shortFollowUp, twoTurnHistory),
+      );
+
+      expect(inputs).toHaveLength(1);
+      expect(inputs[0].prompt).toContain('<turn role="user">Turn 1 user question</turn>');
+      expect(inputs[0].prompt).toContain(
+        '<turn role="assistant">Turn 1 assistant answer [1].</turn>',
+      );
+      expect(inputs[0].prompt).toContain('<turn role="user">Turn 2 user question</turn>');
+      expect(inputs[0].prompt).toContain(
+        '<turn role="assistant">Turn 2 assistant answer [2].</turn>',
+      );
+      expect(inputs[0].prompt).toContain(`<question>${shortFollowUp}</question>`);
+      expect(ctx.rewritten).toBe(`Standalone for ${shortFollowUp}`);
+    },
+  );
 });
 
 function unescapeExpected(value: string): string {

@@ -1,4 +1,5 @@
 import "server-only";
+import type { BatchRequestDto } from "@/contracts/documents.dto";
 import type { Session } from "@/server/modules/auth";
 
 export type AccessLevel = "member" | "ebmb";
@@ -75,6 +76,17 @@ export type CitationPlace =
   | { type: "xlsx"; sheet: string; row: number }
   | { type: "csv"; row: number };
 
+/**
+ * The text of the cited chunk's page, section or sheet block, joined from its chunks in order with
+ * the repeated overlap removed, and where the passage sits in it (#408). `passageStart` and
+ * `passageEnd` are UTF-16 offsets, as JavaScript's `slice` counts.
+ */
+export interface CitationContext {
+  text: string;
+  passageStart: number;
+  passageEnd: number;
+}
+
 export type CitationSource =
   | { available: false }
   | {
@@ -82,6 +94,8 @@ export type CitationSource =
       documentName: string;
       place: CitationPlace;
       passage: string;
+      /** Left out when the neighbours cannot be read; the passage alone is still shown. */
+      context?: CitationContext;
     };
 
 /**
@@ -89,6 +103,8 @@ export type CitationSource =
  * with its parent document's display name and file type.
  */
 export interface AccessibleChunk {
+  documentId: string;
+  chunkIndex: number;
   documentName: string;
   fileType: DocumentFileType;
   text: string;
@@ -104,9 +120,87 @@ export interface AccessibleChunk {
  */
 export interface CitationRepository {
   findAccessibleChunk(accessToken: string, chunkId: string): Promise<AccessibleChunk | null>;
+  /**
+   * Every chunk of the same document and the same place (page, section, sheet and row all equal,
+   * null equal to null), in order, read with the caller's token: the cited chunk's neighbours.
+   */
+  findPlaceChunks(accessToken: string, of: AccessibleChunk): Promise<PlaceChunk[]>;
+}
+
+export interface PlaceChunk {
+  chunkIndex: number;
+  text: string;
 }
 
 /** Re-checks the caller's live access when a citation is opened (#112). */
 export interface CitationService {
   open(chunkId: string, session: Session): Promise<CitationSource>;
+}
+
+// Batch upload (PBI-021.1, #128) ------------------------------------------------------------------
+
+/** One file of a new batch, as the service plans it before anything is written. */
+export interface PlannedDocument {
+  id: string;
+  /** The name people see, as sent. */
+  name: string;
+  fileType: DocumentFileType;
+  /** `<id>/<ASCII name>` in the private `documents` bucket (models/storage.model.ts). */
+  storagePath: string;
+  supersedesId: string | null;
+}
+
+export interface NewBatchRows {
+  adminId: string;
+  accessLevel: AccessLevel;
+  academicYear: string | null;
+  effectiveDate: string | null;
+  documents: PlannedDocument[];
+}
+
+/** Writes batches and their documents, and signs uploads. Admin client: reached only from an Admin's request. */
+export interface UploadRepository {
+  /** A one-time URL the browser PUTs the file to, straight into Storage (Vercel's 4.5 MB body limit). */
+  signUpload(storagePath: string): Promise<string>;
+  /** The upload_batches row and one `uploading` documents row per file, all or nothing. Returns the batch id. */
+  createBatch(rows: NewBatchRows): Promise<string>;
+}
+
+export interface CreatedBatch {
+  batchId: string;
+  files: {
+    name: string;
+    documentId: string | null;
+    uploadUrl: string | null;
+    /** Set by duplicate detection (#130); null until then. */
+    duplicateOf: string | null;
+  }[];
+}
+
+export interface UploadService {
+  createBatch(adminId: string, input: BatchRequestDto): Promise<CreatedBatch>;
+}
+
+// Delete a document (PBI-022.1, #132) ------------------------------------------------------------
+
+/** What deleting needs to know about a document, read before it is gone. */
+export interface DocumentToRemove {
+  id: string;
+  name: string;
+  accessLevel: AccessLevel;
+  /** A Storage key in the private bucket, or a Drive marker (ADR 0038) with no object behind it. */
+  storagePath: string;
+}
+
+/** Admin client: reached only from an Admin's request. */
+export interface DocumentRemovalRepository {
+  find(documentId: string): Promise<DocumentToRemove | null>;
+  /** Deletes the row; its chunks go with it (on delete cascade). False when it was already gone. */
+  deleteRow(documentId: string): Promise<boolean>;
+  removeObject(storagePath: string): Promise<void>;
+}
+
+export interface DocumentRemovalService {
+  /** False when there is no such document. */
+  remove(adminId: string, documentId: string): Promise<boolean>;
 }

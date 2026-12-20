@@ -151,6 +151,25 @@ def test_chunks_carry_sheet_and_row(tmp_path: Path) -> None:
     assert all(item.section is None for item in chunks)
 
 
+def test_cleaning_keeps_table_rows_intact_and_cleans_cells(tmp_path: Path) -> None:
+    data = "Name,Q1,Q2\n,100,200\nRound 1\ufe0f\u20e3,S O U R C E,5\n".encode()
+    blocks = parse_sheet(_write_bytes(tmp_path, data, "clean.csv"))
+    assert blocks[0].text.splitlines() == [
+        "[CSV, rows 2-3]",
+        "Name | Q1 | Q2",
+        " | 100 | 200",
+        "Round 1 | S O U R C E | 5",
+    ]
+
+
+def test_cleaned_header_remains_the_prefix_of_block_text(tmp_path: Path) -> None:
+    blocks = parse_sheet(_write_bytes(tmp_path, b"S O U R C E\n1\n2\n", "prefix.csv"))
+    block = blocks[0]
+    assert block.header == "[CSV, rows 2-3]\nSOURCE"
+    assert block.text == "[CSV, rows 2-3]\nSOURCE\n1\n2"
+    assert block.text.removeprefix(block.header) == "\n1\n2"
+
+
 def test_dispatch_reads_xlsx_and_csv(tmp_path: Path) -> None:
     xlsx_units = parse_any(_write(tmp_path, two_sheets_xlsx(), "dispatch.xlsx"))
     csv_units = parse_any(_write_bytes(tmp_path, csv_comma_bom(), "dispatch.csv"))

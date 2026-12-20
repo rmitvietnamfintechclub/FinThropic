@@ -1,6 +1,11 @@
+import { withAuth } from "@/server/middlewares/withAuth";
 import { withErrorHandler } from "@/server/middlewares/withErrorHandler";
-import { mockResendInvitation } from "@/server/mock/adminHandlers";
+import { withRole } from "@/server/middlewares/withRole";
+import { usersController } from "@/server/modules/accounts";
 
-// TEMPORARY MOCK (server/mock), Admin only. 404 unless MOCK_AUTH_ENABLED=true outside
-// production. The real route replaces this file (#236).
-export const POST = withErrorHandler(mockResendInvitation);
+// Route: a thin file. POST /api/users/:id/invitation: an Admin emails the invitation again to someone
+// who never accepted it (PBI-015.4, docs/ENDPOINTS.md). Signed out: 401. Member or EBMB: 403, and
+// nothing is sent.
+export const POST = withErrorHandler(
+  withAuth(withRole(["admin"], usersController.resendInvitation)),
+);

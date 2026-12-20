@@ -136,6 +136,42 @@ def table_pdf(path: str) -> str:
     return path
 
 
+def two_blocks_pdf(path: str) -> str:
+    """One page with two separate text blocks."""
+    doc = pymupdf.open()  # type: ignore[no-untyped-call]
+    page = doc.new_page()
+    page.insert_text((72, 90), "First block", fontsize=12)
+    page.insert_text((72, 300), "Second block", fontsize=12)
+    doc.save(path)  # type: ignore[no-untyped-call]
+    return path
+
+
+def formatted_blocks_pdf(path: str) -> str:
+    """A letter-spaced heading block and a wrapped sentence block (#455 TC2)."""
+    doc = pymupdf.open()  # type: ignore[no-untyped-call]
+    page = doc.new_page()
+    page.insert_text((72, 90), "S O U R C E · C F A  L E A R N I N G", fontsize=14)
+    page.insert_textbox(
+        _rect(72, 200, 520, 280),
+        "FinTech Club members who are interested in CFA and\nFinance knowledge",
+        fontsize=10,
+    )
+    doc.save(path)  # type: ignore[no-untyped-call]
+    return path
+
+
+def middle_footer_pdf(path: str) -> str:
+    """Three pages with a repeated footer block between two surviving body blocks."""
+    doc = pymupdf.open()  # type: ignore[no-untyped-call]
+    for index in range(1, 4):
+        page = doc.new_page()
+        page.insert_text((72, 90), f"Page {index} opening")
+        page.insert_text((72, 300), "Confidential repeated footer")
+        page.insert_text((72, 500), f"Page {index} closing.")
+    doc.save(path)  # type: ignore[no-untyped-call]
+    return path
+
+
 def year_once_pdf(path: str) -> str:
     """Three pages; only page 2's last line is a bare 2026."""
     doc = pymupdf.open()  # type: ignore[no-untyped-call]

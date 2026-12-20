@@ -10,9 +10,15 @@ import {
   VECTOR_SEARCH_LIMIT,
 } from "../../constants/chat.constants";
 import { fuseSearch, parseExpansion, SEARCH_PROMPT } from "../bilingual";
+import { CITATION_MARKER_REGEX } from "../citations";
 import { questionLanguage } from "../language";
 import type { RagContext, RagStep } from "../types";
-import { buildRewritePrompt, withTimeout } from "./rewriteFollowUp.step";
+import {
+  buildRewritePrompt,
+  nonEmptyRecentHistory,
+  withTimeout,
+  type RewriteOutcome,
+} from "./rewriteFollowUp.step";
 
 export interface BilingualDeps {
   embedder: Embedder;
@@ -24,22 +30,63 @@ export interface BilingualDeps {
   candidateLimit?: number;
 }
 
-async function expand(ctx: RagContext, previous: string, deps: BilingualDeps) {
+type ExpansionResult =
+  | { outcome: "skipped" }
+  | { outcome: "used"; rewrite: NonNullable<ReturnType<typeof parseExpansion>> }
+  | {
+      outcome: "timeout" | "fallback";
+      reason: "timeout" | "invalid" | "error";
+      errorName?: string;
+    };
+
+function allowedExpansionSource(history: RagContext["history"], question: string): string {
+  return `${history
+    .map((t) => t.text.replaceAll(CITATION_MARKER_REGEX, " "))
+    .join(" ")} ${question}`.trim();
+}
+
+async function expand(
+  ctx: RagContext,
+  recentHistory: RagContext["history"],
+  deps: BilingualDeps,
+  signal?: AbortSignal,
+): Promise<ExpansionResult> {
   try {
-    const prompt = buildRewritePrompt(
-      ctx.question,
-      previous ? [{ role: "user", text: previous }] : [],
-    );
+    const prompt = buildRewritePrompt(ctx.question, recentHistory);
     const result = await withTimeout(
       deps.rewriter.generate({ system: SEARCH_PROMPT, prompt }),
       deps.timeoutMs ?? REWRITE_TIMEOUT_MS,
+      signal,
     );
-    if (result.kind === "ok")
-      return parseExpansion(result.value.text, previous + " " + ctx.question);
-  } catch {
+    if (result.kind === "aborted") {
+      return { outcome: "skipped" };
+    }
+    if (result.kind === "timeout") {
+      return { outcome: "timeout", reason: "timeout" };
+    }
+    if (result.kind === "error") {
+      return {
+        outcome: "fallback",
+        reason: "error",
+        errorName: result.error instanceof Error ? result.error.name : "UnknownError",
+      };
+    }
+    const parsed = parseExpansion(
+      result.value.text,
+      ctx.question,
+      allowedExpansionSource(recentHistory, ctx.question),
+    );
+    return parsed
+      ? { outcome: "used", rewrite: parsed }
+      : { outcome: "fallback", reason: "invalid" };
+  } catch (error) {
     // A rejected optional rewrite never replaces the original question.
+    return {
+      outcome: "fallback",
+      reason: "error",
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    };
   }
-  return null;
 }
 
 export function createBilingualSearchStep(deps: BilingualDeps): RagStep {
@@ -47,8 +94,9 @@ export function createBilingualSearchStep(deps: BilingualDeps): RagStep {
     name: "bilingualSearch",
     async run(ctx) {
       const repo = deps.repository(ctx);
+      const recentHistory = nonEmptyRecentHistory(ctx.history);
       const previous =
-        ctx.history
+        recentHistory
           .filter((t) => t.role === "user")
           .at(-1)
           ?.text.trim() ?? "";
@@ -59,17 +107,59 @@ export function createBilingualSearchStep(deps: BilingualDeps): RagStep {
         if (!embedding) throw new Error("Missing search embedding");
         return repo.searchVector(embedding, VECTOR_SEARCH_LIMIT);
       };
-      const pending = search(raw);
-      const followUp = previous ? expand(ctx, previous, deps) : undefined;
-      const original = await pending;
-      ctx.signal?.throwIfAborted();
-      if (!original.length) return { ...ctx, vectorMatches: [], chunks: [] };
+      const expandAbort = new AbortController();
+      const onParentAbort = () => expandAbort.abort();
+      if (ctx.signal?.aborted) expandAbort.abort();
+      else ctx.signal?.addEventListener("abort", onParentAbort, { once: true });
 
-      const rewrite = await (followUp ??
-        (original[0].score < SELECTIVE_REWRITE_COSINE ? expand(ctx, previous, deps) : null));
-      ctx.signal?.throwIfAborted();
+      const pending = search(raw);
+      const followUp =
+        recentHistory.length > 0 ? expand(ctx, recentHistory, deps, expandAbort.signal) : undefined;
+      const settledPhase = await (async () => {
+        try {
+          const original = await pending;
+          ctx.signal?.throwIfAborted();
+          if (!original.length) {
+            expandAbort.abort();
+            logger.info("chat.bilingual_rewrite", {
+              ran: Boolean(followUp),
+              outcome: "skipped" satisfies RewriteOutcome,
+              historyMessages: recentHistory.length,
+            });
+            return null;
+          }
+
+          const expResult =
+            followUp !== undefined
+              ? await followUp
+              : original[0].score < SELECTIVE_REWRITE_COSINE
+                ? await expand(ctx, recentHistory, deps, expandAbort.signal)
+                : null;
+          ctx.signal?.throwIfAborted();
+          return { original, expResult };
+        } finally {
+          expandAbort.abort();
+          ctx.signal?.removeEventListener("abort", onParentAbort);
+        }
+      })();
+      if (!settledPhase) return { ...ctx, vectorMatches: [], chunks: [] };
+      const { original, expResult } = settledPhase;
       const limit = deps.candidateLimit ?? MERGED_CONTEXT_LIMIT;
-      if (rewrite) {
+
+      if (expResult === null || expResult.outcome === "skipped") {
+        logger.info("chat.bilingual_rewrite", {
+          ran: expResult !== null,
+          outcome: "skipped" satisfies RewriteOutcome,
+          historyMessages: recentHistory.length,
+        });
+      } else if (expResult.outcome === "used") {
+        logger.info("chat.bilingual_rewrite", {
+          ran: true,
+          outcome: "used" satisfies RewriteOutcome,
+          historyMessages: recentHistory.length,
+          questionLength: raw.length,
+        });
+        const rewrite = expResult.rewrite;
         try {
           const [alternate, lists] = await Promise.all([
             rewrite.semantic === raw ? original : search(rewrite.semantic, deps.expansionEmbedder),
@@ -94,6 +184,15 @@ export function createBilingualSearchStep(deps: BilingualDeps): RagStep {
         } catch {
           logger.warn("chat.bilingual_expansion_failed", {});
         }
+      } else {
+        logger.warn("chat.bilingual_rewrite_fallback", {
+          ran: true,
+          outcome: expResult.outcome satisfies RewriteOutcome,
+          reason: expResult.reason,
+          ...(expResult.errorName ? { errorName: expResult.errorName } : {}),
+          historyMessages: recentHistory.length,
+          questionLength: raw.length,
+        });
       }
       ctx.signal?.throwIfAborted();
       try {

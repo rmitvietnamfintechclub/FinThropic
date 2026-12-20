@@ -152,7 +152,7 @@ function queuedClient(answers: QueryAnswer[]) {
     maybeSingle: async () => (calls.push({ method: "maybeSingle", args: [] }), next()),
     then: (resolve: (value: QueryAnswer) => unknown) => resolve(next()),
   };
-  for (const method of ["from", "select", "eq", "order", "range", "update", "delete"]) {
+  for (const method of ["from", "select", "eq", "order", "limit", "range", "update", "delete"]) {
     builder[method] = (...args: unknown[]) => (calls.push({ method, args }), builder);
   }
   return { client: builder as unknown as SupabaseClient<Database>, calls };
@@ -374,19 +374,66 @@ describe("SupabaseConversationRepository.renameOwn and deleteOwn", () => {
   });
 });
 
-it("reads one previous user question with the caller token and no assistant content", async () => {
-  const { repo, user, admin, tokens } = repository({ data: { content: "Question" }, error: null });
-  expect(await repo.previousQuestion(CONVERSATION_ID, "member-jwt")).toBe("Question");
+it("reads the last REWRITE_HISTORY_TURNS turns with answers chronologically using the caller token", async () => {
+  const newestFirstRows = [
+    { role: "assistant", content: "Second answer" },
+    { role: "user", content: "Second question" },
+    { role: "assistant", content: "First answer" },
+    { role: "user", content: "First question" },
+  ];
+  const { repo, user, tokens, adminCalls } = historyRepository({
+    data: newestFirstRows,
+    error: null,
+  });
+
+  const history = await repo.recentHistory(CONVERSATION_ID, "member-jwt");
+
+  expect(history).toEqual([
+    { role: "user", text: "First question" },
+    { role: "assistant", text: "First answer" },
+    { role: "user", text: "Second question" },
+    { role: "assistant", text: "Second answer" },
+  ]);
   expect(tokens).toEqual(["member-jwt"]);
+  expect(adminCalls).toEqual([]);
   expect(user.calls).toEqual([
     { method: "from", args: ["messages"] },
-    { method: "select", args: ["content"] },
+    { method: "select", args: ["role, content"] },
     { method: "eq", args: ["conversation_id", CONVERSATION_ID] },
-    { method: "eq", args: ["role", "user"] },
     { method: "order", args: ["created_at", { ascending: false }] },
     { method: "order", args: ["id", { ascending: false }] },
-    { method: "limit", args: [1] },
-    { method: "maybeSingle", args: [] },
+    { method: "limit", args: [6] },
   ]);
-  expect(admin.calls).toEqual([]);
+});
+
+it("returns empty history cleanly when maxTurns <= 0 or non-integer, filters invalid rows, handles null data, and fails loudly on DB error", async () => {
+  const emptyRepo = historyRepository({ data: [], error: null });
+  expect(await emptyRepo.repo.recentHistory(CONVERSATION_ID, "member-jwt", 0)).toEqual([]);
+  expect(await emptyRepo.repo.recentHistory(CONVERSATION_ID, "member-jwt", Number.NaN)).toEqual([]);
+  expect(emptyRepo.user.calls).toEqual([]);
+
+  const nullRepo = historyRepository({ data: null, error: null });
+  expect(await nullRepo.repo.recentHistory(CONVERSATION_ID, "member-jwt")).toEqual([]);
+
+  const filteredRepo = historyRepository({
+    data: [
+      { role: "assistant", content: "  " },
+      { role: "system", content: "System instruction" },
+      { role: "assistant", content: "Valid answer" },
+      { role: "user", content: "Valid question" },
+    ],
+    error: null,
+  });
+  expect(await filteredRepo.repo.recentHistory(CONVERSATION_ID, "member-jwt")).toEqual([
+    { role: "user", text: "Valid question" },
+    { role: "assistant", text: "Valid answer" },
+  ]);
+
+  const failingRepo = historyRepository({
+    data: null,
+    error: { message: "connection refused" },
+  });
+  await expect(failingRepo.repo.recentHistory(CONVERSATION_ID, "member-jwt")).rejects.toThrow(
+    "messages history read failed: connection refused",
+  );
 });

@@ -13,6 +13,7 @@ export const AUDIT_ACTIONS = [
   "account.change_role",
   "account.deactivate",
   "account.reactivate",
+  "account.resend_invitation",
 ] as const;
 
 /**
@@ -27,6 +28,7 @@ export const AUDIT_ACTION_NAMES_BY_KEY = {
   "account.change_role": "role change",
   "account.deactivate": "deactivate",
   "account.reactivate": "reactivated",
+  "account.resend_invitation": "resend invitation",
 } as const satisfies Record<(typeof AUDIT_ACTIONS)[number], (typeof AUDIT_ACTION_NAMES)[number]>;
 
 /** Actions on an account store the account's user id as their target. */

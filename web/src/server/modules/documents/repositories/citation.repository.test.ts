@@ -32,7 +32,11 @@ function fakeFactory(answer: Answer) {
 
 const CHUNK_ID = "0b7c1a52-9a3e-4f43-8d0e-6f1d2c3b4a51";
 
+const DOCUMENT_ID = "d0000000-0000-4000-8000-000000000001";
+
 const chunkRow = {
+  document_id: DOCUMENT_ID,
+  chunk_index: 3,
   text: "Budget requests go to the Treasurer.",
   page: 4,
   section: null,
@@ -51,7 +55,9 @@ describe("SupabaseCitationRepository.findAccessibleChunk", () => {
       { method: "from", args: ["chunks"] },
       {
         method: "select",
-        args: ["text, page, section, sheet, row, documents!inner(name, file_type)"],
+        args: [
+          "document_id, chunk_index, text, page, section, sheet, row, documents!inner(name, file_type)",
+        ],
       },
       { method: "eq", args: ["id", CHUNK_ID] },
       { method: "maybeSingle", args: [] },
@@ -63,6 +69,8 @@ describe("SupabaseCitationRepository.findAccessibleChunk", () => {
     await expect(
       new SupabaseCitationRepository(factory).findAccessibleChunk("member-jwt", CHUNK_ID),
     ).resolves.toEqual({
+      documentId: DOCUMENT_ID,
+      chunkIndex: 3,
       documentName: "Club handbook.pdf",
       fileType: "pdf",
       text: "Budget requests go to the Treasurer.",
@@ -87,6 +95,8 @@ describe("SupabaseCitationRepository.findAccessibleChunk", () => {
     await expect(
       new SupabaseCitationRepository(factory).findAccessibleChunk("ebmb-jwt", CHUNK_ID),
     ).resolves.toEqual({
+      documentId: DOCUMENT_ID,
+      chunkIndex: 3,
       documentName: "Budget 2026.xlsx",
       fileType: "xlsx",
       text: "Budget requests go to the Treasurer.",
@@ -138,5 +148,106 @@ describe("SupabaseCitationRepository.findAccessibleChunk", () => {
     await expect(
       new SupabaseCitationRepository(factory).findAccessibleChunk("member-jwt", CHUNK_ID),
     ).rejects.toThrow("citation chunk read failed: connection lost");
+  });
+});
+
+// findPlaceChunks (#408): a builder whose last call (limit) ends the chain with the answer.
+function fakeListFactory(answer: Answer) {
+  const tokens: string[] = [];
+  const calls: { method: string; args: unknown[] }[] = [];
+  const factory = (accessToken: string) => {
+    tokens.push(accessToken);
+    const builder = {
+      from: (...args: unknown[]) => record("from", args),
+      select: (...args: unknown[]) => record("select", args),
+      eq: (...args: unknown[]) => record("eq", args),
+      is: (...args: unknown[]) => record("is", args),
+      order: (...args: unknown[]) => record("order", args),
+      limit: async (...args: unknown[]) => {
+        calls.push({ method: "limit", args });
+        return answer;
+      },
+    };
+    function record(method: string, args: unknown[]) {
+      calls.push({ method, args });
+      return builder;
+    }
+    return builder as unknown as SupabaseClient<Database>;
+  };
+  return { factory, tokens, calls };
+}
+
+const cited = {
+  documentId: DOCUMENT_ID,
+  chunkIndex: 3,
+  documentName: "Club handbook.pdf",
+  fileType: "pdf" as const,
+  text: "Budget requests go to the Treasurer.",
+  page: 4,
+  section: null,
+  sheet: null,
+  row: null,
+};
+
+describe("SupabaseCitationRepository.findPlaceChunks", () => {
+  it("reads the same document and place, in order, with the caller's token", async () => {
+    const { factory, tokens, calls } = fakeListFactory({
+      data: [
+        { chunk_index: 2, text: "Before." },
+        { chunk_index: 3, text: "Cited." },
+      ],
+      error: null,
+    });
+    await expect(
+      new SupabaseCitationRepository(factory).findPlaceChunks("member-jwt", cited),
+    ).resolves.toEqual([
+      { chunkIndex: 2, text: "Before." },
+      { chunkIndex: 3, text: "Cited." },
+    ]);
+    expect(tokens).toEqual(["member-jwt"]);
+    expect(calls).toEqual([
+      { method: "from", args: ["chunks"] },
+      { method: "select", args: ["chunk_index, text, documents!inner(id)"] },
+      { method: "eq", args: ["document_id", DOCUMENT_ID] },
+      { method: "eq", args: ["page", 4] },
+      // A missing location column is matched with IS NULL: `= null` would match nothing.
+      { method: "is", args: ["section", null] },
+      { method: "is", args: ["sheet", null] },
+      { method: "is", args: ["row", null] },
+      { method: "order", args: ["chunk_index", { ascending: true }] },
+      { method: "limit", args: [200] },
+    ]);
+  });
+
+  it("matches a spreadsheet block by sheet and row, with no page", async () => {
+    const { factory, calls } = fakeListFactory({ data: [], error: null });
+    await new SupabaseCitationRepository(factory).findPlaceChunks("ebmb-jwt", {
+      ...cited,
+      fileType: "xlsx",
+      page: null,
+      sheet: "Events",
+      row: 18,
+    });
+    expect(calls.slice(3, 7)).toEqual([
+      { method: "is", args: ["page", null] },
+      { method: "is", args: ["section", null] },
+      { method: "eq", args: ["sheet", "Events"] },
+      { method: "eq", args: ["row", 18] },
+    ]);
+  });
+
+  it("returns nothing without calling the database when the token is blank", async () => {
+    const { factory, tokens } = fakeListFactory({ data: [], error: null });
+    await expect(
+      new SupabaseCitationRepository(factory).findPlaceChunks("  ", cited),
+    ).resolves.toEqual([]);
+    expect(tokens).toEqual([]);
+  });
+
+  it("throws on a database error, so the service can fall back to the passage alone", async () => {
+    const { factory } = fakeListFactory({ data: null, error: { message: "timeout" } });
+    await expect(
+      new SupabaseCitationRepository(factory).findPlaceChunks("member-jwt", cited),
+    ).rejects.toThrow("citation context read failed: timeout");
   });
 });

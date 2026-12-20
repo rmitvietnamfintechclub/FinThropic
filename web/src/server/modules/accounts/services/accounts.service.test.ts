@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { AuditEvent, AuditService } from "@/server/modules/audit";
-import { AccountNotFoundError, EmailTakenError, NotAdminError, OwnAccountError } from "../errors";
+import {
+  AccountNotFoundError,
+  EmailTakenError,
+  NotAdminError,
+  NotInvitableError,
+  OwnAccountError,
+} from "../errors";
 import type {
   AccountReader,
   AuthUserRepository,
@@ -29,7 +35,15 @@ const stored: StoredAccount = {
 };
 
 type Step =
-  "create" | "insert" | "invite" | "audit" | "remove" | "read" | "lastSignIn" | "deactivate";
+  | "create"
+  | "insert"
+  | "invite"
+  | "audit"
+  | "remove"
+  | "read"
+  | "lastSignIn"
+  | "accepted"
+  | "deactivate";
 
 interface Setup {
   /** Makes one step throw. */
@@ -38,10 +52,17 @@ interface Setup {
   target?: StoredAccount | null;
   /** What deactivate_account answers; "deactivated" by default. */
   outcome?: DeactivateOutcome;
+  /** Whether the person accepted their invitation; false by default. */
+  accepted?: boolean;
 }
 
 // Fakes that record every step in order.
-function service({ fail = {}, target = stored, outcome = "deactivated" }: Setup = {}) {
+function service({
+  fail = {},
+  target = stored,
+  outcome = "deactivated",
+  accepted = false,
+}: Setup = {}) {
   const steps: string[] = [];
   const audits: AuditEvent[] = [];
   const step = (name: Step, detail: string) => {
@@ -62,6 +83,10 @@ function service({ fail = {}, target = stored, outcome = "deactivated" }: Setup 
     async lastSignInAt(userId) {
       step("lastSignIn", userId);
       return "2026-12-04T09:00:00.000Z";
+    },
+    async invitationAccepted(userId) {
+      step("accepted", userId);
+      return accepted;
     },
   };
   const profiles: ProfileWriter = {
@@ -233,5 +258,63 @@ describe("DefaultAccountsService.deactivateAccount", () => {
   ] as const)("turns the database answer %s into %s", async (outcome, ErrorType) => {
     const { accounts } = service({ outcome });
     await expect(accounts.deactivateAccount("admin-1", "u2")).rejects.toBeInstanceOf(ErrorType);
+  });
+});
+
+describe("DefaultAccountsService.resendInvitation (#236)", () => {
+  const kinds = (steps: string[]) => steps.map((s) => s.split(" ")[0]);
+
+  it("reads the account and whether it accepted, logs, then emails the profile's address", async () => {
+    const { accounts, steps } = service();
+    await accounts.resendInvitation("admin-1", "u2");
+    expect(steps).toEqual([
+      "read u2",
+      "accepted u2",
+      "audit account.resend_invitation",
+      `invite ${input.email}`,
+    ]);
+  });
+
+  it("records the acting Admin and the person's user id, and no email", async () => {
+    const { accounts, audits } = service();
+    await accounts.resendInvitation("admin-1", "u2");
+    expect(audits).toEqual([
+      { actorId: "admin-1", action: "account.resend_invitation", target: "u2" },
+    ]);
+    expect(JSON.stringify(audits)).not.toContain(input.email);
+  });
+
+  it("answers not found for an unknown id, with no audit row and no email", async () => {
+    const { accounts, steps } = service({ target: null });
+    await expect(accounts.resendInvitation("admin-1", "u2")).rejects.toBeInstanceOf(
+      AccountNotFoundError,
+    );
+    expect(kinds(steps)).not.toContain("audit");
+    expect(kinds(steps)).not.toContain("invite");
+  });
+
+  it.each([
+    ["has accepted the invitation", { accepted: true }],
+    ["is deactivated", { target: { ...stored, status: "deactivated" } }],
+  ] as const)("refuses an account that %s, with no audit row and no email", async (_why, setup) => {
+    const { accounts, steps } = service(setup);
+    await expect(accounts.resendInvitation("admin-1", "u2")).rejects.toBeInstanceOf(
+      NotInvitableError,
+    );
+    expect(kinds(steps)).not.toContain("audit");
+    expect(kinds(steps)).not.toContain("invite");
+  });
+
+  it("sends nothing when the audit write fails", async () => {
+    const boom = new Error("audit failed");
+    const { accounts, steps } = service({ fail: { audit: boom } });
+    await expect(accounts.resendInvitation("admin-1", "u2")).rejects.toBe(boom);
+    expect(kinds(steps)).not.toContain("invite");
+  });
+
+  it("passes on a failed send, such as someone accepting a moment ago", async () => {
+    const refused = new NotInvitableError();
+    const { accounts } = service({ fail: { invite: refused } });
+    await expect(accounts.resendInvitation("admin-1", "u2")).rejects.toBe(refused);
   });
 });

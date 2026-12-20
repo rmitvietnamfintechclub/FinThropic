@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Embedder, LanguageModel } from "@/server/ai/ports";
+import type { Embedder, LanguageModel, Reranker } from "@/server/ai/ports";
 import type { SearchRepository } from "@/server/modules/documents";
 import { createRagSteps, defaultSteps, runPipeline } from "./pipeline";
 import { createGenerateStep } from "./steps/generate.step";
@@ -122,6 +122,169 @@ describe("answering pipeline", () => {
     await expect(runPipeline({ question: "What is the fee?", history: [] })).rejects.toThrow(
       "session",
     );
+  });
+
+  it("merges RERANK_CANDIDATE_LIMIT candidates and lets rerank promote chunk #9 into the top 6 passed to generate", async () => {
+    const vectorMatches = Array.from({ length: 12 }, (_, idx) => ({
+      chunkId: `c-${idx + 1}`,
+      documentId: `d-${idx + 1}`,
+      documentName: idx === 8 ? "Handbook.pdf" : `Template-${idx + 1}.docx`,
+      text: idx === 8 ? "Club email: fintechclub.sgs@rmit.edu.vn" : "Generic contact template",
+      page: idx === 8 ? 2 : 1,
+      score: 0.88 - idx * 0.01,
+    }));
+    const embedder: Embedder = { embed: vi.fn().mockResolvedValue([[0.8, 0.6]]) };
+    const seenAnswerPrompts: string[] = [];
+    const languageModel: LanguageModel = {
+      generate: vi.fn(async ({ prompt }) => {
+        seenAnswerPrompts.push(prompt);
+        return { text: "fintechclub.sgs@rmit.edu.vn [1].", tokens: 12 };
+      }),
+    };
+    const reranker: Reranker = {
+      rerank: vi.fn(async () => [{ index: 8, score: 0.99 }]),
+    };
+    const searchRepo: SearchRepository = {
+      searchVector: vi.fn().mockResolvedValue(vectorMatches),
+      searchKeyword: vi.fn().mockResolvedValue([]),
+    };
+    const session = { userId: "u-member", role: "member" as const, accessToken: "member-jwt" };
+
+    const withRerank = await runPipeline(
+      { question: "What is the club email address?", history: [], session },
+      createRagSteps({
+        embedder,
+        getSearchRepository: () => searchRepo,
+        languageModel,
+        reranker,
+      }),
+    );
+
+    expect(reranker.rerank).toHaveBeenCalledTimes(1);
+    expect(withRerank.chunks).toHaveLength(6);
+    expect(withRerank.chunks[0].chunkId).toBe("c-9");
+    expect(seenAnswerPrompts[0]).toContain("fintechclub.sgs@rmit.edu.vn");
+
+    const withoutRerank = await runPipeline(
+      { question: "What is the club email address?", history: [], session },
+      createRagSteps({
+        embedder,
+        getSearchRepository: () => searchRepo,
+        languageModel,
+        reranker: null,
+      }),
+    );
+    expect(withoutRerank.chunks).toHaveLength(6);
+    expect(withoutRerank.chunks.some((chunk) => chunk.chunkId === "c-9")).toBe(false);
+  });
+
+  it("preserves best vector rescue on rerank fallback and invokes rerank inside retryRetrieval", async () => {
+    const firstVector = [
+      {
+        chunkId: "best-vec",
+        documentName: "Policy.pdf",
+        text: "Best relevant rule.",
+        page: 1,
+        score: 0.9,
+      },
+      ...Array.from({ length: 7 }, (_, i) => ({
+        chunkId: `weak-${i}`,
+        documentName: `Tpl-${i}.docx`,
+        text: "Weak template",
+        page: 1,
+        score: 0.3,
+      })),
+    ];
+    const firstKeyword = Array.from({ length: 6 }, (_, i) => ({
+      chunkId: `weak-${i}`,
+      documentName: `Tpl-${i}.docx`,
+      text: "Weak template",
+      page: 1,
+      keywordRank: 1 - i * 0.1,
+    }));
+    const searchRepo: SearchRepository = {
+      searchVector: vi
+        .fn()
+        .mockResolvedValueOnce(firstVector)
+        .mockResolvedValueOnce([
+          ...Array.from({ length: 7 }, (_, i) => ({
+            chunkId: `retry-w-${i}`,
+            documentName: "A.pdf",
+            text: "Weak retry",
+            page: 1,
+            score: 0.8 - i * 0.01,
+          })),
+          {
+            chunkId: "retry-gold",
+            documentName: "Handbook.pdf",
+            text: "50,000 VND.",
+            page: 2,
+            score: 0.7,
+          },
+        ]),
+      searchKeyword: vi.fn().mockResolvedValueOnce(firstKeyword).mockResolvedValueOnce([]),
+    };
+    const embedder: Embedder = { embed: vi.fn().mockResolvedValue([[0.5, 0.5]]) };
+    const reranker: Reranker = {
+      rerank: vi.fn().mockRejectedValueOnce(new Error("rerank failed")),
+    };
+    const session = { userId: "u-member", role: "member" as const, accessToken: "member-jwt" };
+
+    // Fallback when best-vec was pushed past slot 6 in mergeRrf(30)
+    const fallbackRun = await runPipeline(
+      { question: "Specific rule?", history: [], session },
+      createRagSteps({
+        embedder,
+        getSearchRepository: () => searchRepo,
+        languageModel: {
+          generate: vi.fn().mockResolvedValue({ text: "Best relevant rule [1].", tokens: 6 }),
+        },
+        reranker,
+      }),
+    );
+    expect(fallbackRun.chunks).toHaveLength(6);
+    expect(fallbackRun.chunks).toContainEqual(
+      expect.objectContaining({ chunkId: "best-vec", score: 0.9 }),
+    );
+
+    // Retry retrieval invokes reranker on below-threshold miss and accumulates rerankRetryMs
+    const lowVectorRepo: SearchRepository = {
+      searchVector: vi
+        .fn()
+        .mockResolvedValueOnce([
+          { chunkId: "miss", documentName: "A.pdf", text: "Unrelated", page: 1, score: 0.2 },
+        ])
+        .mockResolvedValueOnce(
+          Array.from({ length: 8 }, (_, i) => ({
+            chunkId: `r-${i}`,
+            documentName: "H.pdf",
+            text: i === 7 ? "Official retry fact." : "Template",
+            page: 1,
+            score: 0.85 - i * 0.01,
+          })),
+        ),
+      searchKeyword: vi.fn().mockResolvedValue([]),
+    };
+    const retryReranker: Reranker = {
+      rerank: vi.fn(async () => [{ index: 7, score: 0.99 }]),
+    };
+    const retried = await runPipeline(
+      { question: "clb thu phi bnhieu", history: [], session },
+      createRagSteps({
+        embedder,
+        getSearchRepository: () => lowVectorRepo,
+        languageModel: {
+          generate: vi
+            .fn()
+            .mockResolvedValueOnce({ text: "Phi cau lac bo la bao nhieu?", tokens: 8 })
+            .mockResolvedValueOnce({ text: "Official retry fact [1].", tokens: 8 }),
+        },
+        reranker: retryReranker,
+      }),
+    );
+    expect(retryReranker.rerank).toHaveBeenCalledTimes(1);
+    expect(retried.chunks[0].chunkId).toBe("r-7");
+    expect(retried.rerankRetryMs).toBeGreaterThanOrEqual(0);
   });
 
   it("passes the first two turns through createRagSteps to rewriteFollowUp for question 3", async () => {

@@ -1,5 +1,5 @@
 import "server-only";
-import type { Embedder, LanguageModel } from "@/server/ai/ports";
+import type { Embedder, LanguageModel, Reranker } from "@/server/ai/ports";
 import { createRagSteps, runPipeline, type RagChunk } from "@/server/modules/chat";
 import type { SearchRepository } from "@/server/modules/documents";
 import { matchesGold, type EvalChunkRow, type EvalGold, type EvalQuestionRow } from "./inputs";
@@ -50,7 +50,9 @@ export interface EvalQuestionResult {
   modelCalls: number;
   rewriteModelCalls: number;
   generateModelCalls: number;
+  rerankModelCalls: number;
   rewriteLatencyMs: number;
+  rerankLatencyMs: number;
   totalLatencyMs: number;
   firstHitRank: number | null;
   vectorHitRank: number | null;
@@ -85,6 +87,12 @@ export interface EvalRewriteStats {
   avgDurationMs: number;
 }
 
+export interface EvalRerankStats {
+  rerankCalls: number;
+  totalRerankMs: number;
+  avgRerankMs: number;
+}
+
 export interface EvalRunSummary {
   chunkCount: number;
   questionCount: number;
@@ -92,6 +100,8 @@ export interface EvalRunSummary {
   noAnswerCount: number;
   rewriteEnabled: boolean;
   rewriteStats: EvalRewriteStats;
+  rerankEnabled: boolean;
+  rerankStats: EvalRerankStats;
   metrics: EvalMetricsReport;
   questions: EvalQuestionResult[];
 }
@@ -99,9 +109,12 @@ export interface EvalRunSummary {
 export interface EvalRunnerDeps {
   embedder: Embedder;
   languageModel: LanguageModel;
+  reranker?: Reranker;
   searchRepository?: SearchRepository;
   /** Whether to include `rewriteFollowUp` in the RAG pipeline (default: `true`). */
   rewrite?: boolean;
+  /** Whether to enable `rerank` when a reranker is provided (default: `true`). */
+  rerank?: boolean;
 }
 
 function toGoldCandidate(
@@ -172,9 +185,11 @@ export async function runEvaluation(
 
   const activeRepository = searchRepository;
   const rewriteEnabled = deps.rewrite ?? true;
+  const rerankEnabled = (deps.rerank ?? true) && deps.reranker !== undefined;
   let activeModelCalls = 0;
   let currentRewriteCalls = 0;
   let currentGenerateCalls = 0;
+  let currentRerankCalls = 0;
   const trackedGenerateModel: LanguageModel = {
     async generate(input) {
       activeModelCalls += 1;
@@ -189,12 +204,22 @@ export async function runEvaluation(
       return deps.languageModel.generate(input);
     },
   };
+  const trackedReranker: Reranker | undefined =
+    rerankEnabled && deps.reranker
+      ? {
+          async rerank(query, passages) {
+            currentRerankCalls += 1;
+            return deps.reranker!.rerank(query, passages);
+          },
+        }
+      : undefined;
   const baseSteps = createRagSteps({
     embedder: deps.embedder,
     getSearchRepository: () => activeRepository,
     languageModel: trackedGenerateModel,
     rewriteModel: trackedRewriteModel,
     rewriteOnMiss: rewriteEnabled,
+    reranker: trackedReranker,
   });
   assertExpectedRagSteps(baseSteps);
   const steps = baseSteps.filter((step) => rewriteEnabled || step.name !== REWRITE_STEP_NAME);
@@ -206,6 +231,7 @@ export async function runEvaluation(
       const callsBefore = activeModelCalls;
       currentRewriteCalls = 0;
       currentGenerateCalls = 0;
+      currentRerankCalls = 0;
       const started = performance.now();
       const ctx = await runPipeline(
         { question: question.question, history: question.history ?? [], session: evalSession },
@@ -298,7 +324,9 @@ export async function runEvaluation(
         modelCalls,
         rewriteModelCalls: currentRewriteCalls,
         generateModelCalls: currentGenerateCalls,
+        rerankModelCalls: currentRerankCalls,
         rewriteLatencyMs: (ctx.timings.rewriteFollowUp ?? 0) + (ctx.informalRewriteMs ?? 0),
+        rerankLatencyMs: (ctx.timings.rerank ?? 0) + (ctx.rerankRetryMs ?? 0),
         totalLatencyMs,
         firstHitRank,
         vectorHitRank: goldHitRank(vectorMatches, question.gold, chunkById),
@@ -327,6 +355,7 @@ export async function runEvaluation(
   const count = results.length;
   const totalRewriteMs = results.reduce((sum, r) => sum + r.rewriteLatencyMs, 0);
   const totalDurationMs = results.reduce((sum, r) => sum + r.totalLatencyMs, 0);
+  const totalRerankMs = results.reduce((sum, r) => sum + r.rerankLatencyMs, 0);
   const rewriteStats: EvalRewriteStats = {
     rewrittenCount: results.filter((r) => r.rewritten).length,
     totalModelCalls: results.reduce((sum, r) => sum + r.modelCalls, 0),
@@ -337,6 +366,11 @@ export async function runEvaluation(
     totalDurationMs,
     avgDurationMs: count === 0 ? 0 : Math.round(totalDurationMs / count),
   };
+  const rerankStats: EvalRerankStats = {
+    rerankCalls: results.reduce((sum, r) => sum + r.rerankModelCalls, 0),
+    totalRerankMs,
+    avgRerankMs: count === 0 ? 0 : Math.round(totalRerankMs / count),
+  };
 
   return {
     chunkCount: chunks.length,
@@ -345,6 +379,8 @@ export async function runEvaluation(
     noAnswerCount: count - metrics.ranking.answerableCount,
     rewriteEnabled,
     rewriteStats,
+    rerankEnabled,
+    rerankStats,
     metrics,
     questions: results,
   };

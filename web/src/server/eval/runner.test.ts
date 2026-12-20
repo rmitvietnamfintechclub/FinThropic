@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fakeWordEmbedder } from "@/server/ai/adapters/fake";
-import type { Embedder, LanguageModel } from "@/server/ai/ports";
+import type { Embedder, LanguageModel, Reranker } from "@/server/ai/ports";
 import { FALLBACK_REPLY, RELEVANCE_THRESHOLD, createRagSteps } from "@/server/modules/chat";
 import {
   checkEvalInputs,
@@ -258,4 +258,59 @@ describe("evaluation runner", () => {
       assertExpectedRagSteps(steps.filter((step) => step.name !== REWRITE_STEP_NAME)),
     ).toThrow(`Expected RAG step "${REWRITE_STEP_NAME}"`);
   });
+
+  it("promotes a specific club email chunk above generic contact templates when rerank is enabled (#466)", async () => {
+    const emailChunks: EvalChunkRow[] = [
+      ...Array.from({ length: 7 }, (_, i) => ({
+        chunkId: `tpl-${i + 1}`,
+        documentName: `template-${i + 1}.docx`,
+        section: "Contact Template",
+        text: "Club email address club contact address club email club email address template blank",
+      })),
+      {
+        chunkId: "handbook-email",
+        documentName: "handbook.pdf",
+        page: 1,
+        text: "The official club email address is fintechclub.sgs@rmit.edu.vn for member inquiries and general questions.",
+      },
+    ];
+    const emailQuestion: EvalQuestionRow[] = [
+      {
+        id: "email-01",
+        question: "What is the club email address?",
+        gold: { documentName: "handbook.pdf", page: 1 },
+        expectedFacts: ["fintechclub.sgs@rmit.edu.vn"],
+      },
+    ];
+    const emailPromotingReranker: Reranker = {
+      async rerank(_query, passages) {
+        return passages.map((passage, index) => ({
+          index,
+          score: passage.includes("fintechclub.sgs@rmit.edu.vn") ? 0.99 : 0.1,
+        }));
+      },
+    };
+
+    const withRerank = await runEvaluation(emailChunks, emailQuestion, {
+      embedder: fakeWordEmbedder,
+      languageModel: extractiveFakeLanguageModel,
+      reranker: emailPromotingReranker,
+      rerank: true,
+    });
+    expect(withRerank.rerankEnabled).toBe(true);
+    expect(withRerank.rerankStats.rerankCalls).toBe(1);
+    expect(withRerank.questions[0]?.rerankModelCalls).toBe(1);
+    expect(withRerank.questions[0]?.firstHitRank).toBe(1);
+    expect(withRerank.questions[0]?.scores.citationValid).toBe(true);
+
+    const withoutRerank = await runEvaluation(emailChunks, emailQuestion, {
+      embedder: fakeWordEmbedder,
+      languageModel: extractiveFakeLanguageModel,
+      reranker: emailPromotingReranker,
+      rerank: false,
+    });
+    expect(withoutRerank.rerankEnabled).toBe(false);
+    expect(withoutRerank.rerankStats.rerankCalls).toBe(0);
+    expect(withoutRerank.questions[0]?.firstHitRank).toBeNull();
+  }, 20_000);
 });

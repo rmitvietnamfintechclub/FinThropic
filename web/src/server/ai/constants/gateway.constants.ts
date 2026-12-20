@@ -48,6 +48,10 @@ export const SEARCH_REWRITE_MODEL: AiModelId = "google:gemini-3.1-flash-lite";
 export const SEARCH_REWRITE_TIMEOUT_MS = 5000;
 export const SEARCH_REWRITE_OUTPUT_TOKENS = 256;
 export const DEFAULT_CHAT_MODEL: AiModelId = "google:gemini-3.5-flash-lite";
+export const RERANK_MODEL: AiModelId = DEFAULT_CHAT_MODEL;
+export const RERANK_CALL_TIMEOUT_MS = 3_000;
+export const RERANK_OUTPUT_TOKENS = 128;
+export const RERANK_SNIPPET_CHARS = 1_200;
 
 /** Matches the vector(768) column. Changing it needs a migration and a re-index. */
 export const EMBEDDING_DIMENSIONS = 768;

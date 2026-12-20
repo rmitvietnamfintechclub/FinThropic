@@ -4,17 +4,19 @@ import {
   expansionEmbedder,
   gatewayLanguageModel,
   gatewayQueryRewriter,
+  gatewayReranker,
 } from "@/server/ai/adapters/gateway";
 import { translateQuestion } from "@/server/ai/adapters/translate";
-import type { Embedder, LanguageModel } from "@/server/ai/ports";
+import type { Embedder, LanguageModel, Reranker } from "@/server/ai/ports";
 import { createSearchRepository, type SearchRepository } from "@/server/modules/documents";
 import { logger } from "@/server/utils/logger";
+import { MERGED_CONTEXT_LIMIT, RERANK_CANDIDATE_LIMIT } from "../constants/chat.constants";
 import { createBilingualSearchStep } from "./steps/bilingualSearch.step";
 import { checkCitationsStep } from "./steps/checkCitations.step";
 import { createEmbedQuestionStep } from "./steps/embedQuestion.step";
 import { createGenerateStep } from "./steps/generate.step";
-import { mergeRrfStep } from "./steps/mergeRrf.step";
-import { rerankStep } from "./steps/rerank.step";
+import { createMergeRrfStep } from "./steps/mergeRrf.step";
+import { createRerankStep } from "./steps/rerank.step";
 import { createRewriteFollowUpStep } from "./steps/rewriteFollowUp.step";
 import { rewriteInformalQuestion } from "./steps/rewriteInformal.step";
 import { createSearchStep } from "./steps/search.step";
@@ -33,6 +35,10 @@ export interface RagPipelineDeps {
   rewriteOnMiss?: boolean;
   /** Optional timeout override in ms for rewrite calls (defaults to `REWRITE_TIMEOUT_MS`). */
   rewriteTimeoutMs?: number;
+  /** Optional reranker (`null`/omitted merges directly to `MERGED_CONTEXT_LIMIT` without reranking). */
+  reranker?: Reranker | null;
+  /** Optional timeout override in ms for rerank calls (defaults to `RERANK_TIMEOUT_MS`). */
+  rerankTimeoutMs?: number;
 }
 
 function searchRepositoryForContext(ctx: RagContext): SearchRepository {
@@ -43,8 +49,15 @@ function searchRepositoryForContext(ctx: RagContext): SearchRepository {
 export function createRagSteps(deps: RagPipelineDeps): RagStep[] {
   const rewriteModel = deps.rewriteModel ?? deps.languageModel;
   const rewriteOnMiss = deps.rewriteOnMiss ?? true;
+  const rerankEnabled = Boolean(deps.reranker);
   const embedQuestionStep = createEmbedQuestionStep(deps.embedder);
   const searchStep = createSearchStep(deps.getSearchRepository);
+  const activeMergeRrfStep = createMergeRrfStep(
+    rerankEnabled ? RERANK_CANDIDATE_LIMIT : MERGED_CONTEXT_LIMIT,
+  );
+  const activeRerankStep = createRerankStep(deps.reranker ?? null, {
+    timeoutMs: deps.rerankTimeoutMs,
+  });
 
   const retryRetrieval = async (
     ctx: RagContext,
@@ -70,9 +83,12 @@ export function createRagSteps(deps: RagPipelineDeps): RagStep[] {
       };
       retried = await embedQuestionStep.run(retried);
       retried = await searchStep.run(retried);
-      retried = await mergeRrfStep.run(retried);
-      retried = await rerankStep.run(retried);
-      return { ctx: retried, rewritten: true };
+      retried = await activeMergeRrfStep.run(retried);
+      const rerankStarted = performance.now();
+      retried = await activeRerankStep.run(retried);
+      const rerankRetryMs =
+        (retried.rerankRetryMs ?? 0) + Math.round(performance.now() - rerankStarted);
+      return { ctx: { ...retried, rerankRetryMs }, rewritten: true };
     } catch (error) {
       logger.warn("chat.rewrite_informal_retry_failed", {
         errorName: error instanceof Error ? error.name : "UnknownError",
@@ -88,8 +104,8 @@ export function createRagSteps(deps: RagPipelineDeps): RagStep[] {
     createRewriteFollowUpStep(rewriteModel, { timeoutMs: deps.rewriteTimeoutMs }),
     embedQuestionStep,
     searchStep,
-    mergeRrfStep,
-    rerankStep,
+    activeMergeRrfStep,
+    activeRerankStep,
     createThresholdStep(
       rewriteOnMiss
         ? async (ctx) => {
@@ -123,6 +139,7 @@ export const defaultSteps: RagStep[] = createRagSteps({
   embedder: gatewayEmbedder,
   getSearchRepository: searchRepositoryForContext,
   languageModel: gatewayLanguageModel,
+  reranker: gatewayReranker,
 });
 
 // This path owns the single rewrite opportunity. Neither legacy retry hook runs here.
@@ -134,8 +151,9 @@ export const bilingualSteps: RagStep[] = [
     rewriter: gatewayQueryRewriter,
     repository: (ctx) => createSearchRepository(ctx.session?.accessToken ?? ""),
     translate: translateQuestion,
+    candidateLimit: RERANK_CANDIDATE_LIMIT,
   }),
-  rerankStep,
+  createRerankStep(gatewayReranker),
   createThresholdStep(),
   createGenerateStep(gatewayLanguageModel),
   checkCitationsStep,

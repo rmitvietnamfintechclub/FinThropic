@@ -4,6 +4,7 @@ import type { BilingualSearchRepository } from "@/server/modules/documents";
 import { logger } from "@/server/utils/logger";
 import {
   KEYWORD_SEARCH_LIMIT,
+  MERGED_CONTEXT_LIMIT,
   REWRITE_TIMEOUT_MS,
   SELECTIVE_REWRITE_COSINE,
   VECTOR_SEARCH_LIMIT,
@@ -26,6 +27,7 @@ export interface BilingualDeps {
   repository: (ctx: RagContext) => BilingualSearchRepository;
   translate: (text: string) => Promise<string>;
   timeoutMs?: number;
+  candidateLimit?: number;
 }
 
 type ExpansionResult =
@@ -142,6 +144,7 @@ export function createBilingualSearchStep(deps: BilingualDeps): RagStep {
       })();
       if (!settledPhase) return { ...ctx, vectorMatches: [], chunks: [] };
       const { original, expResult } = settledPhase;
+      const limit = deps.candidateLimit ?? MERGED_CONTEXT_LIMIT;
 
       if (expResult === null || expResult.outcome === "skipped") {
         logger.info("chat.bilingual_rewrite", {
@@ -169,6 +172,7 @@ export function createBilingualSearchStep(deps: BilingualDeps): RagStep {
               lists.english,
               lists.original,
               "rewritten",
+              limit,
             );
             return {
               ...ctx,
@@ -201,6 +205,7 @@ export function createBilingualSearchStep(deps: BilingualDeps): RagStep {
           lists.english,
           lists.original,
           vi ? "bilingual" : "english",
+          limit,
         );
         return { ...ctx, previousQuestion: previous, chunks, vectorMatches: original };
       } catch {
@@ -208,7 +213,7 @@ export function createBilingualSearchStep(deps: BilingualDeps): RagStep {
         return {
           ...ctx,
           previousQuestion: previous,
-          chunks: fuseSearch(original, [], [], [], "english"),
+          chunks: fuseSearch(original, [], [], [], "english", limit),
           vectorMatches: original,
         };
       }

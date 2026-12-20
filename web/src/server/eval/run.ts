@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import type { Embedder, LanguageModel } from "@/server/ai/ports";
+import type { Embedder, LanguageModel, Reranker } from "@/server/ai/ports";
 import { getEnv, type Env } from "@/server/config/env";
 import { PROMPT_VERSION } from "@/server/modules/chat";
 import { evaluateCitationSupport, type JudgeSentenceInput } from "./citationSupport";
@@ -79,24 +79,29 @@ interface ModeAdapters {
   embeddingModel: string;
   chatModel: string;
   languageModel: LanguageModel;
+  reranker: Reranker;
 }
 
 const MODES = new Map<string, () => Promise<ModeAdapters>>([
   [
     "fake",
-    async () => ({
-      embedder: (await import("@/server/ai/adapters/fake")).fakeWordEmbedder,
-      embeddingModel: "fake-word-hash-v1",
-      chatModel: "fake-extractive-v1",
-      languageModel: extractiveFakeLanguageModel,
-    }),
+    async () => {
+      const { fakeWordEmbedder, fakeReranker } = await import("@/server/ai/adapters/fake");
+      return {
+        embedder: fakeWordEmbedder,
+        embeddingModel: "fake-word-hash-v1",
+        chatModel: "fake-extractive-v1",
+        languageModel: extractiveFakeLanguageModel,
+        reranker: fakeReranker,
+      };
+    },
   ],
   [
     "gateway",
     async () => {
       const env = getEnv();
       assertGatewayEvalConfig(env);
-      const { gatewayEmbedder, gatewayLanguageModel, embeddingModelInfo } =
+      const { gatewayEmbedder, gatewayLanguageModel, gatewayReranker, embeddingModelInfo } =
         await import("@/server/ai/adapters/gateway");
       const { model, dimensions } = embeddingModelInfo();
       return {
@@ -104,6 +109,7 @@ const MODES = new Map<string, () => Promise<ModeAdapters>>([
         embeddingModel: `${model}@${dimensions}`,
         chatModel: env.AI_CHAT_MODEL,
         languageModel: gatewayLanguageModel,
+        reranker: gatewayReranker,
       };
     },
   ],
@@ -131,6 +137,7 @@ export function formatEvalTerminalReport(summary: EvalRunSummary, header: string
     `  MRR                ${metrics.ranking.mrr.toFixed(3)}`,
     `  KW zero-result     ${metrics.keywordZeroResultRate.zeroCount}/${metrics.keywordZeroResultRate.total} (${pct(metrics.keywordZeroResultRate.rate)})`,
     `  Rewrite            ${summary.rewriteEnabled ? "on" : "off"} (${summary.rewriteStats.rewrittenCount}/${summary.questionCount} rewritten, ${summary.rewriteStats.totalModelCalls} model calls: ${summary.rewriteStats.rewriteModelCalls} rewrite + ${summary.rewriteStats.generateModelCalls} generate, avg rewrite ${summary.rewriteStats.avgRewriteMs} ms, avg total ${summary.rewriteStats.avgDurationMs} ms)`,
+    `  Rerank             ${summary.rerankEnabled ? "on" : "off"} (${summary.rerankStats.rerankCalls} calls, avg rerank ${summary.rerankStats.avgRerankMs} ms)`,
     `  Supported share    ${metrics.faithfulness.supportedShare === null ? "pending review (eval:rescore --support-labels)" : `${metrics.faithfulness.supportedSentences}/${metrics.faithfulness.totalCitedSentences} (${pct(metrics.faithfulness.supportedShare)})`}`,
     "",
     "Per question (IDs and numbers only)",
@@ -170,6 +177,7 @@ async function main(): Promise<number> {
       cache: { type: "string", default: resolve(PRIVATE_DIR, "embedding-cache.json") },
       "no-cache": { type: "boolean", default: false },
       "no-rewrite": { type: "boolean", default: false },
+      "no-rerank": { type: "boolean", default: false },
       "judge-support": { type: "boolean", default: false },
     },
   });
@@ -207,10 +215,13 @@ async function main(): Promise<number> {
   const embedder = cachedEmbedder(adapters.embedder, adapters.embeddingModel, cache);
 
   const rewriteEnabled = !values["no-rewrite"];
+  const rerankEnabled = !values["no-rerank"];
   const summary = await runEvaluation(chunks, questions, {
     embedder,
     languageModel: adapters.languageModel,
+    reranker: adapters.reranker,
     rewrite: rewriteEnabled,
+    rerank: rerankEnabled,
   });
 
   // Judge results stay isolated in `citationSupportJudge` so automatic verdicts never overwrite

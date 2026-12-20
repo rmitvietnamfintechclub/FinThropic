@@ -18,6 +18,7 @@ function context(fields: Partial<RagContext>): RagContext {
 function fakeConversations() {
   return {
     assertOwn: vi.fn<ConversationRepository["assertOwn"]>().mockResolvedValue(undefined),
+    recentHistory: vi.fn<ConversationRepository["recentHistory"]>().mockResolvedValue([]),
     saveTurn: vi.fn<ConversationRepository["saveTurn"]>().mockResolvedValue(CONVERSATION_ID),
   };
 }
@@ -212,25 +213,43 @@ describe("conversationTitle", () => {
   });
 });
 
-it("reads only the owned previous question before a bilingual follow-up", async () => {
-  const { run, conversations } = serviceReturning(
-    context({ outcome: "answered", answer: "Monday." }),
+it("loads the last REWRITE_HISTORY_TURNS turns with answers on follow-up questions after assertOwn (#147)", async () => {
+  const firstTwoTurns = [
+    { role: "user" as const, text: "CFA Learning Hub là gì?" },
+    { role: "assistant" as const, text: "Chương trình đào tạo tài chính của CLB [1]." },
+    { role: "user" as const, text: "Có bao nhiêu buổi?" },
+    { role: "assistant" as const, text: "Gồm 6 buổi vào cuối tuần [1]." },
+  ];
+  const { run, conversations, service } = serviceReturning(
+    context({ outcome: "answered", answer: "Chi tiết từng buổi [1]." }),
   );
-  const previous = vi.fn().mockResolvedValue("When is the workshop?");
-  const service = new DefaultChatService(run, conversations, previous);
+  conversations.recentHistory.mockResolvedValue(firstTwoTurns);
   const input = {
-    question: "Where?",
+    question: "là sao",
     session: MEMBER_SESSION,
     conversationId: CONVERSATION_ID,
     requestId: REQUEST_ID,
   };
   await service.ask(input);
-  expect(previous).toHaveBeenCalledWith(CONVERSATION_ID, MEMBER_SESSION.accessToken);
-  expect(run).toHaveBeenCalledWith(
-    expect.objectContaining({ history: [{ role: "user", text: "When is the workshop?" }] }),
+  expect(conversations.assertOwn).toHaveBeenCalledWith(CONVERSATION_ID, MEMBER_SESSION.accessToken);
+  expect(conversations.recentHistory).toHaveBeenCalledWith(
+    CONVERSATION_ID,
+    MEMBER_SESSION.accessToken,
+    3,
   );
+  expect(run).toHaveBeenCalledWith(expect.objectContaining({ history: firstTwoTurns }));
+
+  await service.askStream(input, { onDelta: () => {} });
+  expect(run).toHaveBeenCalledTimes(2);
+  expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ history: firstTwoTurns }));
+
+  conversations.recentHistory.mockRejectedValueOnce(new Error("messages history read failed"));
+  await expect(service.ask(input)).rejects.toThrow("messages history read failed");
+  expect(run).toHaveBeenCalledTimes(2);
+  expect(conversations.saveTurn).toHaveBeenCalledTimes(2);
+
   conversations.assertOwn.mockRejectedValue(new ConversationNotFoundError());
   await expect(service.ask(input)).rejects.toBeInstanceOf(ConversationNotFoundError);
-  expect(previous).toHaveBeenCalledTimes(1);
-  expect(run).toHaveBeenCalledTimes(1);
+  expect(conversations.recentHistory).toHaveBeenCalledTimes(3);
+  expect(run).toHaveBeenCalledTimes(2);
 });

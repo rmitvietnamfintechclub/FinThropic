@@ -83,13 +83,16 @@ flowchart LR
   end
   subgraph Answering["chat/rag TypeScript, every question"]
     direction LR
-    a1[session] --> a2[rewrite follow-up] --> a3[embed question] --> a4[search] --> a5[merge RRF] --> a6[rerank] --> a7[threshold] --> a8[generate] --> a9[check citations] --> a10[stream]
+    a1[session] -->|default| b[bilingual search and weighted RRF] --> a6[rerank]
+    a1 -->|hybrid| a2[rewrite follow-up] --> a3[embed question] --> a4[search] --> a5[merge RRF] --> a6
+    a6 --> a7[threshold] --> a8[generate] --> a9[check citations] --> a10[stream]
   end
   p5 --> T[("chunks table")]
   T --> a4
+  T --> b
 ```
 
-Rerank is optional. Nothing relevant means the fallback reply and no model call.
+Chat defaults to [bilingual retrieval](adr/0040-bilingual-retrieval.md). Set `CHAT_BILINGUAL_SEARCH=false` for hybrid retrieval. Both paths [rerank](adr/0041-rerank.md) eligible candidates and fall back to fused order on reranker failure. If no vector meets the relevance threshold after retrieval and any retry, chat skips answer generation.
 
 ## Supabase clients
 

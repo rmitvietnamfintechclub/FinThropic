@@ -38,3 +38,7 @@ Keep Option 2: retain the existing `simple` + `fts_unaccent` schema and `search_
 - **Two concrete SQL follow-ups identified (separate PBI-020 / post-deduplication work):**
   1. Re-evaluate `ts_rank_cd(c.fts_unaccent, keywords, 33)` and `ts_rank(c.fts_unaccent, keywords, 32)` after deduplicating redundant `.docx` rulebook copies (ADR `0019`), since `ts_rank(..., 32)` gains `+40.0` to `+45.0 pp` `Recall@5` on Vietnamese-to-Vietnamese retrieval (`95.0%` vs `55.0% / 50.0%`).
   2. Expand `search_stop_words()` in a dedicated migration to cover high-frequency accented Vietnamese words whose unaccented forms collide with English stop words (notably `"thể"` -> `"the"`, `"ít"` -> `"it"`, and `"ở"` -> `"o"`), and re-verify on the `20` hold-out questions before pilot.
+
+## Follow-up on 21 December 2026
+
+The [post-deduplication comparison for #302](../../eval/benchmarks/keyword-ranking.md) keeps `ts_rank_cd(..., 0)` for hybrid search. It found a top-five match for 29/40 tuning questions. Each of the four alternatives lost one to five hits after fusion, so none met the hybrid recall and MRR criteria. No SQL migration is needed. The additional 20 review questions do not establish an independent hold-out result. [Bilingual chat](0040-bilingual-retrieval.md) uses a separate BM25 function.

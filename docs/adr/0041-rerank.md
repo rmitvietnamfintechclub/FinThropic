@@ -29,4 +29,4 @@ Live measurements on the 5,374-chunk corpus (`AI_CHAT_MODEL=google:gemini-3.5-fl
 
 - **Easier:** Queries whose factual answer sits among generic templates or beyond rank 20 in dense vector results now reach the generator's 6-chunk prompt accurately, while malformed JSON, provider outages, or timeouts above 3,000 ms degrade safely to RRF top 6.
 - **Harder / Trade-offs:** Adds ~550 to 680 ms mean latency and ~\$0.0017 per above-threshold query with more than 6 candidates. Production rollout remains paired with monitoring rerank fallback rate (`chat.rerank_fallback`) and end-to-end duration.
-- **Check later:** Project Leader approval of this ADR, and follow-up validation once `CHAT_BILINGUAL_SEARCH` is evaluated together with rerank.
+- **Check later:** Project Leader approval and independent validation of the [combined bilingual and rerank results](../../eval/benchmarks/keyword-ranking.md).

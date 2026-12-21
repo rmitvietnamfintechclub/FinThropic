@@ -51,7 +51,7 @@ const schema = z
     OPUS_MT_TOKEN: optionalString(z.string().min(1)),
     CHAT_BILINGUAL_SEARCH: z
       .enum(["true", "false"])
-      .optional()
+      .default("true")
       .transform((v) => v === "true"),
     // Feature flag for POST /api/chat while it has no sign-in (PBI-004.5 until PBI-017 and PBI-018).
     // Off unless set to "true", so production stays closed by default. Anything else fails at start-up.

@@ -189,9 +189,16 @@ describe("readEnv", () => {
   });
 });
 
-it("requires explicit bilingual opt-in and paired HTTPS translator credentials", () => {
-  expect(readEnv(valid).CHAT_BILINGUAL_SEARCH).toBe(false);
+it("defaults to bilingual search and respects an explicit rollback", () => {
+  expect(readEnv(valid).CHAT_BILINGUAL_SEARCH).toBe(true);
   expect(readEnv({ ...valid, CHAT_BILINGUAL_SEARCH: "true" }).CHAT_BILINGUAL_SEARCH).toBe(true);
+  expect(readEnv({ ...valid, CHAT_BILINGUAL_SEARCH: "false" }).CHAT_BILINGUAL_SEARCH).toBe(false);
+  expect(() => readEnv({ ...valid, CHAT_BILINGUAL_SEARCH: "yes" })).toThrow(
+    "CHAT_BILINGUAL_SEARCH",
+  );
+});
+
+it("requires paired HTTPS translator credentials", () => {
   expect(() => readEnv({ ...valid, OPUS_MT_URL: "https://example.test" })).toThrow("OPUS_MT_URL");
   expect(() =>
     readEnv({ ...valid, OPUS_MT_URL: "http://example.test", OPUS_MT_TOKEN: "fake" }),

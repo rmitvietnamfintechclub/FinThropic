@@ -20,6 +20,18 @@ function reply(first: object) {
   return fetchMock;
 }
 
+/** Opens the menu of the "Sample question" row and picks one action. Gives back the menu button. */
+async function choose(
+  action: "Rename" | "Delete",
+  list: Pick<typeof screen, "findByRole"> = screen,
+) {
+  const button = await list.findByRole("button", { name: "Actions for Sample question" });
+  button.focus();
+  fireEvent.click(button);
+  fireEvent.click(await screen.findByRole("menuitem", { name: action }));
+  return button;
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -50,9 +62,7 @@ describe("ChatHistory", () => {
   it("deletes only after the delete is confirmed", async () => {
     const fetchMock = reply(ONE);
     render(<ChatHistory />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Delete conversation: Sample question" }),
-    );
+    await choose("Delete");
     const dialog = await screen.findByRole("dialog");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
@@ -81,9 +91,7 @@ describe("ChatHistory drawer on a phone or tablet", () => {
     render(<ChatHistory />);
     act(() => useChatStore.getState().setHistoryOpen(true));
     const drawer = await screen.findByRole("dialog", { name: "Chat history" });
-    fireEvent.click(
-      await within(drawer).findByRole("button", { name: "Delete conversation: Sample question" }),
-    );
+    await choose("Delete", within(drawer));
     const question = await screen.findByRole("dialog", { name: "Delete conversation?" });
     fireEvent.click(within(question).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -124,9 +132,7 @@ describe("ChatHistory with an ended session", () => {
       ),
     );
     render(<ChatHistory />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Delete conversation: Sample question" }),
-    );
+    await choose("Delete");
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }),
     );
@@ -193,21 +199,19 @@ describe("ChatHistory rename", () => {
   }
   const patches = (fetchMock: ReturnType<typeof serve>) =>
     fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
-  const editButton = () =>
-    screen.findByRole("button", { name: "Rename conversation: Sample question" });
 
-  it("saves the new title with Enter and gives the focus back to the edit button", async () => {
+  it("saves the new title with Enter and gives the focus back to the menu button", async () => {
     const fetchMock = serve();
     render(<ChatHistory />);
-    fireEvent.click(await editButton());
-    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    await choose("Rename");
+    const field = await screen.findByRole("textbox", { name: "Conversation title" });
     expect(field).toHaveValue("Sample question");
     await waitFor(() => expect(field).toHaveFocus());
     fireEvent.change(field, { target: { value: "  Budget notes " } });
     fireEvent.keyDown(field, { key: "Enter" });
 
     const button = await screen.findByRole("button", {
-      name: "Rename conversation: Budget notes",
+      name: "Actions for Budget notes",
     });
     expect(JSON.parse(String(patches(fetchMock)[0][1]?.body))).toEqual({ title: "Budget notes" });
     expect(screen.getByRole("button", { name: /^Budget notes/ })).toBeInTheDocument();
@@ -217,16 +221,16 @@ describe("ChatHistory rename", () => {
   it("cancels with Escape, and sends nothing for an empty or unchanged title", async () => {
     const fetchMock = serve();
     render(<ChatHistory />);
-    fireEvent.click(await editButton());
-    let field = screen.getByRole("textbox", { name: "Conversation title" });
+    await choose("Rename");
+    let field = await screen.findByRole("textbox", { name: "Conversation title" });
     fireEvent.change(field, { target: { value: "Something else" } });
     fireEvent.keyDown(field, { key: "Escape" });
     expect(screen.queryByRole("textbox", { name: "Conversation title" })).toBeNull();
-    await waitFor(() => expect(screen.getByRole("button", { name: /^Rename/ })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Actions for/ })).toHaveFocus());
 
     for (const value of ["   ", "Sample question"]) {
-      fireEvent.click(await editButton());
-      field = screen.getByRole("textbox", { name: "Conversation title" });
+      await choose("Rename");
+      field = await screen.findByRole("textbox", { name: "Conversation title" });
       fireEvent.change(field, { target: { value } });
       fireEvent.keyDown(field, { key: "Enter" });
       await waitFor(() =>
@@ -240,8 +244,8 @@ describe("ChatHistory rename", () => {
   it("wraps a long title inside its outline and saves a pasted line break as a space", async () => {
     const fetchMock = serve();
     render(<ChatHistory />);
-    fireEvent.click(await editButton());
-    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    await choose("Rename");
+    const field = await screen.findByRole("textbox", { name: "Conversation title" });
     // A multi-line field, so a long title wraps instead of scrolling its start out of sight.
     expect(field.tagName).toBe("TEXTAREA");
     // The outline is inside the box, where the scrolling history list cannot clip it.
@@ -255,8 +259,8 @@ describe("ChatHistory rename", () => {
   it("saves when the field is left", async () => {
     const fetchMock = serve();
     render(<ChatHistory />);
-    fireEvent.click(await editButton());
-    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    await choose("Rename");
+    const field = await screen.findByRole("textbox", { name: "Conversation title" });
     fireEvent.change(field, { target: { value: "Left behind" } });
     fireEvent.blur(field);
     await screen.findByRole("button", { name: /^Left behind/ });
@@ -272,95 +276,8 @@ describe("ChatHistory rename", () => {
         <Toaster />
       </>,
     );
-    fireEvent.click(await editButton());
-    const field = screen.getByRole("textbox", { name: "Conversation title" });
-    fireEvent.change(field, { target: { value: "Will fail" } });
-    fireEvent.keyDown(field, { key: "Enter" });
-    await screen.findByText("We could not rename the conversation. Try again.");
-    expect(screen.getByRole("button", { name: /^Sample question/ })).toBeInTheDocument();
-  });
-});
-
-describe("ChatHistory rename", () => {
-  /** The list on GET; on PATCH, the row with the title that was sent, or the given failure. */
-  function serve(failure?: number) {
-    const fetchMock = vi.fn<typeof fetch>(async (_url, init) => {
-      if (init?.method !== "PATCH") return Response.json(ONE);
-      if (failure) return Response.json({ error: "x" }, { status: failure });
-      const { title } = JSON.parse(String(init.body));
-      return Response.json({ id: ID, title, updatedAt: "2026-12-01T00:00:00.000Z" });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
-  }
-  const patches = (fetchMock: ReturnType<typeof serve>) =>
-    fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
-  const editButton = () =>
-    screen.findByRole("button", { name: "Rename conversation: Sample question" });
-
-  it("saves the new title with Enter and gives the focus back to the edit button", async () => {
-    const fetchMock = serve();
-    render(<ChatHistory />);
-    fireEvent.click(await editButton());
-    const field = screen.getByRole("textbox", { name: "Conversation title" });
-    expect(field).toHaveValue("Sample question");
-    await waitFor(() => expect(field).toHaveFocus());
-    fireEvent.change(field, { target: { value: "  Budget notes " } });
-    fireEvent.keyDown(field, { key: "Enter" });
-
-    const button = await screen.findByRole("button", {
-      name: "Rename conversation: Budget notes",
-    });
-    expect(JSON.parse(String(patches(fetchMock)[0][1]?.body))).toEqual({ title: "Budget notes" });
-    expect(screen.getByRole("button", { name: /^Budget notes/ })).toBeInTheDocument();
-    await waitFor(() => expect(button).toHaveFocus());
-  });
-
-  it("cancels with Escape, and sends nothing for an empty or unchanged title", async () => {
-    const fetchMock = serve();
-    render(<ChatHistory />);
-    fireEvent.click(await editButton());
-    let field = screen.getByRole("textbox", { name: "Conversation title" });
-    fireEvent.change(field, { target: { value: "Something else" } });
-    fireEvent.keyDown(field, { key: "Escape" });
-    expect(screen.queryByRole("textbox", { name: "Conversation title" })).toBeNull();
-    await waitFor(() => expect(screen.getByRole("button", { name: /^Rename/ })).toHaveFocus());
-
-    for (const value of ["   ", "Sample question"]) {
-      fireEvent.click(await editButton());
-      field = screen.getByRole("textbox", { name: "Conversation title" });
-      fireEvent.change(field, { target: { value } });
-      fireEvent.keyDown(field, { key: "Enter" });
-      await waitFor(() =>
-        expect(screen.queryByRole("textbox", { name: "Conversation title" })).toBeNull(),
-      );
-    }
-    expect(patches(fetchMock)).toHaveLength(0);
-    expect(screen.getByRole("button", { name: /^Sample question/ })).toBeInTheDocument();
-  });
-
-  it("saves when the field is left", async () => {
-    const fetchMock = serve();
-    render(<ChatHistory />);
-    fireEvent.click(await editButton());
-    const field = screen.getByRole("textbox", { name: "Conversation title" });
-    fireEvent.change(field, { target: { value: "Left behind" } });
-    fireEvent.blur(field);
-    await screen.findByRole("button", { name: /^Left behind/ });
-    expect(patches(fetchMock)).toHaveLength(1);
-  });
-
-  it("keeps the old title and says so when the rename fails", async () => {
-    serve(503);
-    toast.reset();
-    render(
-      <>
-        <ChatHistory />
-        <Toaster />
-      </>,
-    );
-    fireEvent.click(await editButton());
-    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    await choose("Rename");
+    const field = await screen.findByRole("textbox", { name: "Conversation title" });
     fireEvent.change(field, { target: { value: "Will fail" } });
     fireEvent.keyDown(field, { key: "Enter" });
     await screen.findByText("We could not rename the conversation. Try again.");
@@ -374,11 +291,7 @@ describe("ChatHistory focus after the delete question", () => {
 
   async function ask() {
     render(<ChatHistory />);
-    const button = await screen.findByRole("button", {
-      name: "Delete conversation: Sample question",
-    });
-    button.focus();
-    fireEvent.click(button);
+    const button = await choose("Delete");
     return { button, dialog: await screen.findByRole("dialog") };
   }
 
@@ -455,10 +368,8 @@ describe("ChatHistory after a new chat and on server errors", () => {
     );
   }
   const renameTo = async (value: string) => {
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Rename conversation: Sample question" }),
-    );
-    const field = screen.getByRole("textbox", { name: "Conversation title" });
+    await choose("Rename");
+    const field = await screen.findByRole("textbox", { name: "Conversation title" });
     fireEvent.change(field, { target: { value } });
     fireEvent.keyDown(field, { key: "Enter" });
   };
@@ -484,9 +395,7 @@ describe("ChatHistory after a new chat and on server errors", () => {
   it("drops the row when a delete gets 404, and keeps it on another error", async () => {
     failWith(503);
     const ask = async () => {
-      fireEvent.click(
-        await screen.findByRole("button", { name: "Delete conversation: Sample question" }),
-      );
+      await choose("Delete");
       fireEvent.click(
         within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }),
       );

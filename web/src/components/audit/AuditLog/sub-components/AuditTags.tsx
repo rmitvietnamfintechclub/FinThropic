@@ -10,10 +10,10 @@ import {
   UserX,
   type LucideIcon,
 } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { AUDIT_ACTIONS, AUDIT_ROLES, type AuditEventDto } from "@/contracts/audit.dto";
 
-// The tags of the audit log, shared by the cards and by the filters so both look the same.
+// The tags of the audit log cards, and the filter options with the same words.
 
 export const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -37,17 +37,17 @@ const UNKNOWN_ACTION = { icon: CircleDot, colour: "#737373" };
 const TAG =
   "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold";
 
-export function ActionTag({ action, className = "" }: { action: string; className?: string }) {
+export function ActionTag({ action }: { action: string }) {
   const { icon: Icon, colour } = ACTIONS[action] ?? UNKNOWN_ACTION;
   return colour === "gold" ? (
-    <span className={`${TAG} border-transparent bg-brand-gold text-on-gold ${className}`}>
+    <span className={`${TAG} border-transparent bg-brand-gold text-on-gold`}>
       <Icon aria-hidden className="size-3.5" />
       {sentence(action)}
     </span>
   ) : (
     <span
       style={{ "--tag": colour } as CSSProperties}
-      className={`${TAG} [background-color:color-mix(in_srgb,var(--tag)_14%,var(--color-surface))] [border-color:color-mix(in_srgb,var(--tag)_35%,var(--color-surface))] [color:color-mix(in_srgb,var(--tag)_55%,var(--color-ink))] ${className}`}
+      className={`${TAG} [background-color:color-mix(in_srgb,var(--tag)_14%,var(--color-surface))] [border-color:color-mix(in_srgb,var(--tag)_35%,var(--color-surface))] [color:color-mix(in_srgb,var(--tag)_55%,var(--color-ink))]`}
     >
       <Icon aria-hidden className="size-3.5" />
       {sentence(action)}
@@ -68,10 +68,10 @@ const ROLES: Record<RoleKey, { label: string; look: string }> = {
  * The role of whoever acted, kept apart from their name (top right of the card) so a name is not
  * read as a role: Admin is solid ink, EBMB gold, Member outlined, the system dashed.
  */
-export function RoleTag({ role, className = "" }: { role: RoleKey; className?: string }) {
+export function RoleTag({ role }: { role: RoleKey }) {
   const { label, look } = ROLES[role];
   return (
-    <span className={`${TAG} ${look} ${className}`}>
+    <span className={`${TAG} ${look}`}>
       <span className="sr-only">Role: </span>
       {label}
     </span>
@@ -83,55 +83,12 @@ export function roleOf(event: AuditEventDto): RoleKey | null {
   return event.actor === null ? "system" : (event.actorRole ?? null);
 }
 
-/**
- * A row of tags that filter the list. Pressing one picks it, pressing it again goes back to every
- * kind. The picked tag has an ink ring and the others fade back, as in the sidebars. Each button
- * has a 44 px hit area around its tag.
- */
-export function TagFilter({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; tag: (className: string) => ReactNode }[];
-}) {
-  return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-x-1">
-      <span aria-hidden className="mr-2 text-sm font-medium">
-        {label}
-      </span>
-      {options.map((option) => {
-        const picked = value === option.value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={picked}
-            onClick={() => onChange(picked ? "" : option.value)}
-            className={`group inline-flex min-h-11 cursor-pointer items-center rounded-full px-0.5 outline-none transition-opacity duration-200 focus-visible:ring-2 focus-visible:ring-ink motion-reduce:transition-none ${
-              value && !picked ? "opacity-60 hover:opacity-100" : ""
-            }`}
-          >
-            {option.tag(
-              "group-aria-pressed:ring-2 group-aria-pressed:ring-ink group-aria-pressed:ring-offset-2",
-            )}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** The filter options of the action and of the role, each as the tag it has on the cards. */
-export const ACTION_OPTIONS = AUDIT_ACTIONS.map((action) => ({
-  value: action,
-  tag: (className: string) => <ActionTag action={action} className={className} />,
-}));
-export const ROLE_OPTIONS = AUDIT_ROLES.map((role) => ({
-  value: role,
-  tag: (className: string) => <RoleTag role={role} className={className} />,
-}));
+/** The options of the two filters, in the words of the tags. */
+export const ACTION_OPTIONS = [
+  { value: "", label: "Any action" },
+  ...AUDIT_ACTIONS.map((action) => ({ value: action as string, label: sentence(action) })),
+];
+export const ROLE_OPTIONS = [
+  { value: "", label: "Any role" },
+  ...AUDIT_ROLES.map((role) => ({ value: role as string, label: ROLES[role].label })),
+];

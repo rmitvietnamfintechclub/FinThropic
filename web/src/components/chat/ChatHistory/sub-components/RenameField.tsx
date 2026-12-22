@@ -3,7 +3,7 @@ import { CONVERSATION_TITLE_MAX_LENGTH } from "@/contracts/conversations.dto";
 
 /**
  * The title of one row, while it is being edited. Enter saves, Escape cancels, and leaving the
- * field saves. After Enter or Escape the focus goes back to the row's edit button. A long title
+ * field saves. After Enter or Escape the focus goes back to the row's menu button. A long title
  * wraps instead of scrolling sideways, so its start never goes out of sight.
  */
 export function RenameField({
@@ -33,11 +33,11 @@ export function RenameField({
     input.current?.select();
     // The sidebar and the drawer each have a list, so look only in this field's own one.
     const list = input.current?.closest("ul");
-    // The edit button comes back when this field goes, which may be after a save finishes.
+    // The menu button comes back when this field goes, which may be after a save finishes.
     return () => {
       if (!ended.current) return;
       requestAnimationFrame(() =>
-        list?.querySelector<HTMLElement>(`[data-rename="${CSS.escape(id)}"]`)?.focus(),
+        list?.querySelector<HTMLElement>(`[data-row-menu="${CSS.escape(id)}"]`)?.focus(),
       );
     };
   }, [id]);

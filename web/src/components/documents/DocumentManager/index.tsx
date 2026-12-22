@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { DataTable } from "@/common/ui/data/DataTable";
 import { SelectField, TextField } from "@/common/ui/data/Field";
+import { Filters } from "@/common/ui/data/Filters";
 import { ConfirmDialog } from "@/common/ui/data/Modal";
 import { Badge, ListStates, PageHeader, Pager } from "@/common/ui/data/parts";
 import { RowMenu } from "@/common/ui/data/RowMenu";
@@ -52,13 +53,24 @@ export function DocumentManager() {
         </Link>
       </PageHeader>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <TextField
-          label="Search by name"
-          type="search"
-          value={screen.filters.search}
-          onChange={(event) => screen.filter({ search: event.target.value })}
-        />
+      <Filters
+        columns="sm:grid-cols-2 xl:grid-cols-4"
+        active={
+          [
+            screen.filters.status,
+            screen.filters.accessLevel,
+            screen.filters.versions === "all",
+          ].filter(Boolean).length
+        }
+        search={
+          <TextField
+            label="Search by name"
+            type="search"
+            value={screen.filters.search}
+            onChange={(event) => screen.filter({ search: event.target.value })}
+          />
+        }
+      >
         <SelectField
           label="Status"
           value={screen.filters.status}
@@ -89,7 +101,7 @@ export function DocumentManager() {
             { value: "all", label: "Current and archived" },
           ]}
         />
-      </div>
+      </Filters>
 
       <ListStates
         status={status}

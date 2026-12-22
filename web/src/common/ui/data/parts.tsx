@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { LoadingRows } from "@/common/ui/LoadingRows";
 import { SECONDARY_BUTTON } from "./styles";
 
 /** The one h1 of a screen, with what the screen is for and its main action. */
@@ -92,11 +93,13 @@ export function ListStates({
     <div className="flex flex-col gap-3" aria-busy={status === "loading"}>
       {/* On the first load only: a refresh must not move the list. */}
       {total === undefined ? (
-        <p role="status" className="text-sm text-ink-muted">
-          Loading…
-        </p>
-      ) : null}
-      {children}
+        <LoadingRows label="Loading…" className="h-14 rounded-2xl" />
+      ) : (
+        // The fade plays once, when the first reply replaces the grey rows.
+        <div className="flex flex-col gap-3 duration-200 motion-safe:animate-in motion-safe:fade-in">
+          {children}
+        </div>
+      )}
     </div>
   );
 }

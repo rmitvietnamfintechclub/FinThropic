@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/common/ui/LoadingRows";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ActiveMarker, SIDEBAR_MOTION, sidebarRowTone } from "@/common/ui/sidebar/ActiveMarker";
 import { useActiveMarker } from "@/common/ui/sidebar/useActiveMarker";
@@ -46,9 +47,7 @@ export function HistoryList({ history }: { history: ReturnType<typeof useChatHis
 
       <div className="min-h-0 flex-1 overflow-y-auto [@media(max-height:35rem)]:flex-none [@media(max-height:35rem)]:overflow-visible">
         {history.status === "loading" ? (
-          <p role="status" className="p-2 text-sm text-ink-muted">
-            Loading your conversations…
-          </p>
+          <LoadingRows label="Loading your conversations…" className="h-11 rounded-xl" />
         ) : null}
         {history.status === "failed" ? (
           <div className="flex flex-col items-start gap-2 p-2 text-sm">

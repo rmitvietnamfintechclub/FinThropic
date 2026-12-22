@@ -65,6 +65,7 @@ export function RosterImport() {
     <section className="flex flex-col gap-5">
       <Link
         href="/admin/accounts"
+        transitionTypes={["nav-back"]}
         className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-medium underline underline-offset-4"
       >
         <ArrowLeft aria-hidden className="size-4" />

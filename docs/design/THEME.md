@@ -144,6 +144,8 @@ Style: **clean and minimal**.
 - **Motion in the product (chat, admin):** 150 to 200 ms, only to show what changed.
   - Dialogs and menus fade and grow from 96% in 150 ms, drawers slide in from their edge in 200 ms, and both go back the same way: the classes `motion-backdrop`, `motion-pop`, `motion-drawer-left` and `motion-drawer-right` in `globals.css`. The dialog keeps its last content while it closes (`common/ui/WhileOpen`).
   - The buttons of the admin screens shrink to 97% while pressed.
+  - Lists: grey rows on the first load (`common/ui/LoadingRows`), then the content fades in, 200 ms. A refresh does not move.
+  - Admin pages: the new content fades in, 200 ms (`common/ui/PageTransition`); into and out of the roster import it also slides 16 px. The sidebar stays still. The browser's Back button does not animate (React skips it so that scrolling is restored).
 - **Motion on the welcome page:**
   - The logo intro plays first; reveals start when it ends.
   - Blocks: fade and 16 to 48 px slide, 800 ms, `cubic-bezier(0.16, 1, 0.3, 1)`, once, on scrolling into view.

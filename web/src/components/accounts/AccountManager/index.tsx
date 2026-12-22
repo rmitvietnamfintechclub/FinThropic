@@ -34,7 +34,11 @@ export function AccountManager() {
   return (
     <section className="flex flex-col gap-5">
       <PageHeader title="Accounts">
-        <Link href="/admin/accounts/import" className={SECONDARY_BUTTON}>
+        <Link
+          href="/admin/accounts/import"
+          transitionTypes={["nav-forward"]}
+          className={SECONDARY_BUTTON}
+        >
           <FileUp aria-hidden className="size-4" />
           Import roster
         </Link>

@@ -1,11 +1,12 @@
 "use client";
 
-import { TextField } from "@/common/ui/data/Field";
+import { SelectField, TextField } from "@/common/ui/data/Field";
+import { Filters } from "@/common/ui/data/Filters";
 import { ListStates, PageHeader, Pager } from "@/common/ui/data/parts";
 import { SECONDARY_BUTTON } from "@/common/ui/data/styles";
 import { useAuditLog } from "./hooks/useAuditLog.hook";
 import { AuditLineList } from "./sub-components/AuditLineList";
-import { ACTION_OPTIONS, ROLE_OPTIONS, TagFilter } from "./sub-components/AuditTags";
+import { ACTION_OPTIONS, ROLE_OPTIONS } from "./sub-components/AuditTags";
 
 const BAD_RANGE = "“To” is before “From”, so it is not applied.";
 
@@ -14,47 +15,51 @@ const BAD_RANGE = "“To” is before “From”, so it is not applied.";
 // line list grouped by day (React Bits Line Sidebar style), not a table.
 export function AuditLog() {
   const screen = useAuditLog();
+  const { filters } = screen;
   const { data, status, reload } = screen.list;
 
   return (
     <section className="flex flex-col gap-5">
       <PageHeader title="Audit log" />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <TextField
-          label="Who"
-          type="search"
-          value={screen.filters.actor}
-          onChange={(event) => screen.filter({ actor: event.target.value })}
+      <Filters
+        columns="sm:grid-cols-3 xl:grid-cols-5"
+        active={[filters.action, filters.role, filters.from, filters.to].filter(Boolean).length}
+        search={
+          <TextField
+            label="Who"
+            type="search"
+            value={filters.actor}
+            onChange={(event) => screen.filter({ actor: event.target.value })}
+          />
+        }
+      >
+        <SelectField
+          label="Action"
+          value={filters.action}
+          onChange={(action) => screen.filter({ action })}
+          options={ACTION_OPTIONS}
+        />
+        <SelectField
+          label="Role"
+          value={filters.role}
+          onChange={(role) => screen.filter({ role })}
+          options={ROLE_OPTIONS}
         />
         <TextField
           label="From"
           type="date"
-          value={screen.filters.from}
+          value={filters.from}
           onChange={(event) => screen.filter({ from: event.target.value })}
         />
         <TextField
           label="To"
           type="date"
           error={screen.badRange ? BAD_RANGE : undefined}
-          value={screen.filters.to}
+          value={filters.to}
           onChange={(event) => screen.filter({ to: event.target.value })}
         />
-      </div>
-      <div className="flex flex-col">
-        <TagFilter
-          label="Action"
-          value={screen.filters.action}
-          onChange={(action) => screen.filter({ action })}
-          options={ACTION_OPTIONS}
-        />
-        <TagFilter
-          label="Role"
-          value={screen.filters.role}
-          onChange={(role) => screen.filter({ role })}
-          options={ROLE_OPTIONS}
-        />
-      </div>
+      </Filters>
       {screen.badRange ? (
         <p role="alert" className="text-sm text-danger">
           {BAD_RANGE}

@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { DataTable } from "@/common/ui/data/DataTable";
 import { SelectField, TextField } from "@/common/ui/data/Field";
+import { Filters } from "@/common/ui/data/Filters";
 import { formatDateTime } from "@/common/ui/data/format";
 import { ConfirmDialog, Modal } from "@/common/ui/data/Modal";
 import { Badge, ListStates, PageHeader, Pager } from "@/common/ui/data/parts";
@@ -48,13 +49,18 @@ export function AccountManager() {
         </button>
       </PageHeader>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <TextField
-          label="Search by name or email"
-          type="search"
-          value={screen.filters.search}
-          onChange={(event) => screen.filter({ search: event.target.value })}
-        />
+      <Filters
+        columns="sm:grid-cols-3"
+        active={[screen.filters.role, screen.filters.status].filter(Boolean).length}
+        search={
+          <TextField
+            label="Search by name or email"
+            type="search"
+            value={screen.filters.search}
+            onChange={(event) => screen.filter({ search: event.target.value })}
+          />
+        }
+      >
         <SelectField
           label="Role"
           value={screen.filters.role}
@@ -71,7 +77,7 @@ export function AccountManager() {
             { value: "deactivated", label: "Deactivated" },
           ]}
         />
-      </div>
+      </Filters>
 
       <ListStates
         status={status}

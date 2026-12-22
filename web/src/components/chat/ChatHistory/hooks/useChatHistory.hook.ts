@@ -26,8 +26,8 @@ export function useChatHistory() {
   /** The conversation whose title is being edited, and whether the new one is being saved. */
   const [editingId, setEditingId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
-  /** The button that asked to delete. */
-  const asker = useRef<HTMLElement | null>(null);
+  /** The conversation the delete question was last about. */
+  const asked = useRef("");
   const [attempt, setAttempt] = useState(0);
   const version = useChatStore((state) => state.historyVersion);
   const activeId = useChatStore((state) => state.activeId);
@@ -138,19 +138,23 @@ export function useChatHistory() {
     toDelete,
     deleting,
     askDelete(conversation: ConversationSummaryDto) {
-      asker.current = document.activeElement as HTMLElement | null;
+      asked.current = conversation.id;
       setToDelete(conversation);
     },
     /**
-     * Where the focus goes when the question closes: back to the button that asked. A deleted
+     * Where the focus goes when the question closes: back to the menu button of the row. A deleted
      * row takes that button with it, so then to "New chat" of the same list. Left to itself, the
      * dialog would pick a button behind the history drawer.
      */
     focusAfterDelete(): HTMLElement | true {
-      const button = asker.current;
-      if (button?.isConnected) return button;
-      const lists = [...document.querySelectorAll<HTMLElement>("[data-new-chat]")];
-      return lists.findLast((item) => item.checkVisibility?.() ?? true) ?? true;
+      // The sidebar and the drawer each have a list, so take the one on screen.
+      const shown = (selector: string) =>
+        [...document.querySelectorAll<HTMLElement>(selector)].findLast(
+          (item) => item.checkVisibility?.() ?? true,
+        );
+      return (
+        shown(`[data-row-menu="${CSS.escape(asked.current)}"]`) ?? shown("[data-new-chat]") ?? true
+      );
     },
     cancelDelete: () => setToDelete(null),
     editingId,

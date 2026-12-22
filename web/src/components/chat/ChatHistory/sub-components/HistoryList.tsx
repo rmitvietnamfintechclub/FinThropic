@@ -1,3 +1,4 @@
+import { RowMenu } from "@/common/ui/data/RowMenu";
 import { LoadingRows } from "@/common/ui/LoadingRows";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ActiveMarker, SIDEBAR_MOTION, sidebarRowTone } from "@/common/ui/sidebar/ActiveMarker";
@@ -6,6 +7,13 @@ import type { useChatHistory } from "../hooks/useChatHistory.hook";
 import { RenameField } from "./RenameField";
 
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-ink";
+
+// With a mouse, the row's menu button shows while the row is pointed at, holds the keyboard focus or
+// has its menu open, and the title has the whole width the rest of the time. Touch always shows it.
+const MENU_AT_REST =
+  "[@media(hover:hover)]:group-not-[:hover,:has(:focus-visible,[data-popup-open])]/row:opacity-0";
+const TITLE_AT_REST =
+  "[@media(hover:hover)]:group-not-[:hover,:has(:focus-visible,[data-popup-open])]/row:pr-3";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -81,7 +89,7 @@ export function HistoryList({ history }: { history: ReturnType<typeof useChatHis
                   data-active={active || undefined}
                   // Focusable from code only: RenameField parks the focus here for a moment.
                   tabIndex={-1}
-                  className={`relative flex items-center gap-1 rounded-xl outline-none transition-[color,background-color,opacity] ${SIDEBAR_MOTION} ${sidebarRowTone(active, dim)}`}
+                  className={`group/row relative flex items-center gap-1 rounded-xl outline-none transition-[color,background-color,opacity] ${SIDEBAR_MOTION} ${sidebarRowTone(active, dim)}`}
                 >
                   {history.editingId === item.id ? (
                     <RenameField
@@ -98,7 +106,7 @@ export function HistoryList({ history }: { history: ReturnType<typeof useChatHis
                         type="button"
                         onClick={() => history.show(item.id)}
                         aria-current={active ? "page" : undefined}
-                        className={`min-h-11 min-w-0 flex-1 cursor-pointer rounded-xl px-3 py-2 text-left ${FOCUS}`}
+                        className={`min-h-11 min-w-0 flex-1 cursor-pointer rounded-xl py-2 pr-12 pl-3 text-left ${TITLE_AT_REST} ${FOCUS}`}
                       >
                         <span
                           className={`block truncate text-sm ${active ? "font-semibold" : "font-medium"}`}
@@ -109,23 +117,24 @@ export function HistoryList({ history }: { history: ReturnType<typeof useChatHis
                           {dateFormat.format(new Date(item.updatedAt))}
                         </span>
                       </button>
-                      <button
-                        type="button"
-                        data-rename={item.id}
-                        onClick={() => history.startRename(item)}
-                        aria-label={`Rename conversation: ${item.title}`}
-                        className={`inline-grid size-11 flex-none cursor-pointer place-items-center rounded-full hover:bg-black/5 ${FOCUS}`}
-                      >
-                        <Pencil aria-hidden className="size-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => history.askDelete(item)}
-                        aria-label={`Delete conversation: ${item.title}`}
-                        className={`mr-1 inline-grid size-11 flex-none cursor-pointer place-items-center rounded-full hover:bg-black/5 ${FOCUS}`}
-                      >
-                        <Trash2 aria-hidden className="size-4" />
-                      </button>
+                      <RowMenu
+                        label={`Actions for ${item.title}`}
+                        data-row-menu={item.id}
+                        className={`absolute top-1/2 right-1 -translate-y-1/2 ${MENU_AT_REST}`}
+                        actions={[
+                          {
+                            label: "Rename",
+                            icon: Pencil,
+                            onSelect: () => history.startRename(item),
+                          },
+                          {
+                            label: "Delete",
+                            icon: Trash2,
+                            danger: true,
+                            onSelect: () => history.askDelete(item),
+                          },
+                        ]}
+                      />
                     </>
                   )}
                 </li>

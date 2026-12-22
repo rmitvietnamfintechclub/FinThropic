@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { pageOf, pageQueryShape } from "./paging";
 
-// Admin documents and batch upload. POST /api/documents/batches is built (#128). The other routes are
-// planned in docs/ENDPOINTS.md but not built, and their exact fields are open (#129 to #136); only the
-// local mock serves them.
+// Admin documents and batch upload. POST /api/documents/batches (#128), GET /api/documents (#494) and
+// DELETE /api/documents/:id (#132) are built. The other routes are planned in docs/ENDPOINTS.md but not
+// built, and their exact fields are open (#129, #130, #133); only the local mock serves them.
 
 export const MAX_BATCH_FILES = 20;
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -116,3 +116,4 @@ export type DocumentListDto = z.infer<typeof documentListDtoSchema>;
 export type BatchRequestDto = z.infer<typeof batchRequestDtoSchema>;
 export type BatchCreatedDto = z.infer<typeof batchCreatedDtoSchema>;
 export type BatchStatusDto = z.infer<typeof batchStatusDtoSchema>;
+export type DocumentQueryDto = z.infer<typeof documentQueryDtoSchema>;

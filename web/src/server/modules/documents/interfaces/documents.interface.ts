@@ -1,5 +1,5 @@
 import "server-only";
-import type { BatchRequestDto } from "@/contracts/documents.dto";
+import type { BatchRequestDto, DocumentQueryDto } from "@/contracts/documents.dto";
 import type { Session } from "@/server/modules/auth";
 
 export type AccessLevel = "member" | "ebmb";
@@ -203,4 +203,40 @@ export interface DocumentRemovalRepository {
 export interface DocumentRemovalService {
   /** False when there is no such document. */
   remove(adminId: string, documentId: string): Promise<boolean>;
+}
+
+// List documents for the Admin (#494) ------------------------------------------------------------
+
+/** A document as the Admin list shows it. Text columns stay plain until the DTO checks them. */
+export interface ListedDocument {
+  id: string;
+  name: string;
+  fileType: string;
+  accessLevel: string;
+  status: string;
+  /** The owner's name. */
+  owner: string;
+  error: string | null;
+  createdAt: string;
+  academicYear: string | null;
+  effectiveDate: string | null;
+  isCurrent: boolean;
+  supersedes: { id: string; name: string } | null;
+}
+
+/** Admin client: reached only from an Admin's request. */
+export interface DocumentListRepository {
+  /** One page of the documents that match, newest first, and how many match in all. */
+  list(query: DocumentQueryDto): Promise<{ items: ListedDocument[]; total: number }>;
+}
+
+export interface DocumentPage {
+  items: ListedDocument[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface DocumentListService {
+  list(query: DocumentQueryDto): Promise<DocumentPage>;
 }

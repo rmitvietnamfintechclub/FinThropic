@@ -23,10 +23,12 @@ vi.mock("@/server/modules/accounts", () => ({
 }));
 vi.mock("@/server/modules/documents", () => ({
   uploadController: { createBatch: record("documents.createBatch") },
+  documentListController: { list: record("documents.list") },
 }));
 
 const audit = await import("@/app/api/audit/route");
 const users = await import("@/app/api/users/route");
+const documents = await import("@/app/api/documents/route");
 const batches = await import("@/app/api/documents/batches/route");
 const consent = await import("@/app/api/consent/route");
 const account = await import("@/app/api/account/route");
@@ -63,6 +65,13 @@ const cases: Case[] = [
     url: "/api/users",
     method: "POST",
     body: { name: "A", email: "s1234567@rmit.edu.vn", role: "member", semester: "2026C" },
+    allowed: ["admin"],
+  },
+  {
+    name: "GET /api/documents",
+    route: documents.GET,
+    url: "/api/documents",
+    method: "GET",
     allowed: ["admin"],
   },
   {

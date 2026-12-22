@@ -37,7 +37,7 @@ export function UploadBatch() {
           }
           disabled={!editable}
           value={batch.accessLevel}
-          onChange={(event) => batch.setAccessLevel(event.target.value as AccessLevelDto)}
+          onChange={(value) => batch.setAccessLevel(value as AccessLevelDto)}
           options={[
             { value: "ebmb", label: "EBMB" },
             { value: "member", label: "Member" },

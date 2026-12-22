@@ -334,6 +334,8 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 
 **Form fields:** 48 px high, white, control border, 16 px text, ink focus outline; errors in the error colour under the field.
 
+**Drop-down lists:** `Select` in `common/ui/data`, never the browser's own list. The closed field looks like the text fields, with a 16 px arrow inside the padding that turns when the list opens. The open list looks like the row menu, is as wide as its field, and marks the chosen option with a tick.
+
 ## Chat
 
 - **White:** the page, the answers, the panels and the question box.

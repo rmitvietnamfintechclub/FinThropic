@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import { formatBytes } from "@/common/ui/data/format";
 import { Badge } from "@/common/ui/data/parts";
-import { CONTROL, SECONDARY_BUTTON } from "@/common/ui/data/styles";
+import { Select } from "@/common/ui/data/Select";
+import { SECONDARY_BUTTON } from "@/common/ui/data/styles";
 import type { DocumentDto } from "@/contracts/documents.dto";
 import type { UploadRow } from "../hooks/useUploadBatch.hook";
 
@@ -84,22 +85,20 @@ export function UploadRowView({
         <p className={`text-sm ${bad ? "text-danger" : "text-ink-muted"}`}>{row.reason}</p>
       ) : null}
       {editable && row.state === "queued" && replaceable.length > 0 ? (
-        <label className="flex flex-col gap-1 text-xs text-ink-muted sm:flex-row sm:items-center sm:gap-3">
+        <div className="flex flex-col gap-1 text-xs text-ink-muted sm:flex-row sm:items-center sm:gap-3">
           Replaces an older version
-          <select
-            className={`${CONTROL} sm:max-w-sm`}
-            value={row.supersedesId}
-            onChange={(event) => onReplace(event.target.value)}
-            aria-label={`Older version that ${row.file.name} replaces`}
-          >
-            <option value="">Nothing</option>
-            {replaceable.map((document) => (
-              <option key={document.id} value={document.id}>
-                {document.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          <div className="min-w-0 sm:w-sm">
+            <Select
+              aria-label={`Older version that ${row.file.name} replaces`}
+              value={row.supersedesId}
+              onChange={onReplace}
+              options={[
+                { value: "", label: "Nothing" },
+                ...replaceable.map(({ id, name }) => ({ value: id, label: name })),
+              ]}
+            />
+          </div>
+        </div>
       ) : null}
     </li>
   );

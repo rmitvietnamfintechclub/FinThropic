@@ -123,9 +123,8 @@ export function createChatController(service: ChatService): AuthedHandler {
         },
       );
 
-      runPromise.then(
-        (answer) => {
-          cleanupSignal();
+      runPromise
+        .then((answer) => {
           const dto = toChatAnswerDto(answer, requestId);
           if (!streamStarted) {
             // Fallback replies (threshold miss or model refusal) and non-streaming adapters finish
@@ -135,9 +134,10 @@ export function createChatController(service: ChatService): AuthedHandler {
           }
           enqueueLine(formatNdjsonEvent({ type: "done", answer: dto }));
           closeStream();
-        },
-        (error: unknown) => {
-          cleanupSignal();
+        })
+        // After then, not beside it: an answer that breaks the contract throws above, and must end
+        // the stream too, or the reader waits forever.
+        .catch((error: unknown) => {
           if (!streamStarted) {
             const mapped = errorToResponse(error, requestId);
             if (mapped) {
@@ -148,14 +148,14 @@ export function createChatController(service: ChatService): AuthedHandler {
             return;
           }
           // Mid-stream failure: never send `done` so the client detects a broken stream and offers
-          // Retry, and no half answer was saved (saveTurn runs only after generation completes).
+          // Retry. When generation failed, no half answer was saved (saveTurn runs only after it).
           logger.warn("chat stream interrupted", {
             requestId,
             errorName: error instanceof Error ? error.name : "UnknownError",
           });
           closeStream();
-        },
-      );
+        })
+        .finally(cleanupSignal);
     });
   };
 }

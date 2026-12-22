@@ -573,6 +573,27 @@ describe("POST /api/chat streaming (PBI-028.1 #405)", () => {
     warnSpy.mockRestore();
   });
 
+  it("ends without done when the finished answer breaks the contract, instead of hanging", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const broken = {
+      ...answered,
+      citations: [{ ...answered.citations[0], documentName: 42 as unknown as string }],
+    };
+    const response = await route({
+      ...fakeService(),
+      askStream: async (_input, { onDelta }) => {
+        onDelta("Half an answer ");
+        return broken;
+      },
+    }).handler(post({ question: "What is the fee?" }));
+
+    // Read to the end: this never settled before the fix.
+    await expect(readNdjsonLines(response)).resolves.toEqual([
+      { type: "delta", text: "Half an answer " },
+    ]);
+    warnSpy.mockRestore();
+  });
+
   it("Rules (#404): does not stream the fallback reply (both threshold miss and model refusal)", async () => {
     const thresholdCase = makeStreamingStack(
       async function* () {

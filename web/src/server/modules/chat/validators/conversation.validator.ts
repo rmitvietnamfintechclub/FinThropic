@@ -2,6 +2,8 @@ import { z } from "zod";
 import {
   type ConversationQueryDto,
   conversationQueryDtoSchema,
+  type RatingRequestDto,
+  ratingRequestDtoSchema,
   type RenameConversationRequestDto,
   renameConversationRequestDtoSchema,
 } from "@/contracts/conversations.dto";
@@ -38,4 +40,10 @@ export function readConversationId(request: Request): string {
 export async function readRenameRequest(request: Request): Promise<RenameConversationRequestDto> {
   const body: unknown = await request.json().catch(() => undefined);
   return renameConversationRequestDtoSchema.parse(body);
+}
+
+/** Reads and checks the body of POST /api/ratings: the answer's request id, and "up" or "down". */
+export async function readRatingRequest(request: Request): Promise<RatingRequestDto> {
+  const body: unknown = await request.json().catch(() => undefined);
+  return ratingRequestDtoSchema.parse(body);
 }

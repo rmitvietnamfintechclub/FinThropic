@@ -188,6 +188,18 @@ export class SupabaseConversationRepository
     return toStoredConversation(data);
   }
 
+  async rateOwn(userId: string, answerRequestId: string, rating: 1 | -1): Promise<void> {
+    // The admin client, like saveTurn: a member's token may not write messages (ADR 0036). The user id
+    // is the server-verified session's, and rate_answer changes that person's own answer only.
+    const { data, error } = await this.adminClient().rpc("rate_answer", {
+      p_user_id: userId,
+      p_request_id: answerRequestId,
+      p_rating: rating,
+    });
+    if (error) throw new Error(`rate_answer failed: ${error.message}`);
+    if (!data) throw new ConversationNotFoundError();
+  }
+
   async deleteOwn(conversationId: string, accessToken: string): Promise<void> {
     // Its messages go with it (on delete cascade).
     const { data, error } = await this.userClient(accessToken)

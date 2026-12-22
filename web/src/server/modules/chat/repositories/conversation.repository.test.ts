@@ -437,3 +437,26 @@ it("returns empty history cleanly when maxTurns <= 0 or non-integer, filters inv
     "messages history read failed: connection refused",
   );
 });
+
+describe("SupabaseConversationRepository.rateOwn", () => {
+  it("rates through rate_answer with the admin client and the given user id", async () => {
+    const { repo, admin, tokens } = repository({ data: true, error: null });
+    await repo.rateOwn("u-member", "req-1", -1);
+    expect(tokens).toEqual([]);
+    expect(admin.calls).toEqual([
+      {
+        method: "rpc",
+        args: ["rate_answer", { p_user_id: "u-member", p_request_id: "req-1", p_rating: -1 }],
+      },
+    ]);
+  });
+
+  it("is not found when that person has no such answer, and an error when the database fails", async () => {
+    await expect(
+      repository({ data: false, error: null }).repo.rateOwn("u-member", "req-9", 1),
+    ).rejects.toBeInstanceOf(ConversationNotFoundError);
+    await expect(
+      repository({ data: null, error: { message: "down" } }).repo.rateOwn("u-member", "req-1", 1),
+    ).rejects.toThrow("down");
+  });
+});

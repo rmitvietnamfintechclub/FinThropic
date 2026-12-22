@@ -52,6 +52,7 @@ function fakeRepository(): {
     findOwn: vi.fn<ConversationHistoryRepository["findOwn"]>(),
     renameOwn: vi.fn<ConversationHistoryRepository["renameOwn"]>(),
     deleteOwn: vi.fn<ConversationHistoryRepository["deleteOwn"]>(),
+    rateOwn: vi.fn<ConversationHistoryRepository["rateOwn"]>(),
   };
 }
 
@@ -180,5 +181,14 @@ describe("DefaultConversationService", () => {
 
     expect(repository.renameOwn).toHaveBeenCalledWith(CONVERSATION_ID, "Fees", "member-jwt");
     expect(repository.deleteOwn).toHaveBeenCalledWith(CONVERSATION_ID, "member-jwt");
+  });
+
+  it.each([
+    ["up", 1],
+    ["down", -1],
+  ] as const)("rates %s as %i, for the session's user", async (rating, stored) => {
+    const repository = fakeRepository();
+    await new DefaultConversationService(repository).rate({ requestId: "req-1", rating }, SESSION);
+    expect(repository.rateOwn).toHaveBeenCalledWith(SESSION.userId, "req-1", stored);
   });
 });

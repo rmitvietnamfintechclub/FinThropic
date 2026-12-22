@@ -401,6 +401,10 @@ export type Database = {
           user_id: string;
         }[];
       };
+      rate_answer: {
+        Args: { p_rating: number; p_request_id: string; p_user_id: string };
+        Returns: boolean;
+      };
       record_consent: {
         Args: { p_at: string; p_user_id: string };
         Returns: string;

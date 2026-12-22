@@ -19,6 +19,7 @@ vi.mock("@/server/modules/accounts", () => ({
   usersController: { create: record("users.create") },
   userListController: { list: record("users.list") },
   consentController: { accept: record("consent.accept") },
+  ownAccountController: { read: record("account.read"), rename: record("account.rename") },
 }));
 vi.mock("@/server/modules/documents", () => ({
   uploadController: { createBatch: record("documents.createBatch") },
@@ -28,6 +29,7 @@ const audit = await import("@/app/api/audit/route");
 const users = await import("@/app/api/users/route");
 const batches = await import("@/app/api/documents/batches/route");
 const consent = await import("@/app/api/consent/route");
+const account = await import("@/app/api/account/route");
 
 const SIGNED_IN: Caller[] = ["member", "ebmb", "admin"];
 
@@ -77,6 +79,21 @@ const cases: Case[] = [
     url: "/api/consent",
     method: "POST",
     body: {},
+    allowed: SIGNED_IN,
+  },
+  {
+    name: "GET /api/account",
+    route: account.GET,
+    url: "/api/account",
+    method: "GET",
+    allowed: SIGNED_IN,
+  },
+  {
+    name: "PATCH /api/account",
+    route: account.PATCH,
+    url: "/api/account",
+    method: "PATCH",
+    body: { name: "New Name" },
     allowed: SIGNED_IN,
   },
 ];

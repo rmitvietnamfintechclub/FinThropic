@@ -16,7 +16,7 @@ import type { Account, AccountPage } from "../interfaces/accounts.interface";
  * withErrorHandler as 400 invalid_request, blaming the caller for our own data. A plain Error is a
  * logged 500. The message names the fields only, never their values (names and emails).
  */
-function checked<S extends z.ZodType>(schema: S, value: unknown, what: string): z.infer<S> {
+export function checked<S extends z.ZodType>(schema: S, value: unknown, what: string): z.infer<S> {
   const result = schema.safeParse(value);
   if (!result.success) {
     const fields = result.error.issues.map((issue) => issue.path.join(".")).join(", ");

@@ -41,4 +41,4 @@ const response = await callAs("member", GET, {
 expect(response.status).toBe(403);
 ```
 
-`expectedFor(caller, allowed)` gives the status and error the tables above expect. `web/src/test/permissions.test.ts` runs every caller against the audit, users, document batch and consent routes. A new route adds a row there (PBI-018.2, #114). Database rules (Row Level Security by level, own conversations only) are tested in `supabase/tests/`.
+`expectedFor(caller, allowed)` gives the status and error the tables above expect. `web/src/test/permissions.test.ts` runs every caller against the audit, users, document batch, consent and account routes. A new route adds a row there (PBI-018.2, #114). Database rules (Row Level Security by level, own conversations only) are tested in `supabase/tests/`.

@@ -23,6 +23,9 @@ The cases:
   transaction, called from `POST /api/chat`.
 - `record_consent` (migration `20261215061715_record_consent.sql`, #108): saves when a person first accepts the privacy
   notice, called from `POST /api/consent`. `profiles` has no update policy, so nobody changes their own profile.
+- `rename_own_profile` (migration `20261222025007_rename_own_profile.sql`, #364): saves a person's own display name and
+  no other column, called from `PATCH /api/account`. An update policy on `profiles` would let a member skip the API's
+  rule for a name.
 - The audit log, the same idea: `audit_logs` has no policy at all, so no token can write or read it, and the server
   writes each event with the secret key and the actor from the verified session. It inserts into the table rather
   than calling a function, and today only Admin requests write it (ADR 0005 already allows those).

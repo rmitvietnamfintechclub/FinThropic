@@ -18,8 +18,9 @@ export type ConsentResponseDto = z.infer<typeof consentResponseDtoSchema>;
 
 // The signed-in person's own account (the settings dialog) ----------------------
 //
-// PROPOSED: no route or issue exists for these yet. A person may change their display name and
-// password only. The email (their sign-in), role and status belong to an Admin.
+// GET and PATCH /api/account are built (#364); the password (#363) and picture (#365) routes are
+// still proposals. A person may change their display name, password and picture only. The email
+// (their sign-in), role and status belong to an Admin.
 
 export const ACCOUNT_NAME_MAX_LENGTH = 80;
 /**

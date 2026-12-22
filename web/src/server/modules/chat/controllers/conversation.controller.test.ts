@@ -66,10 +66,13 @@ function fakeService() {
       async (id, title) => (own(id), { ...SUMMARY, title }),
     ),
     remove: vi.fn<ConversationService["remove"]>(async (id) => own(id)),
+    rate: vi.fn<ConversationService["rate"]>(async ({ requestId }) => {
+      if (requestId !== "req-first") throw new ConversationNotFoundError();
+    }),
   };
 }
 
-type Action = "list" | "open" | "rename" | "remove";
+type Action = "list" | "open" | "rename" | "remove" | "rate";
 
 /** The route stack as Next.js runs it: error handler -> auth -> role -> controller. */
 function route(action: Action, session: Session | null = MEMBER_SESSION) {
@@ -213,4 +216,37 @@ describe("DELETE /api/conversations/:id", () => {
     expect(await response.text()).toBe("");
     expect(service.remove).toHaveBeenCalledWith(CONVERSATION_ID, MEMBER_SESSION);
   });
+});
+
+describe("POST /api/ratings", () => {
+  const rate = (body: unknown) => {
+    const { handler, service } = route("rate");
+    const request = new Request("http://localhost/api/ratings", {
+      method: "POST",
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    });
+    return { response: handler(request), service };
+  };
+
+  it("saves the rating for the caller of the session and answers 204", async () => {
+    const { response, service } = rate({ requestId: "req-first", rating: "up", userId: "u-other" });
+    expect((await response).status).toBe(204);
+    expect(service.rate).toHaveBeenCalledWith(
+      { requestId: "req-first", rating: "up" },
+      MEMBER_SESSION,
+    );
+  });
+
+  it("answers 404 for an answer that is not the caller's", async () => {
+    expect((await rate({ requestId: "req-other", rating: "down" }).response).status).toBe(404);
+  });
+
+  it.each([{ requestId: "req-first", rating: "meh" }, { rating: "up" }, "not json"])(
+    "answers 400 for %j, and saves nothing",
+    async (body) => {
+      const { response, service } = rate(body);
+      expect((await response).status).toBe(400);
+      expect(service.rate).not.toHaveBeenCalled();
+    },
+  );
 });

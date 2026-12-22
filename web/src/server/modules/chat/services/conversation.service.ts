@@ -1,4 +1,5 @@
 import "server-only";
+import type { RatingRequestDto } from "@/contracts/conversations.dto";
 import type { Session } from "@/server/modules/auth";
 import { UNTITLED_CONVERSATION } from "../constants/chat.constants";
 import type {
@@ -87,6 +88,10 @@ export class DefaultConversationService implements ConversationService {
     session: Session,
   ): Promise<ConversationSummary> {
     return summaryOf(await this.repository.renameOwn(conversationId, title, session.accessToken));
+  }
+
+  rate({ requestId, rating }: RatingRequestDto, session: Session): Promise<void> {
+    return this.repository.rateOwn(session.userId, requestId, rating === "up" ? 1 : -1);
   }
 
   remove(conversationId: string, session: Session): Promise<void> {

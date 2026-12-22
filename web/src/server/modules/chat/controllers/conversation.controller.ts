@@ -10,6 +10,7 @@ import type { ConversationService } from "../interfaces/chat.interface";
 import {
   readConversationId,
   readConversationQuery,
+  readRatingRequest,
   readRenameRequest,
 } from "../validators/conversation.validator";
 
@@ -39,6 +40,7 @@ export function createConversationController(service: ConversationService): {
   open: AuthedHandler;
   rename: AuthedHandler;
   remove: AuthedHandler;
+  rate: AuthedHandler;
 } {
   return {
     async list(request, { session }) {
@@ -63,6 +65,13 @@ export function createConversationController(service: ConversationService): {
     remove: (request, { requestId, session }) =>
       notFoundAs404(requestId, async () => {
         await service.remove(readConversationId(request), session);
+        return new Response(null, { status: 204 });
+      }),
+
+    // POST /api/ratings (#495).
+    rate: (request, { requestId, session }) =>
+      notFoundAs404(requestId, async () => {
+        await service.rate(await readRatingRequest(request), session);
         return new Response(null, { status: 204 });
       }),
   };

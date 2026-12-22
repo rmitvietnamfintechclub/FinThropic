@@ -7,7 +7,10 @@ import { CALLERS, type Caller, callAs, expectedFor, type Route } from "./permiss
 const calls = vi.hoisted(() => ({ made: [] as string[] }));
 
 vi.mock("@/server/modules/auth", async () => (await import("./permissions")).fakeAuthModule);
-vi.mock("@/server/mock/config", () => ({ mockEnabled: () => false }));
+vi.mock("@/server/mock/config", () => ({
+  mockEnabled: () => false,
+  mockChatEnabled: () => false,
+}));
 
 const record = (name: string) => async () => {
   calls.made.push(name);
@@ -21,6 +24,10 @@ vi.mock("@/server/modules/accounts", () => ({
   consentController: { accept: record("consent.accept") },
   ownAccountController: { read: record("account.read"), rename: record("account.rename") },
 }));
+vi.mock("@/server/modules/chat", () => ({
+  CHAT_ALLOWED_ROLES: ["member", "ebmb", "admin"],
+  conversationController: { rate: record("ratings.rate") },
+}));
 vi.mock("@/server/modules/documents", () => ({
   uploadController: { createBatch: record("documents.createBatch") },
 }));
@@ -30,6 +37,7 @@ const users = await import("@/app/api/users/route");
 const batches = await import("@/app/api/documents/batches/route");
 const consent = await import("@/app/api/consent/route");
 const account = await import("@/app/api/account/route");
+const ratings = await import("@/app/api/ratings/route");
 
 const SIGNED_IN: Caller[] = ["member", "ebmb", "admin"];
 
@@ -79,6 +87,14 @@ const cases: Case[] = [
     url: "/api/consent",
     method: "POST",
     body: {},
+    allowed: SIGNED_IN,
+  },
+  {
+    name: "POST /api/ratings",
+    route: ratings.POST,
+    url: "/api/ratings",
+    method: "POST",
+    body: { requestId: "req-1", rating: "up" },
     allowed: SIGNED_IN,
   },
   {

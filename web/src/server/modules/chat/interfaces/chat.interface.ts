@@ -1,4 +1,5 @@
 import "server-only";
+import type { RatingRequestDto } from "@/contracts/conversations.dto";
 import type { Session } from "@/server/modules/auth";
 
 export interface Citation {
@@ -162,6 +163,8 @@ export interface ConversationHistoryRepository {
     accessToken: string,
   ): Promise<StoredConversation>;
   deleteOwn(conversationId: string, accessToken: string): Promise<void>;
+  /** Rates that person's own answer (-1 or 1). Throws ConversationNotFoundError when they have none. */
+  rateOwn(userId: string, answerRequestId: string, rating: 1 | -1): Promise<void>;
 }
 
 export interface ConversationService {
@@ -169,4 +172,6 @@ export interface ConversationService {
   open(conversationId: string, session: Session): Promise<Conversation>;
   rename(conversationId: string, title: string, session: Session): Promise<ConversationSummary>;
   remove(conversationId: string, session: Session): Promise<void>;
+  /** Saves a thumbs up or down on one of the caller's own answers (#495). */
+  rate(rating: RatingRequestDto, session: Session): Promise<void>;
 }

@@ -97,7 +97,7 @@ Chat defaults to [bilingual retrieval](adr/0040-bilingual-retrieval.md). Set `CH
 ## Supabase clients
 
 `createUserClient(token)` for anything a member triggers (Row Level Security applies).
-`createAdminClient()` only for admin jobs and the worker (bypasses Row Level Security). See ADR 0005. One exception: a member request may use it to call a `service_role`-only function with the verified session's user id, as `save_chat_turn`, `record_consent` and `rename_own_profile` do (ADR 0036).
+`createAdminClient()` only for admin jobs and the worker (bypasses Row Level Security). See ADR 0005. One exception: a member request may use it to call a `service_role`-only function with the verified session's user id, as `save_chat_turn`, `rate_answer`, `record_consent` and `rename_own_profile` do (ADR 0036).
 
 ## Repository folders and owners
 

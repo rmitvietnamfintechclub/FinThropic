@@ -78,6 +78,38 @@ describe("AccountManager table", () => {
   });
 });
 
+describe("AccountManager status", () => {
+  it("says Invited until the first sign-in", async () => {
+    const row = (n: number, status: string, lastSignInAt: string | null) => ({
+      id: `00000000-0000-4000-8000-00000000000${n}`,
+      name: `Sample ${n}`,
+      email: `sample${n}@rmit.edu.vn`,
+      role: "member",
+      status,
+      semester: "2026C",
+      lastSignInAt,
+      createdAt: "2026-12-01T00:00:00Z",
+    });
+    const signedIn = "2026-12-02T00:00:00Z";
+    const items = [row(1, "active", null), row(2, "active", signedIn), row(3, "deactivated", null)];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (url) =>
+        String(url).includes("/api/users")
+          ? Response.json({ items, page: 1, pageSize: 20, total: 3 })
+          : Response.json({ error: "not_found" }, { status: 404 }),
+      ),
+    );
+    render(<AccountManager />);
+
+    const table = await screen.findByRole("table", { name: "Accounts" });
+    const [, ...rows] = within(table).getAllByRole("row");
+    ["Invited", "Active", "Deactivated"].forEach((word, index) =>
+      expect(within(rows[index]).getByText(word)).toBeInTheDocument(),
+    );
+  });
+});
+
 describe("AccountManager create form", () => {
   it("moves the focus to the field in error, described by what is wrong", async () => {
     const create = vi.fn(() => Response.json({}));

@@ -1,16 +1,16 @@
-import { CircleHelp, FileText, MessageSquare, ScrollText, Upload, Users } from "lucide-react";
+import { FileText, MessageSquare, ScrollText, Upload, Users } from "lucide-react";
 import Link from "next/link";
 import { ActiveMarker, SIDEBAR_MOTION, sidebarRowTone } from "@/common/ui/sidebar/ActiveMarker";
 import { useActiveMarker } from "@/common/ui/sidebar/useActiveMarker";
 
 // The admin screens, each with its own address (#211 open point: separate routes), then the chat:
 // Admins chat too, to check answers (decided 10 Dec 2026, #388).
+// "/admin/unanswered" is only a notice until the request list (#393), which adds its item here.
 const ITEMS = [
   { href: "/admin/documents", label: "Documents", icon: FileText },
   { href: "/admin/upload", label: "Upload files", icon: Upload },
   { href: "/admin/accounts", label: "Accounts", icon: Users },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText },
-  { href: "/admin/unanswered", label: "Unanswered", icon: CircleHelp },
   { href: "/chat", label: "Chat", icon: MessageSquare },
 ];
 

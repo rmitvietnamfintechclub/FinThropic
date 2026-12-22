@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { type DocumentQueryDto, documentQueryDtoSchema } from "@/contracts/documents.dto";
 
 const documentIdSchema = z.uuid();
 
@@ -16,4 +17,12 @@ export function readDocumentId(request: Request): string {
     decoded = undefined;
   }
   return documentIdSchema.parse(decoded);
+}
+
+/**
+ * Reads and checks the query of GET /api/documents. A bad value is a ZodError (400
+ * `invalid_request`); unknown parameters are dropped.
+ */
+export function readDocumentQuery(request: Request): DocumentQueryDto {
+  return documentQueryDtoSchema.parse(Object.fromEntries(new URL(request.url).searchParams));
 }

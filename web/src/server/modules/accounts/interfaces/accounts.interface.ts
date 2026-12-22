@@ -120,6 +120,26 @@ export interface AccountsService {
   recordConsent(userId: string): Promise<string>;
 }
 
+/** What a person's own account shows from their profile (#364). The role comes from the session. */
+export interface StoredOwnAccount {
+  name: string;
+  email: string;
+}
+
+export interface OwnAccountRepository {
+  /** The caller's own name and email, read with their token; null when they have no profile. */
+  read(accessToken: string, userId: string): Promise<StoredOwnAccount | null>;
+  /** Saves the person's display name and nothing else. False when there is no such profile. */
+  rename(userId: string, name: string): Promise<boolean>;
+}
+
+export interface OwnAccountService {
+  /** The signed-in person's own account (#364). */
+  read(accessToken: string, userId: string): Promise<StoredOwnAccount>;
+  /** Changes the signed-in person's display name, already checked, and returns the account as saved. */
+  rename(accessToken: string, userId: string, name: string): Promise<StoredOwnAccount>;
+}
+
 export interface ConsentRepository {
   /**
    * Saves `at` as the person's consent time if none is saved yet, and returns the time that is

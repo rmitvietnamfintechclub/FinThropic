@@ -6,7 +6,7 @@ Migration: `supabase/migrations/0002_core_tables.sql` (PBI-002.2). Tests: `supab
 
 | Table | Module that writes it | Purpose | Who may read it | Row Level Security |
 | --- | --- | --- | --- | --- |
-| profiles | accounts | one row per person, role and status | the person (own row), admins | on and forced; `profiles_select_own`: a signed-in person reads their own row (admin access comes with PBI-015) |
+| profiles | accounts | one row per person, role and status | the person (own row), admins | on and forced; `profiles_select_own`: a signed-in person reads their own row (admin access comes with PBI-015). Nobody updates one with their own token: consent is saved with `record_consent` and a display name with `rename_own_profile(p_user_id, p_name)` (20261222025007, #364), which only the secret key may run |
 | upload_batches | documents | one row per upload | admins | on and forced; no policy yet (deny) |
 | documents | documents | one row per file, with version fields | members see `member` files, EBMB and admins see all, once `ready` | on and forced; `documents_select_by_level` (0005), see "Who can read which documents" |
 | chunks | documents (written by the ingest worker) | searchable pieces of a document | same rule as its document | on and forced; `chunks_select_by_level` (0005): readable exactly when its document is |

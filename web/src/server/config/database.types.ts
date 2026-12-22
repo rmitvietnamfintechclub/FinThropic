@@ -405,6 +405,10 @@ export type Database = {
         Args: { p_at: string; p_user_id: string };
         Returns: string;
       };
+      rename_own_profile: {
+        Args: { p_name: string; p_user_id: string };
+        Returns: string;
+      };
       replace_document_chunks: {
         Args: {
           p_chunks: Json;

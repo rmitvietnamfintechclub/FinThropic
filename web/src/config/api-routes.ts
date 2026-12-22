@@ -6,7 +6,7 @@ export const API_ROUTES = {
   forgotPassword: "/api/auth/forgot-password", // #238
   setPassword: "/api/auth/set-password", // #238
   consent: "/api/consent", // proposed, mock only until #108
-  account: "/api/account", // proposed, mock only
+  account: "/api/account", // #364
   accountPassword: "/api/account/password", // proposed, mock only
   accountAvatar: "/api/account/avatar", // proposed, mock only
   documents: "/api/documents", // mock only until built (#128 to #136)

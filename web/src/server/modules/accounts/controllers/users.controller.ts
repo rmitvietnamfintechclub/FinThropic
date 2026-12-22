@@ -12,8 +12,8 @@ import {
 import type { AccountsService } from "../interfaces/accounts.interface";
 import {
   readCreateUserRequest,
-  readDeactivateUserRequest,
   readResendInvitationRequest,
+  readUpdateUserRequest,
 } from "../validators/users.validator";
 
 /**
@@ -26,10 +26,13 @@ const EMAIL_LIMIT_RETRY_AFTER_SECONDS = 3600;
 // It runs inside withAuth and withRole(["admin"]) (app/api/users/route.ts), so the session is an
 // Admin's. The acting Admin comes from that session, never from the body.
 export function createUsersController(
-  service: Pick<AccountsService, "createAccount" | "deactivateAccount" | "resendInvitation">,
+  service: Pick<
+    AccountsService,
+    "createAccount" | "deactivateAccount" | "changeRole" | "resendInvitation"
+  >,
 ): {
   create: AuthedHandler;
-  deactivate: AuthedHandler;
+  update: AuthedHandler;
   resendInvitation: AuthedHandler;
 } {
   return {
@@ -48,21 +51,24 @@ export function createUsersController(
       }
     },
 
-    // PATCH /api/users/:id with {status: "deactivated"} (#106).
-    async deactivate(request, { requestId, session }) {
-      const userId = await readDeactivateUserRequest(request);
+    // PATCH /api/users/:id with {status: "deactivated"} (#106) or {role} (#496).
+    async update(request, { requestId, session }) {
+      const { userId, change } = await readUpdateUserRequest(request);
       try {
-        const account = await service.deactivateAccount(session.userId, userId);
+        const account =
+          "role" in change
+            ? await service.changeRole(session.userId, userId, change.role)
+            : await service.deactivateAccount(session.userId, userId);
         return Response.json(toUserDto(account));
       } catch (error) {
         if (error instanceof AccountNotFoundError) {
           return Response.json({ error: "not_found", requestId }, { status: 404 });
         }
-        // An Admin may not deactivate themselves: 409 conflict (docs/ENDPOINTS.md).
+        // An Admin may not change their own role or status: 409 conflict (docs/ENDPOINTS.md).
         if (error instanceof OwnAccountError) {
           return Response.json({ error: "conflict", requestId }, { status: 409 });
         }
-        // The session said Admin, but the database found them deactivated a moment ago.
+        // The session said Admin, but the database found they no longer are.
         if (error instanceof NotAdminError) {
           return Response.json({ error: "forbidden", requestId }, { status: 403 });
         }

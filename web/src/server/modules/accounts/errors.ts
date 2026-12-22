@@ -16,17 +16,17 @@ export class AccountNotFoundError extends Error {
   }
 }
 
-/** An Admin tried to deactivate their own account. The controller answers 409 conflict. */
+/** An Admin tried to deactivate their own account or change its role. The controller answers 409 conflict. */
 export class OwnAccountError extends Error {
   constructor() {
-    super("an Admin cannot deactivate their own account");
+    super("an Admin cannot change their own role or status");
     this.name = "OwnAccountError";
   }
 }
 
 /**
  * The acting Admin is no longer an active Admin, found inside the database transaction: another Admin
- * deactivated them a moment earlier. The controller answers 403 forbidden.
+ * deactivated them, or changed their role, a moment earlier. The controller answers 403 forbidden.
  */
 export class NotAdminError extends Error {
   constructor() {

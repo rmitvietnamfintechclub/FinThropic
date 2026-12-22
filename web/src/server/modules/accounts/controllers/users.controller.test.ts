@@ -40,6 +40,7 @@ function controller(
 ) {
   const calls: { actorId: string; input: NewAccount }[] = [];
   const deactivations: { actorId: string; userId: string }[] = [];
+  const roleChanges: { actorId: string; userId: string; role: string }[] = [];
   const resends: { actorId: string; userId: string }[] = [];
   const handler = createUsersController({
     async createAccount(actorId, input) {
@@ -50,6 +51,10 @@ function controller(
       deactivations.push({ actorId, userId });
       return answer();
     },
+    async changeRole(actorId, userId, role) {
+      roleChanges.push({ actorId, userId, role });
+      return answer();
+    },
     async resendInvitation(actorId, userId) {
       resends.push({ actorId, userId });
       return resendAnswer();
@@ -57,10 +62,11 @@ function controller(
   });
   return {
     create: handler.create,
-    deactivate: handler.deactivate,
+    update: handler.update,
     resendInvitation: handler.resendInvitation,
     calls,
     deactivations,
+    roleChanges,
     resends,
   };
 }
@@ -152,8 +158,8 @@ describe("users controller: deactivate", () => {
   const answer = async () => deactivated;
 
   it("answers 200 with the account, now deactivated", async () => {
-    const { deactivate } = controller(answer);
-    const response = await deactivate(patch(account.id, { status: "deactivated" }), context);
+    const { update } = controller(answer);
+    const response = await update(patch(account.id, { status: "deactivated" }), context);
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({
       id: account.id,
@@ -163,8 +169,8 @@ describe("users controller: deactivate", () => {
   });
 
   it("passes the id from the path and the Admin from the session, never one from the body", async () => {
-    const { deactivate, deactivations } = controller(answer);
-    await deactivate(
+    const { update, deactivations } = controller(answer);
+    await update(
       patch(account.id, { status: "deactivated", actorId: "someone-else", id: "other" }),
       context,
     );
@@ -176,10 +182,10 @@ describe("users controller: deactivate", () => {
     ["the Admin's own account", new OwnAccountError(), 409, "conflict"],
     ["an actor no longer an Admin", new NotAdminError(), 403, "forbidden"],
   ] as const)("answers %s with %i %s", async (_what, error, status, code) => {
-    const { deactivate } = controller(async () => {
+    const { update } = controller(async () => {
       throw error;
     });
-    const response = await deactivate(patch(account.id, { status: "deactivated" }), context);
+    const response = await update(patch(account.id, { status: "deactivated" }), context);
     expect(response.status).toBe(status);
     await expect(response.json()).resolves.toEqual({ error: code, requestId: "r1" });
   });
@@ -190,23 +196,48 @@ describe("users controller: deactivate", () => {
     ["a body that is not JSON", account.id, "{status:"],
     ["no body", account.id, ""],
     ["status active (#237, not yet)", account.id, { status: "active" }],
-    ["a role change", account.id, { role: "ebmb" }],
+    ["a role and a status together", account.id, { role: "ebmb", status: "deactivated" }],
+    ["a role that does not exist", account.id, { role: "owner" }],
   ])(
     "throws a ZodError (400 in the route) for %s, and never calls the service",
     async (_what, id, bad) => {
-      const { deactivate, deactivations } = controller(answer);
-      await expect(deactivate(patch(id, bad), context)).rejects.toMatchObject({ name: "ZodError" });
+      const { update, deactivations, roleChanges } = controller(answer);
+      await expect(update(patch(id, bad), context)).rejects.toMatchObject({ name: "ZodError" });
       expect(deactivations).toEqual([]);
+      expect(roleChanges).toEqual([]);
     },
   );
 
   it("lets any other error through, so withErrorHandler answers 500", async () => {
-    const { deactivate } = controller(async () => {
+    const { update } = controller(async () => {
       throw new Error("database down");
     });
-    await expect(deactivate(patch(account.id, { status: "deactivated" }), context)).rejects.toThrow(
+    await expect(update(patch(account.id, { status: "deactivated" }), context)).rejects.toThrow(
       "database down",
     );
+  });
+});
+
+describe("users controller: change role (#496)", () => {
+  const changed = async (): Promise<Account> => ({ ...account, role: "ebmb" });
+
+  it("passes the person, the role and the Admin of the session, and answers with the account", async () => {
+    const { update, roleChanges, deactivations } = controller(changed);
+    const response = await update(
+      patch(account.id, { role: "ebmb", actorId: "someone-else" }),
+      context,
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ id: account.id, role: "ebmb" });
+    expect(roleChanges).toEqual([{ actorId: "admin-1", userId: account.id, role: "ebmb" }]);
+    expect(deactivations).toEqual([]);
+  });
+
+  it("answers 409 for the Admin's own account", async () => {
+    const { update } = controller(async () => {
+      throw new OwnAccountError();
+    });
+    expect((await update(patch(account.id, { role: "member" }), context)).status).toBe(409);
   });
 });
 

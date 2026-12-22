@@ -1,5 +1,5 @@
 import "server-only";
-import type { CreateUserRequestDto, UserQueryDto } from "@/contracts/accounts.dto";
+import type { CreateUserRequestDto, UserQueryDto, UserRoleDto } from "@/contracts/accounts.dto";
 
 /** A profile as stored: role and status are still plain text until the service checks them. */
 export interface StoredProfile {
@@ -69,11 +69,16 @@ export interface AccountListReader {
 export type DeactivateOutcome =
   "deactivated" | "already_deactivated" | "own_account" | "not_admin" | "not_found";
 
+/** What public.change_account_role answers (migration 20261222070323_change_account_role.sql). */
+export type ChangeRoleOutcome = "changed" | "own_account" | "not_admin" | "not_found";
+
 export interface ProfileWriter {
   /** Inserts the profile of a new auth user. Throws EmailTakenError when a profile has this email. */
   insert(userId: string, account: NewAccount): Promise<StoredAccount>;
   /** Sets the status to deactivated and deletes the person's sessions, in one transaction. */
   deactivate(userId: string, actorId: string): Promise<DeactivateOutcome>;
+  /** Changes the role, after checking under a lock that the actor is still an active Admin. */
+  changeRole(userId: string, role: UserRoleDto, actorId: string): Promise<ChangeRoleOutcome>;
 }
 
 export interface AccountReader {
@@ -108,6 +113,8 @@ export interface AccountsService {
   listAccounts(query: UserQueryDto): Promise<AccountPage>;
   /** Deactivates the account as the given Admin and ends the person's sessions (#106). */
   deactivateAccount(actorId: string, userId: string): Promise<Account>;
+  /** Changes the account's role as the given Admin; it counts from the person's next request (#496). */
+  changeRole(actorId: string, userId: string, role: UserRoleDto): Promise<Account>;
   /**
    * Emails the invitation again, as the given Admin, to an account that never accepted it (#236), and
    * writes the audit event.

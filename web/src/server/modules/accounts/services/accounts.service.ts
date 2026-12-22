@@ -1,4 +1,5 @@
 import "server-only";
+import type { UserRoleDto } from "@/contracts/accounts.dto";
 import type { AuditService } from "@/server/modules/audit";
 import { logger } from "@/server/utils/logger";
 import { AccountNotFoundError, NotAdminError, NotInvitableError, OwnAccountError } from "../errors";
@@ -23,7 +24,7 @@ import type {
 // Admin creates the account again; nothing is left half-made.
 export class DefaultAccountsService implements Pick<
   AccountsService,
-  "createAccount" | "deactivateAccount" | "resendInvitation"
+  "createAccount" | "deactivateAccount" | "changeRole" | "resendInvitation"
 > {
   constructor(
     private readonly authUsers: AuthUserRepository,
@@ -92,6 +93,37 @@ export class DefaultAccountsService implements Pick<
         throw new NotAdminError();
       case "own_account":
         // Checked above already; kept so every answer of the function is handled.
+        throw new OwnAccountError();
+    }
+  }
+
+  // Changing a role (#496), in the order of deactivateAccount: refusals, audit event, change.
+  async changeRole(actorId: string, userId: string, role: UserRoleDto): Promise<Account> {
+    if (actorId === userId) throw new OwnAccountError();
+    const [target, lastSignInAt] = await Promise.all([
+      this.accounts.findById(userId),
+      this.authUsers.lastSignInAt(userId),
+    ]);
+    if (!target) throw new AccountNotFoundError();
+    // Nothing to change, nothing to log.
+    if (target.role === role) return { ...target, lastSignInAt };
+
+    await this.audit.record({
+      actorId,
+      action: "account.change_role",
+      target: userId,
+      metadata: { from: target.role, to: role },
+    });
+
+    const outcome = await this.profiles.changeRole(userId, role, actorId);
+    switch (outcome) {
+      case "changed":
+        return { ...target, role, lastSignInAt };
+      case "not_found":
+        throw new AccountNotFoundError();
+      case "not_admin":
+        throw new NotAdminError();
+      case "own_account":
         throw new OwnAccountError();
     }
   }

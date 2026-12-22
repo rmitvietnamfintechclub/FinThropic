@@ -15,7 +15,7 @@ vi.mock("@/server/modules/auth", () => ({
 
 vi.mock("@/server/modules/accounts", () => ({
   usersController: {
-    deactivate: async (request: Request) => {
+    update: async (request: Request) => {
       fakes.deactivated.push(request);
       return Response.json({ status: "deactivated" });
     },

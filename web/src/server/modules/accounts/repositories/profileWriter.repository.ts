@@ -1,9 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { UserRoleDto } from "@/contracts/accounts.dto";
 import type { Database } from "@/server/config/database.types";
 import { createAdminClient } from "@/server/config/supabase";
 import { EmailTakenError } from "../errors";
 import type {
+  ChangeRoleOutcome,
   DeactivateOutcome,
   NewAccount,
   ProfileWriter,
@@ -21,6 +23,18 @@ const DEACTIVATE_OUTCOMES: readonly DeactivateOutcome[] = [
   "not_admin",
   "not_found",
 ];
+
+/** Every word public.change_account_role can answer (20261222070323_change_account_role.sql). */
+const CHANGE_ROLE_OUTCOMES: readonly ChangeRoleOutcome[] = [
+  "changed",
+  "own_account",
+  "not_admin",
+  "not_found",
+];
+
+function isChangeRoleOutcome(value: unknown): value is ChangeRoleOutcome {
+  return CHANGE_ROLE_OUTCOMES.includes(value as ChangeRoleOutcome);
+}
 
 function isDeactivateOutcome(value: unknown): value is DeactivateOutcome {
   return DEACTIVATE_OUTCOMES.includes(value as DeactivateOutcome);
@@ -68,6 +82,17 @@ export class SupabaseProfileWriter implements ProfileWriter {
     if (error) throw new Error(`deactivate_account failed: ${error.message}`);
     // A word this code does not know means the function changed without this file: fail, never guess.
     if (!isDeactivateOutcome(data)) throw new Error("deactivate_account gave an unknown answer");
+    return data;
+  }
+
+  async changeRole(userId: string, role: UserRoleDto, actorId: string): Promise<ChangeRoleOutcome> {
+    const { data, error } = await this.client().rpc("change_account_role", {
+      p_user_id: userId,
+      p_role: role,
+      p_actor_id: actorId,
+    });
+    if (error) throw new Error(`change_account_role failed: ${error.message}`);
+    if (!isChangeRoleOutcome(data)) throw new Error("change_account_role gave an unknown answer");
     return data;
   }
 }

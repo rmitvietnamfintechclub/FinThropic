@@ -72,3 +72,23 @@ describe("SupabaseAccountReader.findById", () => {
     );
   });
 });
+
+describe("SupabaseAccountReader.findExisting (#497)", () => {
+  it("asks for 100 emails at a time and joins the answers", async () => {
+    const asked: string[][] = [];
+    const client = {
+      from: () => ({
+        select: () => ({
+          in: async (_column: string, emails: string[]) => {
+            asked.push(emails);
+            return { data: [{ email: emails[0] }], error: null };
+          },
+        }),
+      }),
+    } as unknown as SupabaseClient<Database>;
+    const emails = Array.from({ length: 101 }, (_, n) => `s${n}@rmit.edu.vn`);
+    const found = await new SupabaseAccountReader(() => client).findExisting(emails);
+    expect(asked.map((chunk) => chunk.length)).toEqual([100, 1]);
+    expect([...found]).toEqual(["s0@rmit.edu.vn", "s100@rmit.edu.vn"]);
+  });
+});

@@ -35,7 +35,7 @@ export function useRosterImport() {
       if (!leaveIfSignedOut(error)) {
         say(
           error instanceof HttpError && error.status === 400
-            ? "The file needs the columns name, email and role."
+            ? "The file needs the columns name, email, role and semester."
             : failed,
         );
       }
@@ -47,7 +47,7 @@ export function useRosterImport() {
 
   function choose(file: File | undefined) {
     if (!file) return;
-    // The upload format is open (PBI-031). The local mock reads CSV text only.
+    // The route reads CSV text only (#497).
     if (!file.name.toLowerCase().endsWith(".csv")) {
       return say(
         file.name.toLowerCase().endsWith(".xlsx")

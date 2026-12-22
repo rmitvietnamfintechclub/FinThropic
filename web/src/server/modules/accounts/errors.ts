@@ -53,3 +53,11 @@ export class EmailRateLimitError extends Error {
     this.name = "EmailRateLimitError";
   }
 }
+
+/** A roster file lacks one of the columns name, email, role and semester (#497). The controller answers 400. */
+export class RosterColumnsError extends Error {
+  constructor() {
+    super("the roster lacks a column");
+    this.name = "RosterColumnsError";
+  }
+}

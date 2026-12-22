@@ -20,6 +20,7 @@ const record = (name: string) => async () => {
 vi.mock("@/server/modules/audit", () => ({ auditController: { list: record("audit.list") } }));
 vi.mock("@/server/modules/accounts", () => ({
   usersController: { create: record("users.create") },
+  rosterController: { preview: record("roster.preview"), save: record("roster.save") },
   userListController: { list: record("users.list") },
   consentController: { accept: record("consent.accept") },
   ownAccountController: { read: record("account.read"), rename: record("account.rename") },
@@ -35,6 +36,8 @@ vi.mock("@/server/modules/documents", () => ({
 
 const audit = await import("@/app/api/audit/route");
 const users = await import("@/app/api/users/route");
+const roster = await import("@/app/api/users/import/route");
+const rosterPreview = await import("@/app/api/users/import/preview/route");
 const documents = await import("@/app/api/documents/route");
 const batches = await import("@/app/api/documents/batches/route");
 const consent = await import("@/app/api/consent/route");
@@ -73,6 +76,22 @@ const cases: Case[] = [
     url: "/api/users",
     method: "POST",
     body: { name: "A", email: "s1234567@rmit.edu.vn", role: "member", semester: "2026C" },
+    allowed: ["admin"],
+  },
+  {
+    name: "POST /api/users/import/preview",
+    route: rosterPreview.POST,
+    url: "/api/users/import/preview",
+    method: "POST",
+    body: { csv: "name,email,role,semester" },
+    allowed: ["admin"],
+  },
+  {
+    name: "POST /api/users/import",
+    route: roster.POST,
+    url: "/api/users/import",
+    method: "POST",
+    body: { csv: "name,email,role,semester" },
     allowed: ["admin"],
   },
   {

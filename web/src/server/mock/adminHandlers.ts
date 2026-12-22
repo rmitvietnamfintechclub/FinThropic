@@ -1,10 +1,8 @@
 import "server-only";
 import {
-  createUserRequestDtoSchema,
   rosterPreviewDtoSchema,
   rosterRequestDtoSchema,
   rosterResultDtoSchema,
-  type RosterRowDto,
   type UserDto,
 } from "@/contracts/accounts.dto";
 import {
@@ -18,6 +16,7 @@ import {
   updateDocumentRequestDtoSchema,
 } from "@/contracts/documents.dto";
 import type { Handler } from "@/server/middlewares/withErrorHandler";
+import { readRosterFile } from "@/server/modules/accounts";
 import { nameOf } from "./accountStore";
 import { adminState, record, startIndexing, type MockDocument } from "./adminStore";
 import { memberOnly } from "./chatHandlers";
@@ -196,55 +195,18 @@ const emailTaken = (email: string) =>
 
 // Roster import --------------------------------------------------------------
 
-/** Splits one CSV line; quotes may hold commas. Enough for the mock's three columns. */
-function cells(line: string): string[] {
-  return [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)]
-    .slice(0, line.endsWith(",") ? undefined : -1)
-    .map(([, cell]) => cell.trim().replace(/^"|"$/g, "").replace(/""/g, '"').trim());
-}
-
-/** The rows with what would happen to each, or null when the header lacks a column. */
-// The semester is not in the row the screen shows, but the save needs it.
-function readRoster(csv: string): (RosterRowDto & { semester: string })[] | null {
-  const lines = csv.replace(/^﻿/, "").split(/\r?\n/);
-  const header = cells(lines[0] ?? "").map((name) => name.toLowerCase());
-  const at = ["name", "email", "role", "semester"].map((name) => header.indexOf(name));
-  if (at.includes(-1)) return null;
-  const seen = new Set<string>();
-  return lines.slice(1).flatMap((text, index) => {
-    if (!text.trim()) return [];
-    const values = cells(text);
-    const [name, email, role, semester] = at.map((column) => values[column] ?? "");
-    const row = { line: index + 2, name, email, role: role.toLowerCase() };
-    const parsed = createUserRequestDtoSchema.safeParse({ ...row, semester });
-    let state: RosterRowDto["state"] = "new";
-    let reason: string | null = null;
-    if (!parsed.success) {
-      state = "invalid";
-      const field = parsed.error.issues[0]?.path[0];
-      reason =
-        field === "email"
-          ? "The email must be an @rmit.edu.vn address."
-          : field === "role"
-            ? "The role must be member, ebmb or admin."
-            : field === "semester"
-              ? "The semester must look like 2026C."
-              : "The name is missing or too long.";
-    } else if (seen.has(parsed.data.email)) {
-      state = "invalid";
-      reason = "This email is on an earlier line.";
-    } else {
-      seen.add(parsed.data.email);
-      if (emailTaken(parsed.data.email)) state = "existing";
-    }
-    return [{ ...row, semester, state, reason }];
-  });
-}
+/** The lines of the file, read as the real route reads them, or null when a column is missing. */
+const readRoster = (csv: string) =>
+  readRosterFile(csv)?.map((line) =>
+    line.account && emailTaken(line.account.email)
+      ? { account: null, row: { ...line.row, state: "existing" as const } }
+      : line,
+  );
 
 export const mockRosterPreview = adminOnly(async (request, { requestId }) => {
   const rows = readRoster(rosterRequestDtoSchema.parse(await body(request)).csv);
   return rows
-    ? Response.json(rosterPreviewDtoSchema.parse({ rows }))
+    ? Response.json(rosterPreviewDtoSchema.parse({ rows: rows.map(({ row }) => row) }))
     : fail(400, "invalid_request", requestId);
 });
 
@@ -252,17 +214,16 @@ export const mockRosterSave = adminOnly(async (request, { requestId, account }) 
   // Read again: the browser's preview is never trusted.
   const rows = readRoster(rosterRequestDtoSchema.parse(await body(request)).csv);
   if (!rows) return fail(400, "invalid_request", requestId);
-  const fresh = rows.filter((row) => row.state === "new");
-  for (const row of fresh) {
-    const input = createUserRequestDtoSchema.parse(row);
+  const fresh = rows.flatMap((line) => line.account ?? []);
+  for (const input of fresh) {
     adminState().users.unshift(newUser(input.name, input.email, input.role, input.semester));
     record(nameOf(account), "create account", input.email);
   }
   return Response.json(
     rosterResultDtoSchema.parse({
       created: fresh.length,
-      existing: rows.filter((row) => row.state === "existing").length,
-      invalid: rows.filter((row) => row.state === "invalid"),
+      existing: rows.filter(({ row }) => row.state === "existing").length,
+      invalid: rows.flatMap(({ row }) => (row.state === "invalid" ? row : [])),
     }),
   );
 });

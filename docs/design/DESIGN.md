@@ -74,7 +74,7 @@ There is no admin dashboard page in the screen list. The admin module plans dash
 | Admin documents | list with level, status, owner and error; search; reclassify; delete with confirm; retry; current and archived versions |
 | Batch upload | queued, indexing, ready, failed, retry, duplicate, refused file |
 | Accounts | list, search and filters, create, change role, deactivate with confirm, reactivate, resend invitation |
-| Roster import | choose file (.xlsx or .csv), preview, saved rows, invalid rows |
+| Roster import | choose file (.csv), preview, saved rows, invalid rows |
 | Audit log | list, filters, empty |
 
 Also design loading, empty and error states wherever a page fetches data.
@@ -426,7 +426,7 @@ Source: #211 items 4 and 5, #210 item 4 (admin navigation), #136 to #138, #130, 
 **Flows (#211 item 5):** upload a batch, watch it, retry the failed file; create an account, then deactivate it. Both run on the local mock, except creating the account, which calls the real route.
 
 **Not final:**
-- `GET /api/audit` (#134) and `POST /api/users` (creating an account) are real. The document routes, the rest of the account routes and the roster import are still a local mock with proposed shapes. No file content reaches the mock.
-- The roster upload format is open; the mock reads CSV only, though PBI-031 also asks for .xlsx.
+- `docs/ENDPOINTS.md` says which routes are real and which are still a local mock. No file content reaches the mock.
+- The roster import reads CSV only (#497), though PBI-031 also asks for .xlsx.
 - **Unanswered questions needs a decision:** no issue or route defines it, and `docs/MODELS.md` lets Admins see monitoring numbers, not question text. There is no contract, route or data until the Project Leader decides, including what the privacy notice must say.
 - Pages are guarded on the server by the `(admin)` route-group layout (#126); with the local mock on, the mock's redirects decide instead.

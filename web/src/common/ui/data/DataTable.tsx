@@ -5,6 +5,7 @@ export interface Column<T> {
   cell: (row: T) => ReactNode;
   /** The first column names the row: on a phone it heads the card, without a label. */
   primary?: boolean;
+  /** For the header and the cells of the column, such as "md:text-right". */
   className?: string;
 }
 
@@ -32,7 +33,7 @@ export function DataTable<T>({
               <th
                 key={column.header}
                 scope="col"
-                className="border-b border-neutral-300 px-3 py-2.5 text-left font-semibold whitespace-nowrap"
+                className={`border-b border-neutral-300 px-3 py-2.5 text-left font-semibold whitespace-nowrap ${column.className ?? ""}`}
               >
                 {column.header}
               </th>

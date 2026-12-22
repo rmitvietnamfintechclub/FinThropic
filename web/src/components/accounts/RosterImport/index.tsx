@@ -99,7 +99,7 @@ export function RosterImport() {
               2026C.
             </p>
             <pre className="mt-2 overflow-x-auto rounded-xl bg-neutral-100 p-3 font-mono text-xs leading-6">
-              {"name,email,role,semester\nSample Person,s1234567@rmit.edu.vn,member,2026C"}
+              {"name,email,role,semester\nAn Le,s1234567@rmit.edu.vn,member,2026C"}
             </pre>
           </div>
         </div>

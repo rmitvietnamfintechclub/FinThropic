@@ -4,6 +4,7 @@ import {
   Ban,
   CircleCheck,
   FileUp,
+  Hourglass,
   Mail,
   RotateCcw,
   ShieldCheck,
@@ -73,7 +74,7 @@ export function AccountManager() {
           onChange={(value) => screen.filter({ status: value as UserFilters["status"] })}
           options={[
             { value: "", label: "Any status" },
-            { value: "active", label: "Active" },
+            { value: "active", label: "Active or invited" },
             { value: "deactivated", label: "Deactivated" },
           ]}
         />
@@ -123,12 +124,14 @@ export function AccountManager() {
                 {
                   header: "Status",
                   cell: (user) =>
-                    user.status === "active" ? (
-                      <Badge icon={CircleCheck}>Active</Badge>
-                    ) : (
+                    user.status !== "active" ? (
                       <Badge icon={Ban} tone="danger">
                         Deactivated
                       </Badge>
+                    ) : user.lastSignInAt ? (
+                      <Badge icon={CircleCheck}>Active</Badge>
+                    ) : (
+                      <Badge icon={Hourglass}>Invited</Badge>
                     ),
                 },
                 {
@@ -137,11 +140,12 @@ export function AccountManager() {
                     user.lastSignInAt ? (
                       formatDateTime(user.lastSignInAt)
                     ) : (
-                      <span className="text-ink-muted">Never (invited)</span>
+                      <span className="text-ink-muted">Never</span>
                     ),
                 },
                 {
                   header: "Actions",
+                  className: "md:text-right",
                   cell: (user) => {
                     // Nobody changes their own role or status (409 on the server too).
                     const own = user.email === screen.ownEmail;

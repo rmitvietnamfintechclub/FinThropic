@@ -163,7 +163,8 @@ export function DocumentManager() {
                 {
                   header: "Owner",
                   cell: (document) => (
-                    <div className="flex flex-col">
+                    // Room for a full name on one line; below 1280 px the file name needs it more.
+                    <div className="flex flex-col xl:min-w-36">
                       <span>{document.owner}</span>
                       <span className="text-xs text-ink-muted">
                         {formatDate(document.createdAt)}
@@ -173,6 +174,7 @@ export function DocumentManager() {
                 },
                 {
                   header: "Actions",
+                  className: "md:text-right",
                   cell: (document) => (
                     <div className="flex items-center justify-end gap-1">
                       {document.status === "failed" ? (

@@ -5,6 +5,7 @@ import {
   type UserQueryDto,
   updateUserRequestDtoSchema,
   userQueryDtoSchema,
+  userRoleDtoSchema,
 } from "@/contracts/accounts.dto";
 
 // Validator: every input is checked here before a service sees it. The rules are the shared contract,
@@ -48,25 +49,24 @@ function userIdFromPath(request: Request): string {
 }
 
 /**
- * The part of the PATCH contract that is built. The contract takes a role or a status, one at a time,
- * because that is what the Admin screen sends. #106 builds deactivation only: {status: "active"} comes
- * with #237, and a role change has no issue yet, so both are 400 until then.
+ * The part of the PATCH contract that is built: deactivating (#106) and changing the role (#496), one
+ * at a time. {status: "active"} comes with #237 and is 400 until then.
  */
-const deactivateOnlySchema = updateUserRequestDtoSchema.pipe(
-  z.object({ status: z.literal("deactivated") }),
+const builtChangeSchema = updateUserRequestDtoSchema.pipe(
+  z.union([z.object({ status: z.literal("deactivated") }), z.object({ role: userRoleDtoSchema })]),
 );
 
 /**
- * Reads and checks PATCH /api/users/:id: the id from the path, and a body that asks to deactivate.
- * A path segment that is not a uuid (or not valid percent-encoding), a body that is not JSON, and any
- * other body all end as a ZodError, so 400 invalid_request, before the service is called.
- * Returns only the id: the body has nothing else to say until #237.
+ * Reads and checks PATCH /api/users/:id: the id from the path, and the one change. A path segment that
+ * is not a uuid (or not valid percent-encoding), a body that is not JSON, and any other body all end as
+ * a ZodError, so 400 invalid_request, before the service is called.
  */
-export async function readDeactivateUserRequest(request: Request): Promise<string> {
+export async function readUpdateUserRequest(
+  request: Request,
+): Promise<{ userId: string; change: z.infer<typeof builtChangeSchema> }> {
   const userId = userIdFromPath(request);
   const body: unknown = await request.json().catch(() => undefined);
-  deactivateOnlySchema.parse(body);
-  return userId;
+  return { userId, change: builtChangeSchema.parse(body) };
 }
 
 /**

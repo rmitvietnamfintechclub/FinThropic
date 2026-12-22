@@ -378,6 +378,10 @@ export type Database = {
       };
       chunk_text_hash: { Args: { input: string }; Returns: string };
       current_user_level: { Args: Record<PropertyKey, never>; Returns: string };
+      change_account_role: {
+        Args: { p_actor_id: string; p_role: string; p_user_id: string };
+        Returns: string;
+      };
       deactivate_account: { Args: { p_actor_id: string; p_user_id: string }; Returns: string };
       immutable_unaccent: { Args: { input: string }; Returns: string };
       keyword_tsquery: { Args: { question: string }; Returns: unknown };

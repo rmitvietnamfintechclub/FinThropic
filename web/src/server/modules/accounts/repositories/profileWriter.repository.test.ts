@@ -130,3 +130,23 @@ describe("SupabaseProfileWriter.deactivate", () => {
     );
   });
 });
+
+describe("SupabaseProfileWriter.changeRole", () => {
+  it("calls change_account_role with the person, the role and the acting Admin", async () => {
+    const { client, calls } = fakeClient({ data: "changed", error: null });
+    await expect(
+      new SupabaseProfileWriter(client).changeRole("u2", "ebmb", "admin-1"),
+    ).resolves.toBe("changed");
+    expect(calls).toContainEqual({
+      method: "rpc",
+      args: ["change_account_role", { p_user_id: "u2", p_role: "ebmb", p_actor_id: "admin-1" }],
+    });
+  });
+
+  it("fails on an answer it does not know, and when the database fails", async () => {
+    const change = (answer: Parameters<typeof fakeClient>[0]) =>
+      new SupabaseProfileWriter(fakeClient(answer).client).changeRole("u2", "ebmb", "admin-1");
+    await expect(change({ data: "maybe", error: null })).rejects.toThrow("unknown answer");
+    await expect(change({ data: null, error: { message: "down" } })).rejects.toThrow("down");
+  });
+});

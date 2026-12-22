@@ -10,6 +10,7 @@ import {
 import type {
   AccountReader,
   AuthUserRepository,
+  ChangeRoleOutcome,
   DeactivateOutcome,
   NewAccount,
   ProfileWriter,
@@ -43,7 +44,8 @@ type Step =
   | "read"
   | "lastSignIn"
   | "accepted"
-  | "deactivate";
+  | "deactivate"
+  | "changeRole";
 
 interface Setup {
   /** Makes one step throw. */
@@ -52,6 +54,8 @@ interface Setup {
   target?: StoredAccount | null;
   /** What deactivate_account answers; "deactivated" by default. */
   outcome?: DeactivateOutcome;
+  /** What change_account_role answers; "changed" by default. */
+  roleOutcome?: ChangeRoleOutcome;
   /** Whether the person accepted their invitation; false by default. */
   accepted?: boolean;
 }
@@ -61,6 +65,7 @@ function service({
   fail = {},
   target = stored,
   outcome = "deactivated",
+  roleOutcome = "changed",
   accepted = false,
 }: Setup = {}) {
   const steps: string[] = [];
@@ -97,6 +102,10 @@ function service({
     async deactivate(userId, actorId) {
       step("deactivate", `${userId} by ${actorId}`);
       return outcome;
+    },
+    async changeRole(userId, role, actorId) {
+      step("changeRole", `${userId} to ${role} by ${actorId}`);
+      return roleOutcome;
     },
   };
   const reader: AccountReader = {
@@ -258,6 +267,59 @@ describe("DefaultAccountsService.deactivateAccount", () => {
   ] as const)("turns the database answer %s into %s", async (outcome, ErrorType) => {
     const { accounts } = service({ outcome });
     await expect(accounts.deactivateAccount("admin-1", "u2")).rejects.toBeInstanceOf(ErrorType);
+  });
+});
+
+describe("DefaultAccountsService.changeRole (#496)", () => {
+  it("logs the old and the new role, then changes it", async () => {
+    const { accounts, steps, audits } = service();
+    await expect(accounts.changeRole("admin-1", "u2", "ebmb")).resolves.toEqual({
+      ...stored,
+      role: "ebmb",
+      lastSignInAt: "2026-12-04T09:00:00.000Z",
+    });
+    expect(steps.slice(2)).toEqual([
+      "audit account.change_role",
+      "changeRole u2 to ebmb by admin-1",
+    ]);
+    expect(audits).toEqual([
+      {
+        actorId: "admin-1",
+        action: "account.change_role",
+        target: "u2",
+        metadata: { from: "member", to: "ebmb" },
+      },
+    ]);
+  });
+
+  it("logs and changes nothing when the account has that role already", async () => {
+    const { accounts, steps } = service();
+    await expect(accounts.changeRole("admin-1", "u2", "member")).resolves.toMatchObject({
+      role: "member",
+    });
+    expect(steps).toEqual(["read u2", "lastSignIn u2"]);
+  });
+
+  it("refuses the Admin's own account and an unknown one before logging anything", async () => {
+    const own = service();
+    await expect(own.accounts.changeRole("u2", "u2", "member")).rejects.toBeInstanceOf(
+      OwnAccountError,
+    );
+    expect(own.steps).toEqual([]);
+    const unknown = service({ target: null });
+    await expect(unknown.accounts.changeRole("admin-1", "u9", "ebmb")).rejects.toBeInstanceOf(
+      AccountNotFoundError,
+    );
+    expect(unknown.audits).toEqual([]);
+  });
+
+  it.each([
+    ["not_admin", NotAdminError],
+    ["not_found", AccountNotFoundError],
+    ["own_account", OwnAccountError],
+  ] as const)("turns the database answer %s into %s", async (roleOutcome, ErrorType) => {
+    const { accounts } = service({ roleOutcome });
+    await expect(accounts.changeRole("admin-1", "u2", "ebmb")).rejects.toBeInstanceOf(ErrorType);
   });
 });
 

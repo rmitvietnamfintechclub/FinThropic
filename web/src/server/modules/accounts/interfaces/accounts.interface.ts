@@ -1,5 +1,11 @@
 import "server-only";
-import type { CreateUserRequestDto, UserQueryDto, UserRoleDto } from "@/contracts/accounts.dto";
+import type {
+  CreateUserRequestDto,
+  RosterResultDto,
+  RosterRowDto,
+  UserQueryDto,
+  UserRoleDto,
+} from "@/contracts/accounts.dto";
 
 /** A profile as stored: role and status are still plain text until the service checks them. */
 export interface StoredProfile {
@@ -153,4 +159,19 @@ export interface ConsentRepository {
    * kept: `at`, or the earlier one. Null when there is no such profile.
    */
   recordFirst(userId: string, at: string): Promise<string | null>;
+}
+
+export interface ExistingEmailReader {
+  /** Which of these emails (lowercase) already have an account. An Admin's request only. */
+  findExisting(emails: string[]): Promise<Set<string>>;
+}
+
+/** What an import did. `invalid` holds every line that made no account, each with its reason. */
+export type RosterResult = RosterResultDto;
+
+export interface RosterService {
+  /** What saving this CSV would do, line by line. Nothing is created. Throws RosterColumnsError. */
+  preview(csv: string): Promise<RosterRowDto[]>;
+  /** Creates the new lines as the given Admin and invites each person. Throws RosterColumnsError. */
+  save(actorId: string, csv: string): Promise<RosterResult>;
 }

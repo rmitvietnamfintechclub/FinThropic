@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   type CreateUserRequestDto,
   createUserRequestDtoSchema,
+  rosterRequestDtoSchema,
   type UserQueryDto,
   updateUserRequestDtoSchema,
   userQueryDtoSchema,
@@ -75,4 +76,10 @@ export async function readUpdateUserRequest(
  */
 export function readResendInvitationRequest(request: Request): string {
   return userIdFromPath(request);
+}
+
+/** Reads the body of both roster routes (#497): the text of the CSV file. */
+export async function readRosterRequest(request: Request): Promise<string> {
+  const body: unknown = await request.json().catch(() => undefined);
+  return rosterRequestDtoSchema.parse(body).csv;
 }

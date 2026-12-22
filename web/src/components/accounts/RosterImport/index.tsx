@@ -82,7 +82,7 @@ export function RosterImport() {
             <span className="font-medium">{roster.busy ? "Reading…" : "Choose a CSV file"}</span>
             <input
               type="file"
-              accept=".csv,.xlsx"
+              accept=".csv"
               aria-label="Choose a CSV file"
               className="sr-only"
               disabled={roster.busy}

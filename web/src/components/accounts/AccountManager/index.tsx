@@ -58,15 +58,13 @@ export function AccountManager() {
         <SelectField
           label="Role"
           value={screen.filters.role}
-          onChange={(event) => screen.filter({ role: event.target.value as UserFilters["role"] })}
+          onChange={(value) => screen.filter({ role: value as UserFilters["role"] })}
           options={[{ value: "", label: "Any role" }, ...ROLE_OPTIONS]}
         />
         <SelectField
           label="Status"
           value={screen.filters.status}
-          onChange={(event) =>
-            screen.filter({ status: event.target.value as UserFilters["status"] })
-          }
+          onChange={(value) => screen.filter({ status: value as UserFilters["status"] })}
           options={[
             { value: "", label: "Any status" },
             { value: "active", label: "Active" },
@@ -220,7 +218,7 @@ export function AccountManager() {
             hint="Member reads Member documents. EBMB and Admin also read EBMB documents."
             options={ROLE_OPTIONS}
             value={screen.form.role}
-            onChange={(event) => screen.setForm({ role: event.target.value as UserRoleDto })}
+            onChange={(value) => screen.setForm({ role: value as UserRoleDto })}
           />
           <FormField
             label="Semester"
@@ -256,7 +254,7 @@ export function AccountManager() {
           label="New role"
           options={ROLE_OPTIONS}
           value={screen.role}
-          onChange={(event) => screen.setRole(event.target.value as UserRoleDto)}
+          onChange={(value) => screen.setRole(value as UserRoleDto)}
         />
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={SECONDARY_BUTTON} onClick={screen.closeRole}>

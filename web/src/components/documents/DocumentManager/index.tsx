@@ -62,9 +62,7 @@ export function DocumentManager() {
         <SelectField
           label="Status"
           value={screen.filters.status}
-          onChange={(event) =>
-            screen.filter({ status: event.target.value as DocumentFilters["status"] })
-          }
+          onChange={(value) => screen.filter({ status: value as DocumentFilters["status"] })}
           options={[
             { value: "", label: "Any status" },
             ...Object.entries(STATUS).map(([value, { name }]) => ({ value, label: name })),
@@ -73,8 +71,8 @@ export function DocumentManager() {
         <SelectField
           label="Access level"
           value={screen.filters.accessLevel}
-          onChange={(event) =>
-            screen.filter({ accessLevel: event.target.value as DocumentFilters["accessLevel"] })
+          onChange={(value) =>
+            screen.filter({ accessLevel: value as DocumentFilters["accessLevel"] })
           }
           options={[
             { value: "", label: "Any level" },
@@ -85,9 +83,7 @@ export function DocumentManager() {
         <SelectField
           label="Versions"
           value={screen.filters.versions}
-          onChange={(event) =>
-            screen.filter({ versions: event.target.value as DocumentFilters["versions"] })
-          }
+          onChange={(value) => screen.filter({ versions: value as DocumentFilters["versions"] })}
           options={[
             { value: "current", label: "Current only" },
             { value: "all", label: "Current and archived" },

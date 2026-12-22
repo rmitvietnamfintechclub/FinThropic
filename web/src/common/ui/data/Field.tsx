@@ -1,4 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
+import { Select, type SelectProps } from "./Select";
 import { CONTROL } from "./styles";
 
 /** A control with its label above. A placeholder is never the label. */
@@ -64,24 +65,11 @@ export function TextField({
 export function SelectField({
   label,
   hint,
-  options,
   ...select
-}: {
-  label: string;
-  hint?: string;
-  options: { value: string; label: string }[];
-} & ComponentProps<"select">) {
+}: { label: string; hint?: string } & Omit<SelectProps, "id" | "aria-label" | "aria-describedby">) {
   return (
     <Labelled label={label} hint={hint}>
-      {(id, hintId) => (
-        <select id={id} aria-describedby={hintId} className={CONTROL} {...select}>
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      )}
+      {(id, hintId) => <Select id={id} aria-describedby={hintId} {...select} />}
     </Labelled>
   );
 }

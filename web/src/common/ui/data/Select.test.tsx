@@ -33,6 +33,8 @@ it("is named by its label, shows the chosen option and goes back to the empty on
   const pick = async (name: string) => {
     fireEvent.click(field);
     const option = await screen.findByRole("option", { name });
+    // The Content Security Policy of production blocks a <style> without the nonce.
+    expect(document.querySelector("style")).toBeNull();
     fireEvent.pointerDown(option);
     fireEvent.click(option);
   };

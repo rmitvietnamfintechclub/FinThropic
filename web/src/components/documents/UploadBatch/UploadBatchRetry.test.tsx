@@ -51,13 +51,17 @@ function server() {
   return { calls, transfers, end };
 }
 
-async function startUpload(transfers: Transfer[]) {
+function fillAndSend() {
   render(<UploadBatch />);
   fireEvent.change(screen.getByLabelText("Choose files"), {
     target: { files: [new File(["x"], "a.pdf"), new File(["yy"], "b.pdf")] },
   });
   fireEvent.change(screen.getByLabelText("Academic year"), { target: { value: "2026" } });
   fireEvent.click(screen.getByRole("button", { name: "Upload 2 files" }));
+}
+
+async function startUpload(transfers: Transfer[]) {
+  fillAndSend();
   await waitFor(() => expect(transfers).toHaveLength(2));
 }
 
@@ -67,6 +71,26 @@ const marks = (calls: string[]) => calls.filter((call) => call === "uploaded").l
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe("a batch of copies only", () => {
+  it("sends nothing and does not say that files arrived", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (_url, init) =>
+      init?.method === "POST"
+        ? Response.json({
+            batchId: BATCH,
+            files: [
+              { name: "a.pdf", documentId: null, uploadUrl: null, duplicateOf: "first.pdf" },
+              { name: "b.pdf", documentId: null, uploadUrl: null, duplicateOf: "first.pdf" },
+            ],
+          })
+        : Response.json({ items: [], page: 1, pageSize: 100, total: 0 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    fillAndSend();
+    await waitFor(() => expect(screen.getAllByText(/The first copy is kept/)).toHaveLength(2));
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/uploaded"))).toEqual([]);
+  });
 });
 
 describe("retrying a transfer", () => {
@@ -87,15 +111,17 @@ describe("retrying a transfer", () => {
     await startUpload(transfers);
     await end("a.pdf", false);
     await end("b.pdf", false);
-    await waitFor(() => expect(marks(calls)).toBe(1));
+    await waitFor(() => expect(retry("b.pdf")).not.toBeNull());
+    // Nothing arrived, so there was nothing to mark.
+    expect(marks(calls)).toBe(0);
 
     fireEvent.click(retry("a.pdf")!);
     fireEvent.click(retry("b.pdf")!);
     await waitFor(() => expect(transfers).toHaveLength(2));
     await end("a.pdf", true);
-    expect(marks(calls)).toBe(1);
+    expect(marks(calls)).toBe(0);
     await end("b.pdf", true);
-    await waitFor(() => expect(marks(calls)).toBe(2));
+    await waitFor(() => expect(marks(calls)).toBe(1));
   });
 
   it("still marks the files that arrived when the last retry fails", async () => {
@@ -103,13 +129,15 @@ describe("retrying a transfer", () => {
     await startUpload(transfers);
     await end("a.pdf", false);
     await end("b.pdf", false);
-    await waitFor(() => expect(marks(calls)).toBe(1));
+    await waitFor(() => expect(retry("b.pdf")).not.toBeNull());
+    // Nothing arrived, so there was nothing to mark.
+    expect(marks(calls)).toBe(0);
 
     fireEvent.click(retry("a.pdf")!);
     fireEvent.click(retry("b.pdf")!);
     await waitFor(() => expect(transfers).toHaveLength(2));
     await end("a.pdf", true);
     await end("b.pdf", false);
-    await waitFor(() => expect(marks(calls)).toBe(2));
+    await waitFor(() => expect(marks(calls)).toBe(1));
   });
 });

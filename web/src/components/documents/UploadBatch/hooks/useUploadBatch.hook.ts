@@ -166,10 +166,10 @@ export function useUploadBatch() {
       setBatchId(created.batchId);
       setTransfer({ done: 0, total: created.files.length });
       // The reply is in the order sent.
-      await Promise.all(
+      const arrived = await Promise.all(
         created.files.map(async (result, index) => {
           const row = queued[index];
-          if (!row) return;
+          if (!row) return false;
           const finished = () => setTransfer((now) => ({ ...now, done: now.done + 1 }));
           if (!result.documentId) {
             patch(row.key, {
@@ -177,7 +177,7 @@ export function useUploadBatch() {
               reason: `The same as “${result.duplicateOf}”. The first copy is kept.`,
             });
             finished();
-            return;
+            return false;
           }
           patch(row.key, {
             state: "uploading",
@@ -186,13 +186,17 @@ export function useUploadBatch() {
           });
           try {
             if (result.uploadUrl) await sendFile(result.uploadUrl, row.file);
+            return true;
           } catch {
             patch(row.key, { state: "failed", reason: TRANSFER_FAILED, transferFailed: true });
+            return false;
+          } finally {
+            finished();
           }
-          finished();
         }),
       );
-      await confirmUpload(created.batchId);
+      // Nothing arrived (all failed or all copies): there is nothing to index yet.
+      if (arrived.includes(true)) await confirmUpload(created.batchId);
     } catch (error) {
       if (!leaveIfSignedOut(error)) say("We could not upload these files. Try again.");
     } finally {

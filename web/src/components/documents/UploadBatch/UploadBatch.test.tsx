@@ -87,7 +87,7 @@ describe("UploadBatch", () => {
     const calls = server(["put"]);
     uploadOneFile();
     fireEvent.click(await screen.findByRole("button", { name: "Retry a.pdf" }));
-    await waitFor(() => expect(calls).toEqual(["create", "put", "uploaded", "put", "uploaded"]));
+    await waitFor(() => expect(calls).toEqual(["create", "put", "put", "uploaded"]));
     await screen.findByText("Indexing");
   });
 

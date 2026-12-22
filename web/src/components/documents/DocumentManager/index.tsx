@@ -163,8 +163,8 @@ export function DocumentManager() {
                 {
                   header: "Owner",
                   cell: (document) => (
-                    // Room for a full name on one line; a longer one still wraps.
-                    <div className="flex flex-col md:min-w-36">
+                    // Room for a full name on one line; below 1280 px the file name needs it more.
+                    <div className="flex flex-col xl:min-w-36">
                       <span>{document.owner}</span>
                       <span className="text-xs text-ink-muted">
                         {formatDate(document.createdAt)}

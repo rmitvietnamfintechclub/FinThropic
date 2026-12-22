@@ -55,7 +55,7 @@ export function ProfileMenu({
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner side="top" align="start" sideOffset={8} className="z-50 outline-none">
-            <Menu.Popup className="w-60 rounded-2xl border border-neutral-200 bg-surface p-1.5 text-ink shadow-2xl outline-none">
+            <Menu.Popup className="motion-pop w-60 rounded-2xl border border-neutral-200 bg-surface p-1.5 text-ink shadow-2xl outline-none">
               {profile.account ? (
                 <p className="truncate px-3 py-2 text-xs text-ink-muted">{profile.account.email}</p>
               ) : null}

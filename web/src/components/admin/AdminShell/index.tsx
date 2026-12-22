@@ -117,8 +117,8 @@ export function AdminShell({
 
       <Dialog.Root open={shell.drawerOpen} onOpenChange={shell.setDrawerOpen}>
         <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-          <Dialog.Popup className="fixed inset-y-0 left-0 z-40 flex w-full flex-col bg-surface text-ink shadow-2xl sm:w-80">
+          <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40 motion-backdrop" />
+          <Dialog.Popup className="motion-drawer-left fixed inset-y-0 left-0 z-40 flex w-full flex-col bg-surface text-ink shadow-2xl sm:w-80">
             <Dialog.Title className="sr-only">Admin menu</Dialog.Title>
             <div className={HEAD}>
               <Brand />

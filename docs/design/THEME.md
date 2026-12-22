@@ -142,6 +142,8 @@ Style: **clean and minimal**.
 - **Disabled:** 50% opacity, and say why nearby when the reason is not obvious.
 - **Targets:** at least 44 by 44 px for touch.
 - **Motion in the product (chat, admin):** 150 to 200 ms, only to show what changed.
+  - Dialogs and menus fade and grow from 96% in 150 ms, drawers slide in from their edge in 200 ms, and both go back the same way: the classes `motion-backdrop`, `motion-pop`, `motion-drawer-left` and `motion-drawer-right` in `globals.css`. The dialog keeps its last content while it closes (`common/ui/WhileOpen`).
+  - The buttons of the admin screens shrink to 97% while pressed.
 - **Motion on the welcome page:**
   - The logo intro plays first; reveals start when it ends.
   - Blocks: fade and 16 to 48 px slide, 800 ms, `cubic-bezier(0.16, 1, 0.3, 1)`, once, on scrolling into view.

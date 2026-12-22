@@ -62,8 +62,8 @@ export function CitationViewer() {
   return (
     <Dialog.Root open onOpenChange={(next) => !next && viewer.close()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Popup className="fixed inset-y-0 right-0 z-40 flex w-full flex-col bg-surface text-ink shadow-2xl sm:w-[28rem]">
+        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40 motion-backdrop" />
+        <Dialog.Popup className="motion-drawer-right fixed inset-y-0 right-0 z-40 flex w-full flex-col bg-surface text-ink shadow-2xl sm:w-[28rem]">
           <div className={HEADER}>
             <Dialog.Title className="font-semibold">{title}</Dialog.Title>
             <Dialog.Close aria-label="Close source" className={CLOSE}>

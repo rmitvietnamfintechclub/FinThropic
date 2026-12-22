@@ -47,8 +47,8 @@ export function SettingsDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
-        <Dialog.Popup className="fixed inset-0 z-50 flex flex-col bg-surface text-ink shadow-2xl sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-[min(36rem,calc(100svh-2rem))] sm:w-[min(44rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl">
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 motion-backdrop" />
+        <Dialog.Popup className="motion-pop fixed inset-0 z-50 flex flex-col bg-surface text-ink shadow-2xl sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-[min(36rem,calc(100svh-2rem))] sm:w-[min(44rem,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl">
           <div className="flex flex-none items-center justify-between border-b border-neutral-200 py-2 pr-2 pl-5">
             <Dialog.Title className="text-lg font-semibold">Settings</Dialog.Title>
             <Dialog.Close

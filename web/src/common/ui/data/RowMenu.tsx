@@ -23,7 +23,7 @@ export function RowMenu({ label, actions }: { label: string; actions: RowAction[
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={4} className="z-50 outline-none">
-          <Menu.Popup className="min-w-52 rounded-2xl border border-neutral-200 bg-surface p-1.5 text-ink shadow-2xl outline-none">
+          <Menu.Popup className="motion-pop min-w-52 rounded-2xl border border-neutral-200 bg-surface p-1.5 text-ink shadow-2xl outline-none">
             {actions.map(({ label: name, icon: Icon, danger, disabled, onSelect }) => (
               <Menu.Item
                 key={name}

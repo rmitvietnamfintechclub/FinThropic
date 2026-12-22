@@ -137,12 +137,12 @@ export function ChatHistory({
         }}
       >
         <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
+          <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40 motion-backdrop" />
           <Dialog.Popup
             // Choosing a conversation closes the drawer from inside, so there is no trigger to
             // return to: without this the focus falls back to the page.
             finalFocus={barOpenRef}
-            className="fixed inset-y-0 left-0 z-40 flex w-full flex-col bg-surface text-ink shadow-2xl sm:w-80"
+            className="motion-drawer-left fixed inset-y-0 left-0 z-40 flex w-full flex-col bg-surface text-ink shadow-2xl sm:w-80"
           >
             <Dialog.Title className="sr-only">Chat history</Dialog.Title>
             <div className={HEAD}>

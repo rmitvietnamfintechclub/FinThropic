@@ -1,12 +1,107 @@
+<!DOCTYPE html>
 <!-- The reset email (#238). The link opens /set-password with the token hash, and the server checks
 it only when the new password is sent, so an email scanner that follows the link cannot use it up.
+The same look as the invitation (invite.html): change both together.
 The hosted project needs the same template: Authentication, Emails, "Reset password". -->
-<h2>Reset your FinThropic password</h2>
-<p>
-  Someone asked to reset the password of your FinThropic account. If it was you, open this link to
-  choose a new one. It works once, for one hour.
-</p>
-<p>
-  <a href="{{ .SiteURL }}/set-password?token_hash={{ .TokenHash }}&amp;type=recovery">Set a new password</a>
-</p>
-<p>If you did not ask, ignore this email: your password stays the same.</p>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>Reset your FinThropic password</title>
+  <!-- Narrow screens only; clients that drop <style> keep the 40 px sides. -->
+  <style>
+    @media (max-width: 480px) { .px { padding-left: 20px !important; padding-right: 20px !important; } }
+  </style>
+</head>
+<body style="margin:0; padding:0; background-color:#F4F4F5; -webkit-text-size-adjust:100%;">
+  <!-- Preview text shown after the subject in the inbox list. -->
+  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">
+    Choose a new password. The link works once, for one hour.
+  </div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F4F4F5;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:600px; background-color:#FFFFFF; border:1px solid #E5E5E5; border-radius:14px; overflow:hidden;">
+          <!-- Header: the app logo and name on white (the orange logo is muddy on gold), then a gold
+               band, as gold is a surface in THEME.md. -->
+          <tr>
+            <td class="px" style="padding:28px 40px 24px 40px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="padding-right:14px; vertical-align:middle;">
+                    <img src="{{ .SiteURL }}/brand/finthropic-logo.png" width="72" height="55" alt="FinThropic logo" style="display:block; border:0; outline:none; text-decoration:none;">
+                  </td>
+                  <td style="vertical-align:middle; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+                    <div style="font-size:24px; line-height:28px; font-weight:700; color:#171717;">FinThropic</div>
+                    <div style="font-size:13px; line-height:18px; color:#525252;">RMIT Vietnam FinTech Club</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td bgcolor="#E4B550" height="6" style="background-color:#E4B550; height:6px; line-height:6px; font-size:0;">&nbsp;</td>
+          </tr>
+          <!-- Message -->
+          <tr>
+            <td class="px" style="padding:40px 40px 8px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#171717;">
+              <h1 style="margin:0 0 16px 0; font-size:24px; line-height:32px; font-weight:700; color:#171717;">Reset your password</h1>
+              <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#404040;">
+                Someone asked to reset the password of the FinThropic account <strong style="color:#171717;">{{ .Email }}</strong>.
+              </p>
+              <p style="margin:0 0 28px 0; font-size:16px; line-height:24px; color:#404040;">
+                If it was you, choose a new password.
+              </p>
+              <!-- Button: navy is for buttons only; the cell colour also shows in Outlook. -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td bgcolor="#020D65" style="background-color:#020D65; border-radius:10px;">
+                    <a href="{{ .SiteURL }}/set-password?token_hash={{ .TokenHash }}&amp;type=recovery" target="_blank" style="display:inline-block; padding:14px 28px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:16px; line-height:20px; font-weight:600; color:#FFFFFF; text-decoration:none; border-radius:10px;">Set a new password</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:20px 0 0 0; font-size:14px; line-height:20px; color:#525252;">
+                The link works once and expires in 1 hour. If it has expired, ask for a new one on the sign-in page, under &ldquo;Forgot password?&rdquo;.
+              </p>
+            </td>
+          </tr>
+          <!-- Fallback link for clients that block the button. -->
+          <tr>
+            <td class="px" style="padding:24px 40px 32px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="border-top:1px solid #E5E5E5; padding-top:20px; font-size:13px; line-height:20px; color:#525252;">
+                    Button not working? Copy this link into your browser:<br>
+                    <a href="{{ .SiteURL }}/set-password?token_hash={{ .TokenHash }}&amp;type=recovery" style="color:#171717; text-decoration:underline; word-break:break-all;">{{ .SiteURL }}/set-password?token_hash={{ .TokenHash }}&amp;type=recovery</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- Footer with the club mark. The name stays ink: its logo colours are for the site header only (THEME.md). -->
+          <tr>
+            <td class="px" style="background-color:#FAFAFA; border-top:1px solid #E5E5E5; padding:24px 40px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="padding-right:10px; vertical-align:middle;">
+                    <img src="{{ .SiteURL }}/brand/fintech-club-mark.png" width="28" height="28" alt="" style="display:block; border:0;">
+                  </td>
+                  <td style="vertical-align:middle; font-size:14px; line-height:20px; font-weight:700; color:#171717;">
+                    RMIT Vietnam FinTech Club
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:12px 0 0 0; font-size:12px; line-height:18px; color:#737373;">
+                You received this email because someone asked for a new password for this address.
+                If it was not you, ignore this email: your password stays the same.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

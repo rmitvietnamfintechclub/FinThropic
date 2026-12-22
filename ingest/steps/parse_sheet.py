@@ -33,6 +33,13 @@ def _header_and_rows(rows: Iterable[tuple[int, Sequence[Any]]], sheet: str | Non
         return []
     header_line = _row_line([_cell(value) for value in filled[0][1]])
     body = filled[1:]
+    if not body and sheet is not None:
+        # A tab with one filled row, such as a notice in a single cell: the row is the text. Without
+        # this it disappears unseen among the other tabs. A CSV with only a header still gives no
+        # block, so the whole file is reported as failed (test_failures.py).
+        number = filled[0][0]
+        text = f"[{sheet}, rows {number}-{number}]\n{header_line}"
+        return [Section(number=1, text=text, sheet=sheet, row=number)]
 
     def block_header(group: list[tuple[int, Sequence[Any]]]) -> str:
         label = f"[{sheet or 'CSV'}, rows {group[0][0]}-{group[-1][0]}]"

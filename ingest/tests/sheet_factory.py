@@ -32,6 +32,17 @@ def two_sheets_xlsx() -> BytesIO:
     return _save(workbook)
 
 
+def one_row_sheet_xlsx() -> BytesIO:
+    workbook = Workbook()
+    members = _first_sheet(workbook, "Members")
+    members.append(["Name", "Team"])
+    members.append(["Linh", "Design"])
+    notice = workbook.create_sheet("Notice")
+    notice.cell(row=3, column=1, value="The office is closed on Friday")
+    workbook.create_sheet("Empty")
+    return _save(workbook)
+
+
 def many_rows_xlsx(rows: int = 45) -> BytesIO:
     workbook = Workbook()
     sheet = _first_sheet(workbook, "Budget")

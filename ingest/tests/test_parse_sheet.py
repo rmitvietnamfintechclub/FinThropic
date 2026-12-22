@@ -21,6 +21,7 @@ from tests.sheet_factory import (
     long_rows_xlsx,
     many_rows_xlsx,
     merged_xlsx,
+    one_row_sheet_xlsx,
     two_sheets_xlsx,
     vietnamese_xlsx,
 )
@@ -44,6 +45,12 @@ def _write_bytes(tmp_path: Path, data: bytes, name: str) -> str:
 def test_two_sheets_become_blocks_with_their_sheet_names(tmp_path: Path) -> None:
     blocks = parse_sheet(_write(tmp_path, two_sheets_xlsx(), "two.xlsx"))
     assert [block.sheet for block in blocks] == ["Budget", "Events"]
+
+
+def test_sheet_with_one_row_keeps_its_text_and_row(tmp_path: Path) -> None:
+    blocks = parse_sheet(_write(tmp_path, one_row_sheet_xlsx(), "notice.xlsx"))
+    assert [(block.sheet, block.row) for block in blocks] == [("Members", 2), ("Notice", 3)]
+    assert blocks[1].text == "[Notice, rows 3-3]\nThe office is closed on Friday"
 
 
 def test_header_is_repeated_in_every_block(tmp_path: Path) -> None:

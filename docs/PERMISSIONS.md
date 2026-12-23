@@ -41,4 +41,4 @@ const response = await callAs("member", GET, {
 expect(response.status).toBe(403);
 ```
 
-`expectedFor(caller, allowed)` gives the status and error the tables above expect. `web/src/test/permissions.test.ts` runs every caller against the audit, users, document batch, consent and account routes. A new route adds a row there (PBI-018.2, #114). Database rules (Row Level Security by level, own conversations only) are tested in `supabase/tests/`.
+`expectedFor(caller, allowed)` gives the status and error the tables above expect. `web/src/test/permissions.test.ts` holds one line per route and method and runs every caller against it. It loads every `app/api/**/route.ts` itself, so CI fails when a route has no line there. Database rules (Row Level Security by level, own conversations only) are tested in `supabase/tests/`.

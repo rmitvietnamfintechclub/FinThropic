@@ -28,7 +28,7 @@ function Passage({ text }: { text: string }) {
         role="region"
         aria-label="Table in the source"
         tabIndex={0}
-        className="my-2 overflow-x-auto rounded-xl border border-neutral-200 whitespace-normal focus-visible:outline-2 focus-visible:outline-ink"
+        className="scroll-cue-x my-2 overflow-x-auto rounded-xl border border-neutral-200 whitespace-normal focus-visible:outline-2 focus-visible:outline-ink"
       >
         <table className="w-max min-w-full border-collapse text-sm leading-6">
           <tbody>

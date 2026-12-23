@@ -16,7 +16,7 @@ export function MarkdownTable({ children }: { children?: ReactNode }) {
         role="region"
         aria-label="Table in the answer"
         tabIndex={0}
-        className="w-full max-w-full overflow-x-auto rounded-xl border border-neutral-200 focus-visible:outline-2 focus-visible:outline-ink"
+        className="scroll-cue-x w-full max-w-full overflow-x-auto rounded-xl border border-neutral-200 focus-visible:outline-2 focus-visible:outline-ink"
       >
         <table ref={tableRef} className="w-max min-w-full border-collapse text-sm leading-6">
           {children}

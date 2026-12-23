@@ -134,6 +134,7 @@ Style: **clean and minimal**.
 
 - **Focus:** 2 px ink outline, 2 px offset, on every interactive element. Never remove it.
 - **Navy button hover:** 90% opacity.
+- **More to scroll to:** a soft shadow at the edge of a table (`scroll-cue-x`) or list (`scroll-cue-y`), gone at the end.
 - **Disabled:** 50% opacity, and say why nearby when the reason is not obvious.
 - **Targets:** at least 44 by 44 px for touch.
 - **Motion in the product (chat, admin):** 150 to 200 ms, only to show what changed.

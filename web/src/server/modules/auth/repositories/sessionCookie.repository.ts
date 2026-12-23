@@ -5,17 +5,12 @@ import { getEnv } from "@/server/config/env";
 import { createCookieClient } from "@/server/config/supabase";
 import { sessionCookieOptions } from "../constants/auth.constants";
 import type { SessionCookieRepository, SessionCookies } from "../interfaces/auth.interface";
+import { authErrorText, isAuthRefusal } from "./authErrors";
 
 type CookieClientFactory = (cookies: SessionCookies) => SupabaseClient<Database>;
 
 const realClient: CookieClientFactory = (cookies) =>
   createCookieClient(cookies, sessionCookieOptions(getEnv().NODE_ENV === "production"));
-
-/** Auth said no to the email and password: a 4xx other than 429. 429 is Auth throttling us. */
-function isRefusal(error: { status?: number }): boolean {
-  const status = error.status ?? 0;
-  return status >= 400 && status < 500 && status !== 429;
-}
 
 // Repository: Supabase Auth with the session kept in the cookie: sign in, refresh, sign out.
 export class SupabaseSessionCookieRepository implements SessionCookieRepository {
@@ -44,10 +39,8 @@ export class SupabaseSessionCookieRepository implements SessionCookieRepository 
     if (error) {
       // Supabase says "invalid_credentials" for both a wrong password and an unknown email, and the
       // caller turns every refusal into the same 401, so nothing here tells them apart.
-      if (isRefusal(error)) return null;
-      throw new Error(
-        `sign-in failed: ${error.status ?? "no status"} ${error.code ?? error.message}`,
-      );
+      if (isAuthRefusal(error)) return null;
+      throw new Error(`sign-in failed: ${authErrorText(error)}`);
     }
     if (!data.session) throw new Error("sign-in failed: Auth answered without a session");
     return { userId: data.session.user.id, accessToken: data.session.access_token };

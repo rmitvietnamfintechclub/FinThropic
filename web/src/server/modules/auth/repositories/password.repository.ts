@@ -8,22 +8,7 @@ import type {
   PasswordRepository,
   ResetLinkResult,
 } from "../interfaces/auth.interface";
-
-/** Auth said no to the link: a 4xx other than 429. 429 is Auth throttling us. */
-function isRefusal(error: { status?: number }): boolean {
-  const status = error.status ?? 0;
-  return status >= 400 && status < 500 && status !== 429;
-}
-
-/**
- * Auth's answers when it will not take a new password: `weak_password` (under its minimum length or
- * requirements, or a leaked password on plans that check) and `validation_failed` (over 72 bytes).
- */
-const PASSWORD_REFUSALS = new Set(["weak_password", "validation_failed"]);
-
-function errorText(error: { status?: number; code?: string; message: string }): string {
-  return `${error.status ?? "no status"} ${error.code ?? error.message}`;
-}
+import { authErrorText, isAuthRefusal, isPasswordRefusal } from "./authErrors";
 
 // Repository: Supabase Auth for a forgotten password (#238). The email's link carries a token hash
 // (supabase/templates/recovery.html), and the server checks it only when the person sends the new
@@ -41,7 +26,7 @@ export class SupabasePasswordRepository implements PasswordRepository {
     if (isAuthRetryableFetchError(error) && error.status === 0) {
       throw new Error(`reset email failed: ${error.message}`);
     }
-    return { kind: "not_sent", reason: errorText(error) };
+    return { kind: "not_sent", reason: authErrorText(error) };
   }
 
   async openLink(link: PasswordLink): Promise<LinkSession | null> {
@@ -52,8 +37,8 @@ export class SupabasePasswordRepository implements PasswordRepository {
     });
     if (error) {
       // Supabase says "otp_expired" for an expired, used or unknown link alike.
-      if (isRefusal(error)) return null;
-      throw new Error(`link check failed: ${errorText(error)}`);
+      if (isAuthRefusal(error)) return null;
+      throw new Error(`link check failed: ${authErrorText(error)}`);
     }
     if (!data.session) throw new Error("link check failed: Auth answered without a session");
 
@@ -63,8 +48,8 @@ export class SupabasePasswordRepository implements PasswordRepository {
         // "same_password": the account already has this password, which is the result asked for.
         if (!updateError || updateError.code === "same_password") return "set";
         // A refusal is an answer about the password, not a failure: the person can choose another.
-        if (updateError.code && PASSWORD_REFUSALS.has(updateError.code)) return "refused";
-        throw new Error(`password update failed: ${errorText(updateError)}`);
+        if (isPasswordRefusal(updateError)) return "refused";
+        throw new Error(`password update failed: ${authErrorText(updateError)}`);
       },
       endAllSessions: async () => {
         // "global" ends every session of the account at Auth, the link's own one too.

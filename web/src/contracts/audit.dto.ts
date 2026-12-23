@@ -14,6 +14,7 @@ export const AUDIT_ACTIONS = [
   "deactivate",
   "reactivated",
   "resend invitation",
+  "password changed",
 ] as const;
 
 /** The roles an event can be filtered by; "system" is an event with no actor. */

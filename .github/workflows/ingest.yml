@@ -34,7 +34,13 @@ jobs:
             echo "::warning::SUPABASE_SECRET_KEY or GEMINI_PAID_API_KEY is not set in this environment, so nothing is indexed"
             exit 0
           fi
-          rows=$(curl -fsS --retry 3 -H "apikey: $SUPABASE_SECRET_KEY" \
+          # A legacy service_role key needs Bearer too: with apikey alone it reads as a guest, zero rows.
+          auth=()
+          case "$SUPABASE_SECRET_KEY" in
+            sb_secret_*) ;;
+            *) auth=(-H "Authorization: Bearer $SUPABASE_SECRET_KEY") ;;
+          esac
+          rows=$(curl -fsS --retry 3 -H "apikey: $SUPABASE_SECRET_KEY" "${auth[@]}" \
             "$SUPABASE_URL/rest/v1/documents?status=eq.processing&storage_path=not.like.drive:*&select=id&limit=1")
           if [ "$rows" != "[]" ]; then echo "waiting=yes" >> "$GITHUB_OUTPUT"; fi
       - if: steps.queue.outputs.waiting == 'yes'

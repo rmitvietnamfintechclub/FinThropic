@@ -20,6 +20,8 @@ vi.mock("@/server/modules/auth", async () => ({
     forgotPassword: record("auth.forgotPassword"),
     setPassword: record("auth.setPassword"),
   },
+  ownPasswordController: { change: record("auth.changeOwnPassword") },
+  CHANGE_PASSWORD_LIMIT: limit,
   SIGN_IN_LIMITS: { perIpAndEmail: limit, perIp: limit },
   FORGOT_PASSWORD_LIMITS: { perIpAndEmail: limit, perIp: limit },
   SET_PASSWORD_LIMITS: { perIp: limit },
@@ -110,7 +112,7 @@ const rules: Record<string, Rule> = {
   "POST /api/consent": { who: SIGNED_IN, body: {} },
   "GET /api/account": { who: SIGNED_IN },
   "PATCH /api/account": { who: SIGNED_IN, body: { name: "New Name" } },
-  "POST /api/account/password": { who: NOT_BUILT, body: {} },
+  "POST /api/account/password": { who: SIGNED_IN, body: {} },
   "POST /api/account/avatar": { who: NOT_BUILT, body: {} },
   "DELETE /api/account/avatar": { who: NOT_BUILT },
 

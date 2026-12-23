@@ -18,7 +18,7 @@ export type ConsentResponseDto = z.infer<typeof consentResponseDtoSchema>;
 
 // The signed-in person's own account (the settings dialog) ----------------------
 //
-// GET and PATCH /api/account are built (#364); the password (#363) and picture (#365) routes are
+// GET and PATCH /api/account (#364) and the password (#363) are built; the picture (#365) routes are
 // still proposals. A person may change their display name, password and picture only. The email
 // (their sign-in), role and status belong to an Admin.
 

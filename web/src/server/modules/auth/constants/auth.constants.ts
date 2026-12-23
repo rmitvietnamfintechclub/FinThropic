@@ -63,3 +63,9 @@ export const FORGOT_PASSWORD_LIMITS = {
 export const SET_PASSWORD_LIMITS = {
   perIp: { limit: 10, windowSeconds: 15 * 60 },
 } as const;
+
+/**
+ * Tries at changing your own password (#363), per account: stops guessing the current password on an
+ * unlocked screen. A successful change does not count.
+ */
+export const CHANGE_PASSWORD_LIMIT = { limit: 5, windowSeconds: 15 * 60 } as const;

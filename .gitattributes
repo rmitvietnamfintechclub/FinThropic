@@ -1,0 +1,2 @@
+# LF on every machine: Windows clones otherwise get CRLF and fail format:check (#308).
+* text=auto eol=lf

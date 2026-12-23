@@ -80,6 +80,8 @@ Every chunk line provides `chunkId`, `documentName`, `text`, optional `embedText
 
 Every question line provides `id`, `question`, `gold` (`null` for no-answer), optional `history` (`[{role: "user" | "assistant", text}]`, same turn shape as `docs/MODELS.md`), `language` (`"en" | "vi" | "mixed"`), `typedWithoutDiacritics`, `expectedAnswer`, and `expectedFacts`:
 
+`pairId` joins the English and the Vietnamese form of one question (#467). A pair is exactly one `en` and one `vi` row with the same `gold`, or the run stops. The report then counts the pairs that pass in both languages, only in English, only in Vietnamese, or in neither. A question passes when it cites its gold and states no wrong fact, or, for a no-answer question, when it gives the fallback. Keep both forms in the same set: never one in tuning and one in hold-out.
+
 ```json
 {"id":"q-01","question":"What is the fee?","language":"en","typedWithoutDiacritics":false,"expectedAnswer":"50,000 VND","expectedFacts":["50,000 VND"],"gold":{"documentName":"handbook.pdf","page":2}}
 {"id":"f-01","question":"How much is it per semester?","history":[{"role":"user","text":"Tell me about club membership."},{"role":"assistant","text":"Members pay a semester fee."}],"language":"en","gold":{"documentName":"handbook.pdf","page":2}}

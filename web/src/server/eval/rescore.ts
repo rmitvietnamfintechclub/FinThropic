@@ -10,6 +10,8 @@ import { parseSupportLabels, type SupportLabelRow } from "./supportLabels";
 const rescorableQuestionSchema = z.looseObject({
   id: z.string(),
   answerable: z.boolean(),
+  language: z.enum(["en", "vi", "mixed"]).optional(),
+  pairId: z.string().optional(),
   outcome: z.enum(["answered", "not_available"]),
   answer: z.string(),
   expectedLanguage: z.enum(["en", "vi"]).optional(),

@@ -1,4 +1,5 @@
 import "server-only";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { InputError, parseJsonl } from "./retrieval/inputs";
 
@@ -65,6 +66,8 @@ export const evalQuestionRowSchema = z.object({
   /** null marks a no-answer question where only FALLBACK_REPLY passes. */
   gold: evalGoldSchema.nullable(),
   language: z.enum(["en", "vi", "mixed"]).optional(),
+  /** The same question in English and Vietnamese shares one pairId (#467). */
+  pairId: nonEmptyText.optional(),
   expectedLanguage: z.enum(["en", "vi"]).optional(),
   typedWithoutDiacritics: z.boolean().optional(),
   expectedAnswer: nonEmptyText.nullable().optional(),
@@ -149,5 +152,24 @@ export function checkEvalInputs(chunks: EvalChunkRow[], questions: EvalQuestionR
       problems.push(`questions: "${id}": gold ${formatGoldLocation(gold)} matches no chunk`);
     }
   }
+  problems.push(...findPairProblems(questions));
   if (problems.length > 0) throw new InputError(problems);
+}
+
+/** A pair is one English and one Vietnamese row with the same gold, or its score means nothing. */
+function findPairProblems(questions: readonly EvalQuestionRow[]): string[] {
+  const pairs = Map.groupBy(
+    questions.filter((question) => question.pairId !== undefined),
+    (question) => question.pairId,
+  );
+  const problems: string[] = [];
+  for (const [pairId, rows] of pairs) {
+    const languages = rows.map((row) => row.language).sort();
+    if (languages.join() !== "en,vi") {
+      problems.push(`questions: pair "${pairId}" needs exactly one en and one vi row`);
+    } else if (!isDeepStrictEqual(rows[0]?.gold, rows[1]?.gold)) {
+      problems.push(`questions: pair "${pairId}" has two different golds`);
+    }
+  }
+  return problems;
 }

@@ -41,6 +41,7 @@ export interface EvalQuestionResult {
   gold: EvalGold | null;
   answerable: boolean;
   language?: "en" | "vi" | "mixed";
+  pairId?: string;
   expectedLanguage?: "en" | "vi";
   typedWithoutDiacritics?: boolean;
   expectedAnswer: string | null;
@@ -313,6 +314,7 @@ export async function runEvaluation(
         gold: question.gold,
         answerable,
         language: question.language,
+        ...(question.pairId !== undefined ? { pairId: question.pairId } : {}),
         ...(question.expectedLanguage !== undefined
           ? { expectedLanguage: question.expectedLanguage }
           : {}),

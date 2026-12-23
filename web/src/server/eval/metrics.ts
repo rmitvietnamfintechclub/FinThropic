@@ -38,6 +38,8 @@ export interface FaithfulnessReview {
 export interface MetricInputs {
   id: string;
   answerable: boolean;
+  language?: "en" | "vi" | "mixed";
+  pairId?: string;
   outcome: "answered" | "not_available";
   answer: string;
   expectedLanguage?: "en" | "vi";
@@ -50,6 +52,25 @@ export interface MetricInputs {
   citations: { number: number; chunkId: string; matchesGold: boolean }[];
   manualCorrect?: boolean | null;
   faithfulnessReview?: FaithfulnessReview;
+}
+
+export interface LanguageScore {
+  answerable: number;
+  correctCitations: number;
+  falseFallbacks: number;
+  noAnswer: number;
+  correctFallbacks: number;
+  /** Questions passed, answerable and no-answer together (see `passes`). */
+  passed: number;
+}
+
+/** The same question in both languages (#467). `onlyEn` and `onlyVi` count the language gaps. */
+export interface PairScore {
+  pairs: number;
+  both: number;
+  onlyEn: number;
+  onlyVi: number;
+  neither: number;
 }
 
 export interface EvalMetricsReport {
@@ -72,6 +93,8 @@ export interface EvalMetricsReport {
     evaluable: number;
     rate: number | null;
   };
+  byLanguage?: Record<"en" | "vi", LanguageScore>;
+  languagePairs?: PairScore;
   ranking: RankingMetrics;
   keywordZeroResultRate: {
     zeroCount: number;
@@ -273,6 +296,40 @@ export function scoreAnswerLanguage(
   return detectAnswerLanguage(item.answer, documentNames) === item.expectedLanguage;
 }
 
+/** One verdict per question: cites the gold and states no wrong fact, or refuses when it should. */
+function passes(item: MetricInputs): boolean {
+  return item.answerable
+    ? scoreCitations(item).correct && scoreAnswerCorrectness(item) !== false
+    : scoreFallback(item) === true;
+}
+
+function scoreLanguage(items: readonly MetricInputs[]): LanguageScore {
+  const answerable = items.filter((item) => item.answerable);
+  const noAnswer = items.filter((item) => !item.answerable);
+  return {
+    answerable: answerable.length,
+    correctCitations: answerable.filter((item) => scoreCitations(item).correct).length,
+    falseFallbacks: answerable.filter((item) => item.outcome === "not_available").length,
+    noAnswer: noAnswer.length,
+    correctFallbacks: noAnswer.filter((item) => scoreFallback(item)).length,
+    passed: items.filter(passes).length,
+  };
+}
+
+function scorePairs(items: readonly MetricInputs[]): PairScore {
+  const score: PairScore = { pairs: 0, both: 0, onlyEn: 0, onlyVi: 0, neither: 0 };
+  const paired = items.filter((item) => item.pairId !== undefined);
+  for (const rows of Map.groupBy(paired, (item) => item.pairId).values()) {
+    const en = rows.find((row) => row.language === "en");
+    const vi = rows.find((row) => row.language === "vi");
+    if (!en || !vi) continue;
+    score.pairs += 1;
+    if (passes(en)) score[passes(vi) ? "both" : "onlyEn"] += 1;
+    else score[passes(vi) ? "onlyVi" : "neither"] += 1;
+  }
+  return score;
+}
+
 export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsReport {
   const answerable = items.filter((i) => i.answerable);
   const noAnswer = items.filter((i) => !i.answerable);
@@ -381,6 +438,17 @@ export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsR
             rate: languageMatched / languageEvaluable,
           },
         }
+      : {}),
+    ...(items.some((item) => item.language !== undefined)
+      ? {
+          byLanguage: {
+            en: scoreLanguage(items.filter((item) => item.language === "en")),
+            vi: scoreLanguage(items.filter((item) => item.language === "vi")),
+          },
+        }
+      : {}),
+    ...(items.some((item) => item.pairId !== undefined)
+      ? { languagePairs: scorePairs(items) }
       : {}),
     ranking,
     keywordZeroResultRate: {

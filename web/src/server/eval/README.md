@@ -80,6 +80,8 @@ Every chunk line provides `chunkId`, `documentName`, `text`, optional `embedText
 
 Every question line provides `id`, `question`, `gold` (`null` for no-answer), optional `history` (`[{role: "user" | "assistant", text}]`, same turn shape as `docs/MODELS.md`), `language` (`"en" | "vi" | "mixed"`), `typedWithoutDiacritics`, `expectedAnswer`, and `expectedFacts`:
 
+An entry of `expectedFacts` can be a list of accepted wordings of one fact, for example `["two weeks", "2 tuần"]`. Optional `evidence` lists groups of phrases: a passage from any document that holds every phrase of one group also counts as gold, because the club keeps the same rule in several documents. Make each group specific enough that only a passage with the answer matches.
+
 `pairId` joins the English and the Vietnamese form of one question (#467). A pair is exactly one `en` and one `vi` row with the same `gold`, or the run stops. The report then counts the pairs that pass in both languages, only in English, only in Vietnamese, or in neither. A question passes when it cites its gold and states no wrong fact, or, for a no-answer question, when it gives the fallback. Keep both forms in the same set: never one in tuning and one in hold-out.
 
 ```json

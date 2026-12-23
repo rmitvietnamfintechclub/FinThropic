@@ -7,6 +7,7 @@ import {
   evalChunkRowSchema,
   evalQuestionRowSchema,
   extractRowRange,
+  holdsAnswer,
   matchesGold,
   parseJsonl,
 } from "./inputs";
@@ -36,6 +37,20 @@ const sampleChunks = [
 ];
 
 describe("eval inputs", () => {
+  it("counts another passage as gold only when it holds a whole evidence group", () => {
+    const gold = { documentName: "handbook.pdf", page: 2 };
+    const other = {
+      documentName: "rules.docx",
+      section: "Fees",
+      text: "Phí là 50,000 VND mỗi kỳ.",
+    };
+    expect(holdsAnswer(other, { gold })).toBe(false);
+    expect(holdsAnswer(other, { gold, evidence: [["phi", "50,000 VND"]] })).toBe(true);
+    expect(holdsAnswer(other, { gold, evidence: [["50,000 VND", "per year"]] })).toBe(false);
+    expect(holdsAnswer(other, { gold, evidence: [["0,000 VND"]] })).toBe(false);
+    expect(holdsAnswer(other, { gold: null, evidence: [["50,000 VND"]] })).toBe(false);
+  });
+
   it("parses PDF, DOCX, XLSX, and CSV chunk shapes in one schema", () => {
     const jsonl = sampleChunks.map((row) => JSON.stringify(row)).join("\n");
     const parsed = parseJsonl(jsonl, evalChunkRowSchema, "chunks.jsonl");

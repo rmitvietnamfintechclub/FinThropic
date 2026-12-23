@@ -1,6 +1,7 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import { foldDiacritics } from "./text";
 import { InputError, parseJsonl } from "./retrieval/inputs";
 
 export { InputError, parseJsonl };
@@ -59,6 +60,9 @@ export const evalHistoryTurnSchema = z.object({
   text: nonEmptyText,
 });
 
+const expectedFactSchema = z.union([nonEmptyText, z.array(nonEmptyText).min(1)]);
+export type ExpectedFact = z.infer<typeof expectedFactSchema>;
+
 export const evalQuestionRowSchema = z.object({
   id: z.string().min(1),
   question: nonEmptyText,
@@ -71,7 +75,13 @@ export const evalQuestionRowSchema = z.object({
   expectedLanguage: z.enum(["en", "vi"]).optional(),
   typedWithoutDiacritics: z.boolean().optional(),
   expectedAnswer: nonEmptyText.nullable().optional(),
-  expectedFacts: z.array(nonEmptyText).optional(),
+  /** Every entry must be in the answer. A list is one fact with accepted wordings. */
+  expectedFacts: z.array(expectedFactSchema).optional(),
+  /**
+   * Passages that hold the answer, wherever they are: a chunk with every phrase of one group counts
+   * as gold too. The club keeps the same rule in several documents, and any of them is a right source.
+   */
+  evidence: z.array(z.array(nonEmptyText).min(1)).min(1).optional(),
 });
 
 export type EvalChunkRow = z.infer<typeof evalChunkRowSchema>;
@@ -120,6 +130,22 @@ export function matchesGold(
   return false;
 }
 
+const foldText = (text: string) => foldDiacritics(text).replaceAll(/[^\p{L}\p{N}%]+/gu, " ");
+
+/** True when the chunk is the question's gold, or its text holds one whole group of `evidence`. */
+export function holdsAnswer(
+  chunk: Parameters<typeof matchesGold>[0],
+  question: Pick<EvalQuestionRow, "gold" | "evidence">,
+): boolean {
+  if (question.gold === null) return false;
+  if (matchesGold(chunk, question.gold)) return true;
+  if (!question.evidence) return false;
+  const text = ` ${foldText(chunk.text)} `;
+  return question.evidence.some((phrases) =>
+    phrases.every((phrase) => text.includes(` ${foldText(phrase).trim()} `)),
+  );
+}
+
 function findDuplicates(values: string[]): string[] {
   const seen = new Set<string>();
   const repeated = new Set<string>();
@@ -147,7 +173,8 @@ export function checkEvalInputs(chunks: EvalChunkRow[], questions: EvalQuestionR
   for (const id of findDuplicates(questions.map((question) => question.id))) {
     problems.push(`questions: duplicate id "${id}"`);
   }
-  for (const { id, gold } of questions) {
+  for (const { id, gold, evidence } of questions) {
+    if (gold === null && evidence) problems.push(`questions: "${id}": no gold but has evidence`);
     if (gold && !chunks.some((chunk) => matchesGold(chunk, gold))) {
       problems.push(`questions: "${id}": gold ${formatGoldLocation(gold)} matches no chunk`);
     }

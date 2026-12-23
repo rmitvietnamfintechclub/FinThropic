@@ -832,6 +832,25 @@ describe("eval metrics (PBI-013.2)", () => {
   });
 });
 
+describe("facts with accepted wordings", () => {
+  it.each([
+    ["Within two weeks [1].", true],
+    ["Trong vòng 2 tuần [1].", true],
+    ["Within three weeks [1].", false],
+  ])("scores %s as %s", (answer, expected) => {
+    expect(
+      scoreAnswerCorrectness({
+        answerable: true,
+        outcome: "answered",
+        answer,
+        expectedAnswer: "Two weeks",
+        expectedFacts: [["two weeks", "2 tuần"]],
+        manualCorrect: null,
+      }),
+    ).toBe(expected);
+  });
+});
+
 describe("scores per language and per pair (#467)", () => {
   const refused: Partial<MetricInputs> = {
     outcome: "not_available",

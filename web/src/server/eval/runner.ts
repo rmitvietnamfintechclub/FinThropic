@@ -2,7 +2,13 @@ import "server-only";
 import type { Embedder, LanguageModel, Reranker } from "@/server/ai/ports";
 import { createRagSteps, runPipeline, type RagChunk } from "@/server/modules/chat";
 import type { SearchRepository } from "@/server/modules/documents";
-import { matchesGold, type EvalChunkRow, type EvalGold, type EvalQuestionRow } from "./inputs";
+import {
+  holdsAnswer,
+  type EvalChunkRow,
+  type EvalGold,
+  type EvalQuestionRow,
+  type ExpectedFact,
+} from "./inputs";
 import {
   computeEvalMetrics,
   countCitedSentences,
@@ -45,7 +51,7 @@ export interface EvalQuestionResult {
   expectedLanguage?: "en" | "vi";
   typedWithoutDiacritics?: boolean;
   expectedAnswer: string | null;
-  expectedFacts: string[];
+  expectedFacts: ExpectedFact[];
   rewritten: boolean;
   rewrittenQuestion: string | null;
   modelCalls: number;
@@ -137,12 +143,11 @@ function toGoldCandidate(
 
 function goldHitRank(
   items: readonly Pick<RagChunk, "chunkId" | "documentName" | "page" | "text">[],
-  gold: EvalGold | null,
+  question: Pick<EvalQuestionRow, "gold" | "evidence">,
   chunkById: ReadonlyMap<string, EvalChunkRow>,
 ): number | null {
-  if (!gold) return null;
   for (let i = 0; i < items.length; i++) {
-    if (matchesGold(toGoldCandidate(items[i], chunkById), gold)) return i + 1;
+    if (holdsAnswer(toGoldCandidate(items[i], chunkById), question)) return i + 1;
   }
   return null;
 }
@@ -245,8 +250,7 @@ export async function runEvaluation(
 
       const retrievedChunks: EvalRetrievedChunk[] = ctx.chunks.map((chunk) => {
         const stored = chunkById.get(chunk.chunkId);
-        const hit =
-          question.gold !== null && matchesGold(toGoldCandidate(chunk, chunkById), question.gold);
+        const hit = holdsAnswer(toGoldCandidate(chunk, chunkById), question);
         return {
           chunkId: chunk.chunkId,
           documentName: chunk.documentName,
@@ -261,9 +265,7 @@ export async function runEvaluation(
 
       const citations = ctx.citations.map((citation) => {
         const stored = chunkById.get(citation.chunkId);
-        const hit =
-          question.gold !== null &&
-          matchesGold(toGoldCandidate(citation, chunkById), question.gold);
+        const hit = holdsAnswer(toGoldCandidate(citation, chunkById), question);
         return {
           ...citation,
           page: stored ? (stored.page ?? null) : citation.page,
@@ -276,7 +278,7 @@ export async function runEvaluation(
       const answerable = question.gold !== null;
       const expectedAnswer = question.expectedAnswer ?? null;
       const expectedFacts = question.expectedFacts ?? [];
-      const firstHitRank = goldHitRank(ctx.chunks, question.gold, chunkById);
+      const firstHitRank = goldHitRank(ctx.chunks, question, chunkById);
       const top1VectorSimilarity = vectorMatches[0]?.score ?? 0;
 
       const citeScore = scoreCitations({
@@ -331,8 +333,8 @@ export async function runEvaluation(
         rerankLatencyMs: (ctx.timings.rerank ?? 0) + (ctx.rerankRetryMs ?? 0),
         totalLatencyMs,
         firstHitRank,
-        vectorHitRank: goldHitRank(vectorMatches, question.gold, chunkById),
-        keywordHitRank: goldHitRank(keywordMatches, question.gold, chunkById),
+        vectorHitRank: goldHitRank(vectorMatches, question, chunkById),
+        keywordHitRank: goldHitRank(keywordMatches, question, chunkById),
         vectorResultCount: vectorMatches.length,
         keywordResultCount: keywordMatches.length,
         top1VectorSimilarity,

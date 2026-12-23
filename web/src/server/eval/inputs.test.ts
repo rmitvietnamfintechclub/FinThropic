@@ -131,6 +131,30 @@ describe("eval inputs", () => {
     );
   });
 
+  it("refuses a pair that is not one English and one Vietnamese row with the same gold", () => {
+    const row = (
+      id: string,
+      language: "en" | "vi",
+      gold: { documentName: string; page: number },
+    ) => ({
+      id,
+      question: "Fee?",
+      language,
+      pairId: "fee",
+      gold,
+    });
+    const fee = { documentName: "handbook.pdf", page: 2 };
+    expect(() =>
+      checkEvalInputs(sampleChunks, [row("a", "en", fee), row("b", "vi", fee)]),
+    ).not.toThrow();
+    expect(() => checkEvalInputs(sampleChunks, [row("a", "en", fee)])).toThrow(
+      'pair "fee" needs exactly one en and one vi row',
+    );
+    expect(() =>
+      checkEvalInputs(sampleChunks, [row("a", "en", fee), { ...row("b", "vi", fee), gold: null }]),
+    ).toThrow('pair "fee" has two different golds');
+  });
+
   it("parses optional follow-up history turns and rejects invalid history turns", () => {
     const withHistory = parseJsonl(
       JSON.stringify({

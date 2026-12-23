@@ -831,3 +831,46 @@ describe("eval metrics (PBI-013.2)", () => {
     });
   });
 });
+
+describe("scores per language and per pair (#467)", () => {
+  const refused: Partial<MetricInputs> = {
+    outcome: "not_available",
+    answer: FALLBACK_REPLY,
+    citations: [],
+  };
+
+  it("shows a question that is answered in one language and refused in the other", () => {
+    const metrics = computeEvalMetrics([
+      makeItem({ id: "a-en", pairId: "a", language: "en" }),
+      makeItem({ id: "a-vi", pairId: "a", language: "vi" }),
+      makeItem({ id: "b-en", pairId: "b", language: "en", ...refused }),
+      makeItem({ id: "b-vi", pairId: "b", language: "vi" }),
+      makeItem({ id: "n-en", pairId: "n", language: "en", answerable: false, ...refused }),
+      makeItem({ id: "n-vi", pairId: "n", language: "vi", answerable: false }),
+    ]);
+
+    expect(metrics.languagePairs).toEqual({ pairs: 3, both: 1, onlyEn: 1, onlyVi: 1, neither: 0 });
+    expect(metrics.byLanguage?.en).toEqual({
+      answerable: 2,
+      correctCitations: 1,
+      falseFallbacks: 1,
+      noAnswer: 1,
+      correctFallbacks: 1,
+      passed: 2,
+    });
+    expect(metrics.byLanguage?.vi).toMatchObject({ passed: 2, correctFallbacks: 0 });
+  });
+
+  it("does not pass an answer that cites the right place but states a wrong fact", () => {
+    const metrics = computeEvalMetrics([
+      makeItem({ language: "en", expectedFacts: ["70,000 VND"], answer: "It is 50,000 VND [1]." }),
+    ]);
+    expect(metrics.byLanguage?.en).toMatchObject({ correctCitations: 1, passed: 0 });
+  });
+
+  it("adds nothing when the questions carry no language and no pair", () => {
+    const metrics = computeEvalMetrics([makeItem({ language: undefined })]);
+    expect(metrics.byLanguage).toBeUndefined();
+    expect(metrics.languagePairs).toBeUndefined();
+  });
+});

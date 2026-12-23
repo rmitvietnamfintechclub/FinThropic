@@ -131,6 +131,15 @@ export function formatEvalTerminalReport(summary: EvalRunSummary, header: string
           `  Answer language    ${metrics.answerLanguage.matched}/${metrics.answerLanguage.evaluable} (${pct(metrics.answerLanguage.rate)})`,
         ]
       : []),
+    ...Object.entries(metrics.byLanguage ?? {}).map(
+      ([language, score]) =>
+        `  ${language.toUpperCase().padEnd(18)} passed ${score.passed}/${score.answerable + score.noAnswer}, citations ${score.correctCitations}/${score.answerable}, fallbacks ${score.correctFallbacks}/${score.noAnswer}, false fallbacks ${score.falseFallbacks}`,
+    ),
+    ...(metrics.languagePairs
+      ? [
+          `  Language pairs     ${metrics.languagePairs.both}/${metrics.languagePairs.pairs} pass in both, only EN ${metrics.languagePairs.onlyEn}, only VI ${metrics.languagePairs.onlyVi}, neither ${metrics.languagePairs.neither}`,
+        ]
+      : []),
     ...Object.entries(metrics.ranking.recallAt).map(
       ([k, v]) => `  Recall${k.padEnd(13)}${v.toFixed(3)} (${pct(v)})`,
     ),

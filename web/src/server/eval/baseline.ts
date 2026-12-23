@@ -14,6 +14,16 @@ const rateCountSchema = z.object({
   rate: z.number().nullable(),
 });
 
+const count = z.int().nonnegative();
+const languageScoreSchema = z.object({
+  answerable: count,
+  correctCitations: count,
+  falseFallbacks: count,
+  noAnswer: count,
+  correctFallbacks: count,
+  passed: count,
+});
+
 export const evalMetricsSchema = z.object({
   correctAnswers: rateCountSchema.extend({ evaluable: z.int().nonnegative() }),
   correctCitations: z.object({
@@ -33,6 +43,10 @@ export const evalMetricsSchema = z.object({
       evaluable: z.int().nonnegative(),
       rate: z.number().nullable(),
     })
+    .optional(),
+  byLanguage: z.object({ en: languageScoreSchema, vi: languageScoreSchema }).optional(),
+  languagePairs: z
+    .object({ pairs: count, both: count, onlyEn: count, onlyVi: count, neither: count })
     .optional(),
   ranking: z.object({
     answerableCount: z.int().nonnegative(),

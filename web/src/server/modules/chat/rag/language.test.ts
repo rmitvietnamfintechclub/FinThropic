@@ -84,4 +84,16 @@ describe("detectAnswerLanguage", () => {
     const answer = "Theo five-page-text.pdf [1], phí hội viên là 50,000 VND mỗi học kỳ [1].";
     expect(detectAnswerLanguage(answer, ["five-page-text.pdf"])).toBe("vi");
   });
+
+  it("keeps an English answer that quotes a Vietnamese address as English", () => {
+    const answer =
+      "The invoice must be made out to CÔNG TY TNHH ĐẠI HỌC RMIT VIỆT NAM [1]. The address given in the club documents is 702 đường Nguyễn Văn Linh, Phường Tân Hưng, and it must be used from July 2025 on every invoice that the club sends for reimbursement [1].";
+    expect(detectAnswerLanguage(answer)).toBe("en");
+  });
+
+  it("reads a long Vietnamese answer with English terms as Vietnamese", () => {
+    const answer =
+      "CLB phải gửi Event Report Template cho Student Life trong vòng 2 tuần sau khi sự kiện kết thúc, kèm theo hình ảnh và hóa đơn của sự kiện [1].";
+    expect(detectAnswerLanguage(answer)).toBe("vi");
+  });
 });

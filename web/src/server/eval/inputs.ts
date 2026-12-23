@@ -13,25 +13,17 @@ const nonEmptyText = z.string().trim().min(1);
  * Full pipeline chunk schema (camelCase): supports PDF (`page`), DOCX (`section`),
  * XLSX (`sheet` + `row`/`rowEnd`), and CSV (`row`/`rowEnd`).
  */
-export const evalChunkRowSchema = z
-  .object({
-    chunkId: z.string().min(1),
-    documentName: z.string().min(1),
-    text: nonEmptyText,
-    embedText: nonEmptyText.optional(),
-    page: positiveInt.nullable().optional(),
-    section: nonEmptyText.nullable().optional(),
-    sheet: nonEmptyText.nullable().optional(),
-    row: positiveInt.nullable().optional(),
-    rowEnd: positiveInt.nullable().optional(),
-  })
-  .refine(
-    (value) =>
-      (value.page !== null && value.page !== undefined) ||
-      (value.section !== null && value.section !== undefined) ||
-      (value.row !== null && value.row !== undefined),
-    "chunk must provide at least one location: page, section, or row",
-  );
+export const evalChunkRowSchema = z.object({
+  chunkId: z.string().min(1),
+  documentName: z.string().min(1),
+  text: nonEmptyText,
+  embedText: nonEmptyText.optional(),
+  page: positiveInt.nullable().optional(),
+  section: nonEmptyText.nullable().optional(),
+  sheet: nonEmptyText.nullable().optional(),
+  row: positiveInt.nullable().optional(),
+  rowEnd: positiveInt.nullable().optional(),
+});
 
 /**
  * Gold answer location per PBI-012 / docs/MODELS.md: a document plus page, section, or
@@ -52,8 +44,8 @@ export const evalGoldSchema = z
       value.section !== undefined,
       value.row !== undefined,
     ].filter(Boolean).length;
-    return families === 1;
-  }, "gold must name exactly one location: page, section, or row (with optional sheet)");
+    return families <= 1;
+  }, "gold must name at most one location: page, section, or row (with optional sheet)");
 
 export const evalHistoryTurnSchema = z.object({
   role: z.enum(["user", "assistant"]),
@@ -127,7 +119,8 @@ export function matchesGold(
     const range = extractRowRange(chunk);
     return range !== null && gold.row >= range.start && gold.row <= range.end;
   }
-  return false;
+  // A short letter or minutes file has no pages, headings or rows, so its gold is the document.
+  return !chunk.page && !chunk.section && !chunk.row;
 }
 
 const foldText = (text: string) => foldDiacritics(text).replaceAll(/[^\p{L}\p{N}%]+/gu, " ");
@@ -159,6 +152,7 @@ function findDuplicates(values: string[]): string[] {
 function formatGoldLocation(gold: EvalGold): string {
   if (gold.page !== undefined) return `${gold.documentName} page ${gold.page}`;
   if (gold.section !== undefined) return `${gold.documentName} section "${gold.section}"`;
+  if (gold.row === undefined) return `${gold.documentName} (no place)`;
   return gold.sheet !== undefined
     ? `${gold.documentName} ${gold.sheet} row ${gold.row}`
     : `${gold.documentName} row ${gold.row}`;

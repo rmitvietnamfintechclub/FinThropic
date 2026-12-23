@@ -40,7 +40,12 @@ export {
   type MarkdownCodeSegment,
 } from "./rag/citations";
 export { mergeRrf } from "./rag/steps/mergeRrf.step";
-export { createRagSteps, runPipeline, type RagPipelineDeps } from "./rag/pipeline";
+export {
+  createBilingualSteps,
+  createRagSteps,
+  runPipeline,
+  type RagPipelineDeps,
+} from "./rag/pipeline";
 export { PROMPT_VERSION } from "./rag/prompt";
 export type { KeywordMatch, RagChunk, RagCitation, RagContext, RagStep } from "./rag/types";
 

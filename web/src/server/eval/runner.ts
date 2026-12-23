@@ -1,7 +1,13 @@
 import "server-only";
 import type { Embedder, LanguageModel, Reranker } from "@/server/ai/ports";
-import { createRagSteps, runPipeline, type RagChunk } from "@/server/modules/chat";
-import type { SearchRepository } from "@/server/modules/documents";
+import {
+  createBilingualSteps,
+  createRagSteps,
+  runPipeline,
+  type RagChunk,
+  type RagStep,
+} from "@/server/modules/chat";
+import type { KeywordChunkMatch, SearchRepository } from "@/server/modules/documents";
 import {
   holdsAnswer,
   type EvalChunkRow,
@@ -120,6 +126,12 @@ export interface EvalRunnerDeps {
   searchRepository?: SearchRepository;
   /** Whether to include `rewriteFollowUp` in the RAG pipeline (default: `true`). */
   rewrite?: boolean;
+  /** Measure the bilingual search of the live site (ADR 0040); without it, the older hybrid search. */
+  bilingual?: {
+    queryRewriter: LanguageModel;
+    expansionEmbedder: Embedder;
+    translate: (question: string) => Promise<string>;
+  };
   /** Whether to enable `rerank` when a reranker is provided (default: `true`). */
   rerank?: boolean;
 }
@@ -196,20 +208,19 @@ export async function runEvaluation(
   let currentRewriteCalls = 0;
   let currentGenerateCalls = 0;
   let currentRerankCalls = 0;
-  const trackedGenerateModel: LanguageModel = {
+  const trackModel = (model: LanguageModel, count: () => void): LanguageModel => ({
     async generate(input) {
       activeModelCalls += 1;
-      currentGenerateCalls += 1;
-      return deps.languageModel.generate(input);
+      count();
+      return model.generate(input);
     },
+  });
+  const countRewrite = () => {
+    currentRewriteCalls += 1;
   };
-  const trackedRewriteModel: LanguageModel = {
-    async generate(input) {
-      activeModelCalls += 1;
-      currentRewriteCalls += 1;
-      return deps.languageModel.generate(input);
-    },
-  };
+  const trackedGenerateModel = trackModel(deps.languageModel, () => {
+    currentGenerateCalls += 1;
+  });
   const trackedReranker: Reranker | undefined =
     rerankEnabled && deps.reranker
       ? {
@@ -219,16 +230,43 @@ export async function runEvaluation(
           },
         }
       : undefined;
-  const baseSteps = createRagSteps({
-    embedder: deps.embedder,
-    getSearchRepository: () => activeRepository,
-    languageModel: trackedGenerateModel,
-    rewriteModel: trackedRewriteModel,
-    rewriteOnMiss: rewriteEnabled,
-    reranker: trackedReranker,
-  });
-  assertExpectedRagSteps(baseSteps);
-  const steps = baseSteps.filter((step) => rewriteEnabled || step.name !== REWRITE_STEP_NAME);
+  let bm25Matches: KeywordChunkMatch[] = [];
+  let steps: RagStep[];
+  if (deps.bilingual) {
+    if (!ownedRepository) throw new Error("bilingual eval needs its own search database");
+    const repository = ownedRepository;
+    await repository.useBilingual();
+    steps = createBilingualSteps({
+      embedder: deps.embedder,
+      expansionEmbedder: deps.bilingual.expansionEmbedder,
+      queryRewriter: rewriteEnabled
+        ? trackModel(deps.bilingual.queryRewriter, countRewrite)
+        : { generate: async () => ({ text: "", tokens: 0 }) },
+      getSearchRepository: () => ({
+        searchVector: repository.searchVector,
+        searchKeyword: repository.searchKeyword,
+        async searchBm25(...query) {
+          const lists = await repository.searchBm25(...query);
+          bm25Matches = [...lists.english, ...lists.original];
+          return lists;
+        },
+      }),
+      translate: deps.bilingual.translate,
+      languageModel: trackedGenerateModel,
+      reranker: trackedReranker,
+    });
+  } else {
+    const baseSteps = createRagSteps({
+      embedder: deps.embedder,
+      getSearchRepository: () => activeRepository,
+      languageModel: trackedGenerateModel,
+      rewriteModel: trackModel(deps.languageModel, countRewrite),
+      rewriteOnMiss: rewriteEnabled,
+      reranker: trackedReranker,
+    });
+    assertExpectedRagSteps(baseSteps);
+    steps = baseSteps.filter((step) => rewriteEnabled || step.name !== REWRITE_STEP_NAME);
+  }
 
   const evalSession = { userId: "eval", role: "ebmb", accessToken: "eval" } as const;
   const results: EvalQuestionResult[] = [];
@@ -238,6 +276,7 @@ export async function runEvaluation(
       currentRewriteCalls = 0;
       currentGenerateCalls = 0;
       currentRerankCalls = 0;
+      bm25Matches = [];
       const started = performance.now();
       const ctx = await runPipeline(
         { question: question.question, history: question.history ?? [], session: evalSession },
@@ -246,7 +285,7 @@ export async function runEvaluation(
       const totalLatencyMs = Math.round(performance.now() - started);
       const modelCalls = activeModelCalls - callsBefore;
       const vectorMatches = ctx.vectorMatches ?? [];
-      const keywordMatches = ctx.keywordMatches ?? [];
+      const keywordMatches = ctx.keywordMatches ?? bm25Matches;
 
       const retrievedChunks: EvalRetrievedChunk[] = ctx.chunks.map((chunk) => {
         const stored = chunkById.get(chunk.chunkId);

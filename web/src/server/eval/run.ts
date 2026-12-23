@@ -16,7 +16,12 @@ import {
   type EvalQuestionRow,
 } from "./inputs";
 import { EmbeddingCache, cachedEmbedder } from "./retrieval/embeddingCache";
-import { extractiveFakeLanguageModel, runEvaluation, type EvalRunSummary } from "./runner";
+import {
+  extractiveFakeLanguageModel,
+  runEvaluation,
+  type EvalRunnerDeps,
+  type EvalRunSummary,
+} from "./runner";
 import { extractCitedSentences } from "./sentenceSplit";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
@@ -80,6 +85,7 @@ interface ModeAdapters {
   chatModel: string;
   languageModel: LanguageModel;
   reranker: Reranker;
+  bilingual: NonNullable<EvalRunnerDeps["bilingual"]>;
 }
 
 const MODES = new Map<string, () => Promise<ModeAdapters>>([
@@ -87,7 +93,13 @@ const MODES = new Map<string, () => Promise<ModeAdapters>>([
     "fake",
     async () => {
       const { fakeWordEmbedder, fakeReranker } = await import("@/server/ai/adapters/fake");
+      const { englishTerms } = await import("@/server/ai/adapters/translate");
       return {
+        bilingual: {
+          queryRewriter: extractiveFakeLanguageModel,
+          expansionEmbedder: fakeWordEmbedder,
+          translate: async (question) => englishTerms(question),
+        },
         embedder: fakeWordEmbedder,
         embeddingModel: "fake-word-hash-v1",
         chatModel: "fake-extractive-v1",
@@ -101,10 +113,22 @@ const MODES = new Map<string, () => Promise<ModeAdapters>>([
     async () => {
       const env = getEnv();
       assertGatewayEvalConfig(env);
-      const { gatewayEmbedder, gatewayLanguageModel, gatewayReranker, embeddingModelInfo } =
-        await import("@/server/ai/adapters/gateway");
+      const {
+        gatewayEmbedder,
+        expansionEmbedder,
+        gatewayLanguageModel,
+        gatewayQueryRewriter,
+        gatewayReranker,
+        embeddingModelInfo,
+      } = await import("@/server/ai/adapters/gateway");
+      const { translateQuestion } = await import("@/server/ai/adapters/translate");
       const { model, dimensions } = embeddingModelInfo();
       return {
+        bilingual: {
+          queryRewriter: gatewayQueryRewriter,
+          expansionEmbedder,
+          translate: translateQuestion,
+        },
         embedder: gatewayEmbedder,
         embeddingModel: `${model}@${dimensions}`,
         chatModel: env.AI_CHAT_MODEL,
@@ -187,6 +211,7 @@ async function main(): Promise<number> {
       "no-cache": { type: "boolean", default: false },
       "no-rewrite": { type: "boolean", default: false },
       "no-rerank": { type: "boolean", default: false },
+      search: { type: "string", default: "bilingual" },
       "judge-support": { type: "boolean", default: false },
     },
   });
@@ -194,6 +219,11 @@ async function main(): Promise<number> {
   const load = MODES.get(values.mode);
   if (!load) {
     process.stderr.write(`--mode must be one of: ${[...MODES.keys()].join(", ")}\n`);
+    return 2;
+  }
+
+  if (values.search !== "bilingual" && values.search !== "hybrid") {
+    process.stderr.write("--search must be one of: bilingual, hybrid\n");
     return 2;
   }
 
@@ -231,6 +261,7 @@ async function main(): Promise<number> {
     reranker: adapters.reranker,
     rewrite: rewriteEnabled,
     rerank: rerankEnabled,
+    ...(values.search === "bilingual" ? { bilingual: adapters.bilingual } : {}),
   });
 
   // Judge results stay isolated in `citationSupportJudge` so automatic verdicts never overwrite
@@ -302,6 +333,7 @@ async function main(): Promise<number> {
     dirty,
     createdAt: new Date().toISOString(),
     mode: values.mode,
+    search: values.search,
     promptVersion: PROMPT_VERSION,
     models: {
       embedding: adapters.embeddingModel,

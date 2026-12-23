@@ -57,14 +57,15 @@ describe("eval inputs", () => {
     expect(parsed).toHaveLength(4);
   });
 
-  it("rejects a chunk without page, section, or row", () => {
-    expect(() =>
-      parseJsonl(
-        JSON.stringify({ chunkId: "c0", documentName: "bad.pdf", text: "missing loc" }),
-        evalChunkRowSchema,
-        "chunks.jsonl",
-      ),
-    ).toThrow(InputError);
+  it("uses the whole document as gold when it has no pages, headings or rows", () => {
+    const [letter] = parseJsonl(
+      JSON.stringify({ chunkId: "c0", documentName: "letter.docx", text: "Join one project." }),
+      evalChunkRowSchema,
+      "chunks.jsonl",
+    );
+    expect(matchesGold(letter, { documentName: "letter.docx" })).toBe(true);
+    expect(matchesGold(letter, { documentName: "other.docx" })).toBe(false);
+    expect(matchesGold(sampleChunks[0], { documentName: "handbook.pdf" })).toBe(false);
   });
 
   it("rejects sheet without row and multi-location gold objects", () => {
@@ -82,7 +83,7 @@ describe("eval inputs", () => {
       "sheet requires row",
     );
     expect(() => parseJsonl(badBoth, evalQuestionRowSchema, "q.jsonl")).toThrow(
-      "exactly one location",
+      "at most one location",
     );
   });
 

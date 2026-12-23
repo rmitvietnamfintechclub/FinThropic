@@ -14,6 +14,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 from zipfile import BadZipFile
 
 import pymupdf
@@ -21,7 +22,13 @@ from docx.opc.exceptions import PackageNotFoundError
 from openpyxl.utils.exceptions import InvalidFileException
 
 from cleaning import clean_pages
-from config import MAX_REPEATED_LINE_WORDS, MIN_PAGES_FOR_REPEAT_RULE
+from config import (
+    MAX_REPEATED_LINE_WORDS,
+    MIN_PAGES_FOR_REPEAT_RULE,
+    OCR_BELOW_LETTERS,
+    OCR_DPI,
+    OCR_MIN_GAIN,
+)
 from models.chunk import Context, Page, Section
 from steps.parse_docx import parse_docx
 from steps.parse_sheet import parse_sheet
@@ -40,6 +47,10 @@ class ParserError(Exception):
 
 class NoReadableTextError(ParserError):
     """The PDF has no text layer at all: scanned images only."""
+
+
+class OcrUnavailableError(ParserError):
+    """A page has no text of its own and this machine cannot read it from its picture."""
 
 
 class PdfParseError(ParserError):
@@ -98,18 +109,47 @@ def read_raw_pages(path: str) -> list[tuple[int, list[str], int]]:
             raise PasswordProtected("the file is password protected")
         for index in range(doc.page_count):
             page = doc.load_page(index)  # type: ignore[no-untyped-call]
-            lines: list[str] = []
-            for block in page.get_text("blocks", sort=False):
-                if block[6] != 0:
-                    continue
-                block_lines = str(block[4]).splitlines()
-                if not any(line.strip() for line in block_lines):
-                    continue
-                if lines:
-                    lines.append("")
-                lines.extend(block_lines)
-            raw.append((index + 1, lines, len(page.get_images(full=True))))
+            lines = _block_lines(page.get_text("blocks", sort=False))
+            images = len(page.get_images(full=True))
+            letters = _letters(lines)
+            if letters < OCR_BELOW_LETTERS and (images or page.get_cdrawings()):
+                read = _block_lines(_ocr_blocks(page))
+                # Slides with a short title and a logo keep their own exact text.
+                if _letters(read) > 2 * letters + OCR_MIN_GAIN:
+                    lines = read
+            raw.append((index + 1, lines, images))
     return raw
+
+
+def _block_lines(blocks: list[Any]) -> list[str]:
+    lines: list[str] = []
+    for block in blocks:
+        if block[6] != 0:
+            continue
+        block_lines = str(block[4]).splitlines()
+        if not any(line.strip() for line in block_lines):
+            continue
+        if lines:
+            lines.append("")
+        lines.extend(block_lines)
+    return lines
+
+
+def _letters(lines: list[str]) -> int:
+    return sum(char.isalpha() for line in lines for char in line)
+
+
+def _ocr_blocks(page: Any) -> list[Any]:
+    """Read a page whose words are pictures or shapes, as "Print to PDF" saves them (ADR 0043)."""
+    try:
+        text_page = page.get_textpage_ocr(language="vie+eng", dpi=OCR_DPI, full=True)
+    except Exception as exc:  # noqa: BLE001 - pymupdf raises plain RuntimeError
+        # Never skip it quietly: the file would be ready, and nothing in it could be found.
+        raise OcrUnavailableError(
+            "a page needs OCR and Tesseract with English and Vietnamese is not installed"
+        ) from exc
+    blocks: list[Any] = page.get_text("blocks", sort=False, textpage=text_page)
+    return blocks
 
 
 def parse(path: str) -> list[Page]:

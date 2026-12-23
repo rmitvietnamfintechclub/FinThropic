@@ -37,6 +37,8 @@ jobs:
         with:
           python-version-file: ingest/.python-version
       - run: pip install -r ingest/requirements.txt -r ingest/requirements-drive.txt
+      - name: Install OCR for pages without text
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-vie
       # Parsers may print private data. Only the allowlisted summary leaves the runner.
       - name: Read the approved sheet and process sources
         working-directory: ingest

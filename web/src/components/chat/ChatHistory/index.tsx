@@ -1,8 +1,8 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { PanelLeftClose, PanelLeftOpen, SquarePen, X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { PanelLeftClose, PanelLeftOpen, Search, SquarePen, X } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { ResizeHandle } from "@/common/ui/sidebar/ResizeHandle";
 import { useSidebarWidth } from "@/common/ui/sidebar/useSidebarWidth";
 import { useMediaQuery, WIDE_SCREEN } from "@/hooks/useMediaQuery";
@@ -55,6 +55,32 @@ export function ChatHistory({
   useEffect(() => () => setOpen(false), [setOpen]);
 
   const drawerOpen = open && !wide;
+
+  // Ctrl+K or Cmd+K searches from anywhere on the page, so it first opens the closed sidebar.
+  const searchFromKeyboard = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey)) return;
+    if (history.total === 0 || history.toDelete) return;
+    event.preventDefault();
+    if (!wide) setOpen(true);
+    else if (hidden) toggle();
+    history.openSearch();
+  });
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => searchFromKeyboard(event);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
+  const searchButton =
+    history.total > 0 ? (
+      <IconButton
+        label="Search chats"
+        icon={Search}
+        data-search-button
+        aria-expanded={history.searching}
+        aria-keyshortcuts="Control+K Meta+K"
+        onClick={history.openSearch}
+      />
+    ) : null;
   // Opened from the drawer, the question is nested in it. As a second dialog beside it, the
   // drawer would be hidden from screen readers while it still held the focus.
   const deleteDialog = (
@@ -111,13 +137,22 @@ export function ChatHistory({
       {/* It stays mounted while closed, so the list, the search and the width are kept. Its
           right edge can be dragged to show more of long titles. */}
       <div
+        data-history
         style={{ width: `${sidebar.width / 16}rem` }}
         className={`relative hidden min-h-0 flex-none flex-col border-r border-neutral-200 transition-opacity duration-150 motion-reduce:transition-none ${sidebar.closing ? "opacity-40" : ""} ${hidden ? "" : "lg:flex"}`}
       >
         <div className={HEAD}>
           <Brand />
-          <div ref={closeRef}>
-            <IconButton label="Close sidebar" icon={PanelLeftClose} aria-expanded onClick={press} />
+          <div className="flex">
+            {searchButton}
+            <div ref={closeRef}>
+              <IconButton
+                label="Close sidebar"
+                icon={PanelLeftClose}
+                aria-expanded
+                onClick={press}
+              />
+            </div>
           </div>
         </div>
         <nav aria-label="Chat history" className={SCROLL}>
@@ -142,17 +177,21 @@ export function ChatHistory({
             // Choosing a conversation closes the drawer from inside, so there is no trigger to
             // return to: without this the focus falls back to the page.
             finalFocus={barOpenRef}
+            data-history
             className="motion-drawer-left fixed inset-y-0 left-0 z-40 flex w-full flex-col bg-surface text-ink shadow-2xl sm:w-80"
           >
             <Dialog.Title className="sr-only">Chat history</Dialog.Title>
             <div className={HEAD}>
               <Brand />
-              <Dialog.Close
-                aria-label="Close sidebar"
-                className="inline-grid size-11 cursor-pointer place-items-center rounded-full outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-ink"
-              >
-                <X aria-hidden className="size-5" />
-              </Dialog.Close>
+              <div className="flex">
+                {searchButton}
+                <Dialog.Close
+                  aria-label="Close sidebar"
+                  className="inline-grid size-11 cursor-pointer place-items-center rounded-full outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-ink"
+                >
+                  <X aria-hidden className="size-5" />
+                </Dialog.Close>
+              </div>
             </div>
             <div className={SCROLL}>
               <HistoryList history={history} />

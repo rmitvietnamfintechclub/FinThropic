@@ -71,6 +71,46 @@ describe("ChatHistory", () => {
   });
 });
 
+describe("ChatHistory search", () => {
+  const TWO = list([
+    { id: ID, title: "Sample question", updatedAt: "2026-12-01T00:00:00.000Z" },
+    { id: ID.replace("5d", "6d"), title: "Club budget", updatedAt: "2026-12-01T00:00:00.000Z" },
+  ]);
+
+  it("opens from the header button with the focus, and Escape shows every chat again", async () => {
+    reply(TWO);
+    render(<ChatHistory />);
+    const button = await screen.findByRole("button", { name: "Search chats" });
+    expect(screen.queryByRole("searchbox")).toBeNull();
+
+    fireEvent.click(button);
+    const field = screen.getByRole("searchbox", { name: "Search conversations by title" });
+    await waitFor(() => expect(field).toHaveFocus());
+    fireEvent.change(field, { target: { value: "budget" } });
+    expect(screen.queryByRole("button", { name: /^Sample question/ })).toBeNull();
+
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Sample question/ })).toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
+  it.each([{ ctrlKey: true }, { metaKey: true }])("opens with %o and K", async (modifier) => {
+    reply(TWO);
+    render(<ChatHistory />);
+    await screen.findByRole("button", { name: "Search chats" });
+    fireEvent.keyDown(window, { key: "k", ...modifier });
+    await waitFor(() => expect(screen.getByRole("searchbox")).toHaveFocus());
+  });
+
+  it("offers no search while there is nothing to search", async () => {
+    reply(list([]));
+    render(<ChatHistory />);
+    await screen.findByText("No conversations yet");
+    expect(screen.queryByRole("button", { name: "Search chats" })).toBeNull();
+  });
+});
+
 describe("ChatHistory drawer on a phone or tablet", () => {
   beforeEach(() =>
     vi.stubGlobal("matchMedia", (query: string) => ({

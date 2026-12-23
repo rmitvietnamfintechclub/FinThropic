@@ -146,7 +146,7 @@ def _ocr_blocks(page: Any) -> list[Any]:
     except Exception as exc:  # noqa: BLE001 - pymupdf raises plain RuntimeError
         # Never skip it quietly: the file would be ready, and nothing in it could be found.
         raise OcrUnavailableError(
-            "a page needs OCR and Tesseract with English and Vietnamese is not installed"
+            f"a page needs OCR (Tesseract with English and Vietnamese) and it failed: {exc}"
         ) from exc
     blocks: list[Any] = page.get_text("blocks", sort=False, textpage=text_page)
     return blocks

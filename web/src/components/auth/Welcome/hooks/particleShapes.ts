@@ -8,8 +8,8 @@ const PALE = "#dfe5ff";
 const BLUE = "#5b78ff";
 /** This share of the points never joins a picture and stays around it as dust. */
 const DUST = 0.1;
-/** The mark fills this share of the logo file from the top; the name is below it. */
-const MARK_SHARE = 0.66;
+/** The square around the mark in the logo file (624 x 477): left, top, side. The name is below it. */
+const MARK = [138, -20, 350] as const;
 
 type Draw = (context: CanvasRenderingContext2D) => void;
 
@@ -147,10 +147,8 @@ function points(draw: Draw, count: number, depth: number): Float32Array | null {
 /** One set of points per screen, in page order. Null when the browser cannot draw them. */
 export function buildShapes(logo: HTMLImageElement, count: number): Float32Array[] | null {
   // The mark only: the name under it is too fine for particles, and the headline says it.
-  const width = logo.naturalWidth;
-  const side = logo.naturalHeight * MARK_SHARE;
-  const drawLogo: Draw = (c) =>
-    c.drawImage(logo, (width - side) / 2, 0, side, side, 0, 0, SIZE, SIZE);
+  const [left, top, side] = MARK;
+  const drawLogo: Draw = (c) => c.drawImage(logo, left, top, side, side, 0, 0, SIZE, SIZE);
   const shapes = [
     points(drawLogo, count, 0.16),
     points(question, count, 0.08),

@@ -18,7 +18,7 @@
 /* The flash behind the burst: rays, a hot core and one ring, once. */
 .welcome-flash {
   position: absolute;
-  top: 37%;
+  top: 35%;
   left: 50%;
   width: 180vmax;
   aspect-ratio: 1;
@@ -53,7 +53,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   [data-live] .welcome-flash {
-    animation: welcome-flash 1.5s cubic-bezier(0.1, 0.8, 0.2, 1) both;
+    animation: welcome-flash 1.7s cubic-bezier(0.1, 0.8, 0.2, 1) both;
   }
 }
 
@@ -65,7 +65,8 @@
   1% {
     visibility: visible;
   }
-  9% {
+  6%,
+  30% {
     opacity: 1;
   }
   99% {

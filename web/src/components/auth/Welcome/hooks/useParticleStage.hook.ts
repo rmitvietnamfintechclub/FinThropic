@@ -5,9 +5,11 @@ import { afterIntro } from "@/common/ui/brand/useReveal";
 import { buildShapes, FLOATS_PER_POINT, morphAt } from "./particleShapes";
 
 const MAX_PIXEL_RATIO = 1.5;
-const BIRTH_SECONDS = 2.6;
+const BIRTH_SECONDS = 2.2;
 const BLAST_SECONDS = 1.6;
 const PHONE = 768;
+/** Slower than about 28 frames a second: draw fewer points. */
+const SLOW_FRAME_SECONDS = 0.036;
 /** Off the stage, on its middle line: it pushes nothing and turns nothing. */
 const FAR = [0, 99];
 
@@ -16,6 +18,7 @@ attribute vec3 fromPos; attribute vec3 fromColor; attribute vec3 toPos; attribut
 attribute vec4 seed;
 uniform float time, mixAmount, birth, blast, scale, aspect, pointSize;
 uniform vec2 offset, pointer, blastAt;
+uniform float textTop, strength;
 varying vec4 tint;
 void main() {
   float m = smoothstep(0.0, 1.0, clamp(mixAmount * 1.5 - seed.w * 0.5, 0.0, 1.0));
@@ -41,7 +44,9 @@ void main() {
   at += normalize(hit + 0.0001) * vec2(1.0 / aspect, 1.0) * push * (0.3 + seed.w * 1.1);
   gl_Position = vec4(at, 0.0, 1.0);
   gl_PointSize = pointSize * depth * (0.6 + seed.w * 0.9);
-  tint = vec4(mix(fromColor, toColor, m), (0.55 + 0.45 * seed.w) * min(birth * 8.0, 1.0));
+  tint = vec4(mix(fromColor, toColor, m), (0.55 + 0.45 * seed.w) * min(birth * 8.0, 1.0) * strength);
+  // On a phone the text is under the picture: points that fly into it fade.
+  tint.a *= mix(1.0, smoothstep(textTop - 0.12, textTop + 0.04, at.y), smoothstep(0.45, 0.9, birth));
 }`;
 
 const FRAGMENT = `
@@ -146,13 +151,15 @@ export function useParticleStage(paused: boolean) {
         "pointSize",
       ] as const;
       const uniform = Object.fromEntries(
-        [...names, "offset", "pointer", "blastAt"].map((n) => [
+        [...names, "textTop", "strength", "offset", "pointer", "blastAt"].map((n) => [
           n,
           gl.getUniformLocation(shader, n),
         ]),
       );
 
       let bound = -1;
+      let drawn = count;
+      let pace = 0.016;
       let last = 0;
       let time = 0;
       let birth = still ? 1 : 0;
@@ -172,6 +179,12 @@ export function useParticleStage(paused: boolean) {
         frame = 0;
         const step = Math.min(Math.max((now - last) / 1000, 0), 0.05);
         last = now;
+        // The points are in random order, so a shorter list is the same picture, only thinner.
+        pace += (step - pace) * 0.04;
+        if (pace > SLOW_FRAME_SECONDS && drawn > count / 4) {
+          drawn = Math.floor(drawn / 2);
+          pace = 0.016;
+        }
         if (!still && !pausedRef.current) time += step;
         birth = Math.min(birth + step / BIRTH_SECONDS, 1);
         blast = Math.min(blast + step / BLAST_SECONDS, 1);
@@ -189,19 +202,24 @@ export function useParticleStage(paused: boolean) {
         const phone = canvas.clientWidth < PHONE;
         // On the first screen the picture is in the middle; then it moves aside for the text.
         const aside = Math.min(Math.max(position, 0), 1);
-        const small = Math.min(aspect * 0.82, 0.5);
+        const small = Math.min(aspect * 0.8, 0.5) * (0.72 + aside * 0.28);
         gl.uniform1f(uniform.time, time);
         gl.uniform1f(uniform.mixAmount, still ? Math.round(mix) : mix);
         gl.uniform1f(uniform.birth, birth);
         gl.uniform1f(uniform.blast, blast);
         gl.uniform1f(uniform.aspect, aspect);
-        gl.uniform1f(uniform.scale, phone ? small : 0.62 + aside * 0.04);
+        gl.uniform1f(uniform.scale, phone ? small : 0.46 + aside * 0.2);
         gl.uniform1f(uniform.pointSize, (canvas.height / 900) * (phone ? 3.4 : 4.2));
-        gl.uniform2f(uniform.offset, phone ? 0 : aside * 0.44, phone ? 0.34 : 0.26 * (1 - aside));
+        gl.uniform2f(uniform.offset, phone ? 0 : aside * 0.44, phone ? 0.36 : 0.3 * (1 - aside));
+        // On a phone the text scrolls over the picture, so the picture steps back between two screens.
+        const between = Math.abs(position - Math.round(position));
+        const back = phone ? Math.min(Math.max((between - 0.1) / 0.15, 0), 1) : 0;
+        gl.uniform1f(uniform.strength, 1 - back * 0.85);
+        gl.uniform1f(uniform.textTop, phone ? -0.1 : -9);
         gl.uniform2fv(uniform.pointer, pointer);
         gl.uniform2fv(uniform.blastAt, blastAt);
         gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.drawArrays(gl.POINTS, 0, count);
+        gl.drawArrays(gl.POINTS, 0, drawn);
         const settled = birth === 1 && blast === 1 && Math.abs(scrolled() - position) < 0.001;
         if (visible && !(settled && (still || pausedRef.current))) request();
       };

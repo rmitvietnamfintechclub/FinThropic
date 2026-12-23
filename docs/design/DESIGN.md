@@ -89,7 +89,7 @@ Also design loading, empty and error states wherever a page fetches data.
 | 768 px | required for chat (#118) | The answer and cited passage stay readable. Chat checked on 4 December 2026. |
 | 1280 px | required | Side-by-side layouts. Content stays within a maximum width. |
 
-- **Welcome:** a short scrolling page: hero, then About (see its specification).
+- **Welcome:** a dark stage of five screens, then the gold About block (see its specification).
 - **Other guest pages:** one focused column or split, no navigation menu.
 - **Member shell:** header with the name FinThropic, history and sign-out. Chat is the main area.
 - **Citation panel:** beside the chat on desktop, full screen on phone. **Default:** side panel from 1024 px, overlay below (#210 recommends it; checked at 768 px in #118).
@@ -188,29 +188,26 @@ Source: PBI-043 in the club's backlog document (Role: Frontend 2, Priority: Shou
 
 | Rule | Requirement |
 | --- | --- |
-| AC1 | A signed-out visitor sees a one-screen introduction **in English** with a **Sign in** button and **no club content**: no document name, no sample answer |
+| AC1 | A signed-out visitor sees an introduction **in English** with a **Sign in** button and **no club content**: no document name, no sample answer |
 | AC2 | A signed-in Member or EBMB goes to the chat; an Admin to the admin area |
 | AC3 | No horizontal scroll at 360 px; Lighthouse accessibility score at least 90 |
 
-**Direction (Frontend 3, 1 December):** a landing page based on the "Lumora" studio reference, with a logo in place of the person in the centre of the hero. We take its layout and motion, and keep our theme and facts.
+**Direction (Project Leader, 23 December, PBI-067):** a dark, cinematic page that shows what FinThropic does. It replaces the white hero of 1 December, its pointer reveal, and the one-screen limit of AC1. The rule of no club content stays.
 
-**Conflict with AC1:** the page is a hero and About, so it still scrolls past one screen. **Open:** agree this with the Project Leader, or ship only the hero.
+**Screens, in order**
 
-**Sections, in order**
-
-| Section | Content |
+| Screen | Content |
 | --- | --- |
-| Header | **Clear glass bar, no gold** (THEME.md): the mark and the three-colour "RMIT Vietnam FinTech Club" on the left; date and time on the right, at every width (second row, right aligned, if too narrow). **No tab bar and no Sign in button** |
-| Hero | Two columns from 1024 px. Left: headline in three lines in the Masked Heading style, "Ask FinThropic / Get answers / From justified sources" (colours in THEME.md; **open:** confirm the wording of the third line), and **the page's only Sign in button** (React Bits Specular Button). Right: **a large FinThropic logo, floating in 3D**. No information card beside it. **No introduction paragraph**; About explains the product. Bottom: status bar, "For club members" on the left and "English and Vietnamese" on the right, at every width. No "Scroll to explore" link. **No background word** |
-| About | **On the gold block** (rounded top): one large statement revealed word by word, and who gets an account. The only section after the hero; it closes the page. No footer |
+| Header | A light glass bar over the dark stage: the mark and the three-colour club name on the left, date and time on the right. No links |
+| Hero | Particles burst out of one point and form the FinThropic mark. Under it the name, "Every club answer, with its source." and a gold **Sign in** button |
+| Four chapters | One screen each: ask in two languages, search the documents you may open, open the passage behind the answer, say so when there is no answer. From 768 px the text is on the left and the picture on the right; on a phone the picture is on top |
+| About | On the gold block: one large statement, who gets an account, and **Sign in** again. It closes the page. No footer |
 
-**Removed (Frontend 3, 1 December):** the header tabs, "What you can rely on", "From question to source" ("How it works") with the hero button that led to it, the Ask, Read, Check band, and both background watermarks. Later the same day: the file types list, the server status badge and the gold footer ("Have a question about the club?"), whose gold moved behind About. Do not add them back without a new decision.
+**The stage** (`Welcome/sub-components/ParticleStage.tsx`): one WebGL canvas stays in place while the five screens scroll over it, and the points form a new picture for each. The pictures are in `hooks/particleShapes.ts`, one per screen and in the same order. A click throws the points outwards. The canvas is decoration: all the text is in the page.
 
-On phones and tablets the hero stacks: logo, then headline and button.
-
-**Hero reveal:** moving the pointer paints a gold layer along a soft trail, showing the logo in white. The white copy follows the floating logo. It is decoration: nothing depends on it. Hero text is ink only, because gold can pass under it.
-
-**Open:** the floating logo moves without end. WCAG 2.2.2 asks for a way to pause motion that starts by itself and lasts over 5 seconds. Reduced-motion settings stop it, but there is no pause button.
+- **Pause button** (WCAG 2.2.2): bottom right, whenever the points drift.
+- **Reduced motion:** no burst, drift or flight; each screen shows its finished picture.
+- **No WebGL or no script:** the plain logo stays above the name.
 
 **Address:** the welcome page is `/` only. No in-page `#` links or section anchors; a leftover `#...` from an old bookmark is removed on load. There is no "Skip to content" link, because the header has nothing to tab through. **Add one back if links or buttons return to the header.**
 

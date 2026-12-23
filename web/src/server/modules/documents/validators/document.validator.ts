@@ -5,11 +5,12 @@ import { type DocumentQueryDto, documentQueryDtoSchema } from "@/contracts/docum
 const documentIdSchema = z.uuid();
 
 /**
- * Reads and checks the `:id` segment of `/api/documents/:id`. Malformed percent-encoding or a
- * non-uuid segment fails `z.uuid()` (a ZodError, 400 `invalid_request` in withErrorHandler).
+ * Reads and checks the `:id` segment of `/api/documents/:id`, `/api/documents/batches/:id` and, with
+ * `action`, `/:id/<action>`. Malformed percent-encoding or a non-uuid segment fails `z.uuid()` (a
+ * ZodError, 400 `invalid_request` in withErrorHandler).
  */
-export function readDocumentId(request: Request): string {
-  const raw = new URL(request.url).pathname.split("/").pop() ?? "";
+export function readDocumentId(request: Request, action?: "retry" | "uploaded"): string {
+  const raw = new URL(request.url).pathname.split("/").at(action ? -2 : -1) ?? "";
   let decoded: unknown;
   try {
     decoded = decodeURIComponent(raw);

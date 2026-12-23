@@ -1,0 +1,56 @@
+name: Index uploads
+
+# Indexes the files an Admin uploaded (ADR 0042). The app starts it after an upload; the schedule
+# finds what a failed or missing start left behind.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest-uploads
+  cancel-in-progress: false
+
+jobs:
+  index:
+    if: github.ref == 'refs/heads/main'
+    # The project the site uses. It must have no required reviewer, or every run waits for a person.
+    environment: test
+    runs-on: ubuntu-latest
+    # Below the 30 minute processing lock, so a killed run is dead before its files are taken again.
+    timeout-minutes: 25
+    env:
+      SUPABASE_URL: https://${{ secrets.SUPABASE_PROJECT_ID }}.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      GEMINI_PAID_API_KEY: ${{ secrets.GEMINI_PAID_API_KEY }}
+    steps:
+      - name: Look for waiting files
+        id: queue
+        run: |
+          if [ -z "$SUPABASE_SECRET_KEY" ] || [ -z "$GEMINI_PAID_API_KEY" ]; then
+            echo "::warning::SUPABASE_SECRET_KEY or GEMINI_PAID_API_KEY is not set in this environment, so nothing is indexed"
+            exit 0
+          fi
+          rows=$(curl -fsS --retry 3 -H "apikey: $SUPABASE_SECRET_KEY" \
+            "$SUPABASE_URL/rest/v1/documents?status=eq.processing&storage_path=not.like.drive:*&select=id&limit=1")
+          if [ "$rows" != "[]" ]; then echo "waiting=yes" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.queue.outputs.waiting == 'yes'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.queue.outputs.waiting == 'yes'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ingest/.python-version
+          cache: pip
+          cache-dependency-path: ingest/requirements.txt
+      - if: steps.queue.outputs.waiting == 'yes'
+        run: pip install -r ingest/requirements.txt
+      # Parsers may print document text and these logs are public. Only the counts leave the runner.
+      - if: steps.queue.outputs.waiting == 'yes'
+        name: Index the waiting files
+        working-directory: ingest
+        run: python -m worker >/dev/null 2>&1

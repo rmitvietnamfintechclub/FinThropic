@@ -164,6 +164,8 @@ export interface UploadRepository {
   signUpload(storagePath: string): Promise<string>;
   /** The upload_batches row and one `uploading` documents row per file, all or nothing. Returns the batch id. */
   createBatch(rows: NewBatchRows): Promise<string>;
+  /** The name of a current document with the same name, level and size, or null (#130). */
+  findSameFile(name: string, size: number, level: AccessLevel): Promise<string | null>;
 }
 
 export interface CreatedBatch {
@@ -172,13 +174,48 @@ export interface CreatedBatch {
     name: string;
     documentId: string | null;
     uploadUrl: string | null;
-    /** Set by duplicate detection (#130); null until then. */
+    /** The document this file copies (#130): it gets no row and no URL. */
     duplicateOf: string | null;
   }[];
 }
 
 export interface UploadService {
   createBatch(adminId: string, input: BatchRequestDto): Promise<CreatedBatch>;
+}
+
+// Indexing: hand files to the worker and read how far it is (#129, #130) ---------------------------
+
+export interface BatchFile {
+  documentId: string;
+  status: DocumentStatus;
+  error: string | null;
+  storagePath: string;
+}
+
+/** Admin client: reached only from an Admin's request. */
+export interface IndexingRepository {
+  /** The files of a batch, or null when there is no such batch. */
+  batchFiles(batchId: string): Promise<BatchFile[] | null>;
+  findFile(documentId: string): Promise<BatchFile | null>;
+  /** Whether the browser's upload reached Storage. */
+  hasArrived(storagePath: string): Promise<boolean>;
+  /** Moves the documents that are still `from` into the worker's queue. Returns how many moved. */
+  queue(documentIds: string[], from: DocumentStatus): Promise<number>;
+}
+
+/** Starts the Python worker. It never throws: the worker also looks at the queue on a schedule. */
+export interface WorkerStarter {
+  start(): Promise<void>;
+}
+
+export type QueueResult = "queued" | "not_found" | "conflict";
+
+export interface IndexingService {
+  /** Queues every file of the batch that arrived. `conflict`: none did, so there is nothing to index. */
+  confirmUpload(batchId: string): Promise<QueueResult>;
+  status(batchId: string): Promise<BatchFile[] | null>;
+  /** Indexes one failed document again. `conflict`: it is not failed, or its file is not in Storage. */
+  retry(documentId: string): Promise<QueueResult>;
 }
 
 // Delete a document (PBI-022.1, #132) ------------------------------------------------------------

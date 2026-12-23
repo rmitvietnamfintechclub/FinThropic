@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { pageOf, pageQueryShape } from "./paging";
 
-// Admin documents and batch upload. POST /api/documents/batches (#128), GET /api/documents (#494) and
-// DELETE /api/documents/:id (#132) are built. The other routes are planned in docs/ENDPOINTS.md but not
-// built, and their exact fields are open (#129, #130, #133); only the local mock serves them.
+// Admin documents and batch upload. Every route is built except PATCH /api/documents/:id (#133), which
+// only the local mock serves.
 
 export const MAX_BATCH_FILES = 20;
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;

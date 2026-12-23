@@ -169,6 +169,14 @@ Measured on 3 Dec 2026 with `python scripts/measure-limits.py fixtures/public`:
 
 What one chunk costs in the database: the vector is 4 x 768 + 8 = 3,080 bytes; with the text, the two search columns, the indexes and the row, a full-size chunk (300 tokens, about 1,290 bytes of text) measured 13,976 bytes on Postgres 17 with the tables of `supabase/migrations/`. So 500 MB holds about 37,500 full-size chunks, and 18,000 chunks take about 240 MB (48%), of which 53 MB is vectors. The fixture chunks are shorter (about 6.3 KB each). The script does not count the schema, Auth and Storage tables every project already has; the Supabase dashboard shows the real database size. Re-measure the factors in the script if the `chunks` table, its indexes or the chunk size change.
 
+## Ingest worker
+
+`.github/workflows/ingest.yml` indexes what an Admin uploads (ADR 0042). It runs in the GitHub environment `test`, which needs `SUPABASE_PROJECT_ID`, `SUPABASE_SECRET_KEY` and `GEMINI_PAID_API_KEY`; without the last two it warns and does nothing.
+
+- Start at once: set `INGEST_DISPATCH_TOKEN` in Vercel to a fine-grained GitHub token for this repository with only "Actions: read and write". Without it, files wait for the five-minute schedule.
+- A file stuck in `processing`: open Actions, "Index uploads", and run it by hand. A run that was killed releases its files after 30 minutes.
+- Run it against a local database: `SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SECRET_KEY=... GEMINI_PAID_API_KEY=... python -m worker` from `ingest/`.
+
 ## Load the listed Drive files
 
 `scripts/load-drive-files.py` (#387) loads the rows of the file list into the `documents` bucket and table, with the level from the `Level` column. Run it from the repository root with `ingest/requirements.txt` installed:
@@ -194,7 +202,7 @@ To keep within the free plan, the script loads identical files at the same level
 
 To benchmark on the test project, load only synthetic files into their own manifest, then delete them: `--sample 20 --manifest fixtures/private/load-drive-files/sample.json`, then `--undo fixtures/private/load-drive-files/sample.json` with the same keys. Keep the same inputs and order on a retry so the sample stays fixed.
 
-Each file gets a `documents` row with status `uploading` and goes to `<documentId>/<file name>` in the bucket. The key uses an ASCII copy of the name because Storage refuses accents and brackets in keys; the table keeps the real name. Files stay in `uploading` until the worker trigger (#129) exists. A re-run skips a file already loaded with the same folder, name and content. It finds them in `fixtures/private/load-drive-files/manifest-<project host>.json`, one per project, so keep that file. A file whose content or level changed since it was loaded goes on the problem list, and you replace it by hand.
+Each file gets a `documents` row with status `uploading` and goes to `<documentId>/<file name>` in the bucket. The key uses an ASCII copy of the name because Storage refuses accents and brackets in keys; the table keeps the real name. The script leaves files in `uploading`, which the upload worker does not touch. A re-run skips a file already loaded with the same folder, name and content. It finds them in `fixtures/private/load-drive-files/manifest-<project host>.json`, one per project, so keep that file. A file whose content or level changed since it was loaded goes on the problem list, and you replace it by hand.
 
 ## Access
 

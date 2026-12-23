@@ -20,7 +20,17 @@ export class DefaultUploadService implements UploadService {
   ) {}
 
   async createBatch(adminId: string, input: BatchRequestDto): Promise<CreatedBatch> {
-    const documents: PlannedDocument[] = input.files.map((file) => {
+    // The first copy is kept (#130). A file that names the version it replaces is never a copy. This
+    // is by name and size; the worker compares the content once the file is there.
+    const copies = await Promise.all(
+      input.files.map((file) =>
+        file.supersedesId
+          ? null
+          : this.repository.findSameFile(file.name, file.size, input.accessLevel),
+      ),
+    );
+    const planned: (PlannedDocument | null)[] = input.files.map((file, index) => {
+      if (copies[index]) return null;
       const id = this.newId();
       const fileType = fileTypeOf(file.name);
       // The validator already refused any other ending; this keeps the type honest.
@@ -33,10 +43,11 @@ export class DefaultUploadService implements UploadService {
         supersedesId: file.supersedesId ?? null,
       };
     });
+    const documents = planned.filter((document) => document !== null);
 
     // Sign first: if Storage refuses, nothing is written. Signing needs no row and no object.
     const uploadUrls = await Promise.all(
-      documents.map((document) => this.repository.signUpload(document.storagePath)),
+      planned.map((document) => document && this.repository.signUpload(document.storagePath)),
     );
 
     const batchId = await this.repository.createBatch({
@@ -49,20 +60,22 @@ export class DefaultUploadService implements UploadService {
 
     // One event for the batch, naming every file (AC3 of PBI-022: actor, action, target, time).
     const names = documents.map((document) => document.name);
-    await this.audit.record({
-      actorId: adminId,
-      action: "document.upload",
-      target: names.length === 1 ? (names[0] ?? "1 file") : `${names.length} files`,
-      metadata: { files: names, accessLevel: input.accessLevel },
-    });
+    if (names.length > 0) {
+      await this.audit.record({
+        actorId: adminId,
+        action: "document.upload",
+        target: names.length === 1 ? (names[0] ?? "1 file") : `${names.length} files`,
+        metadata: { files: names, accessLevel: input.accessLevel },
+      });
+    }
 
     return {
       batchId,
-      files: documents.map((document, index) => ({
-        name: document.name,
-        documentId: document.id,
+      files: input.files.map((file, index) => ({
+        name: file.name,
+        documentId: planned[index]?.id ?? null,
         uploadUrl: uploadUrls[index] ?? null,
-        duplicateOf: null,
+        duplicateOf: copies[index] ?? null,
       })),
     };
   }

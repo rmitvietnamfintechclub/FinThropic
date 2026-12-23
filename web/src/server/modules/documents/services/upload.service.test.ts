@@ -6,7 +6,7 @@ import { DefaultUploadService } from "./upload.service";
 
 const ADMIN = "00000000-0000-4000-8000-00000000000a";
 
-function fakes(options: { failSign?: boolean } = {}) {
+function fakes(options: { failSign?: boolean; copyOf?: string } = {}) {
   const calls: string[] = [];
   const batches: NewBatchRows[] = [];
   const events: AuditEvent[] = [];
@@ -20,6 +20,9 @@ function fakes(options: { failSign?: boolean } = {}) {
       calls.push("write");
       batches.push(rows);
       return "batch-1";
+    },
+    async findSameFile(name) {
+      return name === options.copyOf ? name : null;
     },
   };
   let next = 0;
@@ -134,5 +137,27 @@ describe("DefaultUploadService.createBatch", () => {
     const { service, calls } = fakes({ failSign: true });
     await expect(service.createBatch(ADMIN, input)).rejects.toThrow("Storage is down");
     expect(calls.filter((call) => call === "write" || call === "audit")).toEqual([]);
+  });
+
+  it("gives a copy no row and no URL, and names the document it copies", async () => {
+    const { service, batches, events } = fakes({ copyOf: "Quy chế tài chính.pdf" });
+    const created = await service.createBatch(ADMIN, input);
+    expect(created.files).toEqual([
+      {
+        name: "Quy chế tài chính.pdf",
+        documentId: null,
+        uploadUrl: null,
+        duplicateOf: "Quy chế tài chính.pdf",
+      },
+      expect.objectContaining({ name: "budget.xlsx", duplicateOf: null }),
+    ]);
+    expect(batches[0]?.documents.map((document) => document.name)).toEqual(["budget.xlsx"]);
+    expect(events[0]?.target).toBe("budget.xlsx");
+  });
+
+  it("never treats a file that replaces an older version as a copy", async () => {
+    const { service } = fakes({ copyOf: "budget.xlsx" });
+    const created = await service.createBatch(ADMIN, input);
+    expect(created.files[1]).toMatchObject({ duplicateOf: null, documentId: expect.any(String) });
   });
 });

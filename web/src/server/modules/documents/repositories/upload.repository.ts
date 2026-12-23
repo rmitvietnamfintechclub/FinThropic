@@ -2,9 +2,13 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/server/config/database.types";
 import { createAdminClient } from "@/server/config/supabase";
-import { DOCUMENTS_BUCKET } from "../constants/documents.constants";
+import { DOCUMENTS_BUCKET, DRIVE_MARKER_PREFIX } from "../constants/documents.constants";
 import { SupersededNotFoundError } from "../errors";
-import type { NewBatchRows, UploadRepository } from "../interfaces/documents.interface";
+import type {
+  AccessLevel,
+  NewBatchRows,
+  UploadRepository,
+} from "../interfaces/documents.interface";
 
 /** Postgres: a foreign key refused the row (here documents.supersedes_id). */
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -23,6 +27,25 @@ export class SupabaseUploadRepository implements UploadRepository {
     return data.signedUrl;
   }
 
+  async findSameFile(name: string, size: number, level: AccessLevel): Promise<string | null> {
+    const db = this.client();
+    const { data, error } = await db
+      .from("documents")
+      .select("name, storage_path")
+      .eq("name", name)
+      .eq("access_level", level)
+      .eq("is_current", true)
+      .in("status", ["processing", "ready"]);
+    if (error) throw new Error(`documents read failed: ${error.message}`);
+    for (const row of data) {
+      // A Drive marker (ADR 0038) has no object, so no size: the worker compares its content instead.
+      if (row.storage_path.startsWith(DRIVE_MARKER_PREFIX)) continue;
+      const info = await db.storage.from(DOCUMENTS_BUCKET).info(row.storage_path);
+      if (info.data?.size === size) return row.name;
+    }
+    return null;
+  }
+
   async createBatch(rows: NewBatchRows): Promise<string> {
     const db = this.client();
     const { data: batch, error: batchError } = await db
@@ -32,6 +55,7 @@ export class SupabaseUploadRepository implements UploadRepository {
       .single();
     if (batchError) throw new Error(`upload_batches insert failed: ${batchError.message}`);
 
+    if (rows.documents.length === 0) return batch.id; // every file was a copy
     const { error } = await db.from("documents").insert(
       rows.documents.map((document) => ({
         id: document.id,

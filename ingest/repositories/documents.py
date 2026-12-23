@@ -192,13 +192,7 @@ class SupabaseDocumentWriter:
         prefer: str | None = None,
     ) -> Any:
         url, key = self._credentials()
-        headers = {
-            "apikey": key,
-            "Content-Type": "application/json",
-        }
-        # Modern Supabase secret keys are opaque. Only legacy service-role JWTs use Bearer.
-        if not key.startswith("sb_secret_"):
-            headers["Authorization"] = f"Bearer {key}"
+        headers = {**self._auth_headers(key), "Content-Type": "application/json"}
         if prefer is not None:
             headers["Prefer"] = prefer
         status, response = self._transport(method, f"{url}{path}", body, headers)
@@ -207,6 +201,13 @@ class SupabaseDocumentWriter:
                 f"SUPABASE_URL {url}: {method} {path} failed with status {status}: {response}"
             )
         return response
+
+    @staticmethod
+    def _auth_headers(key: str) -> dict[str, str]:
+        # Modern Supabase secret keys are opaque. Only legacy service-role JWTs use Bearer.
+        if key.startswith("sb_secret_"):
+            return {"apikey": key}
+        return {"apikey": key, "Authorization": f"Bearer {key}"}
 
     def _credentials(self) -> tuple[str, str]:
         url = os.environ.get("SUPABASE_URL")

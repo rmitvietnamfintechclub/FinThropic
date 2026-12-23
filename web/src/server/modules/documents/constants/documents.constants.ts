@@ -10,6 +10,9 @@ export const DOCUMENTS_BUCKET = "documents";
  * There is no object to delete for it.
  */
 export const DRIVE_MARKER_PREFIX = "drive:";
+/** GitHub's "create a workflow dispatch event" for the ingest worker (ADR 0042). */
+export const INGEST_WORKFLOW_URL =
+  "https://api.github.com/repos/rmitvietnamfintechclub/FinThropic/actions/workflows/ingest.yml/dispatches";
 export const ACCESS_LEVELS = ["member", "ebmb"] as const;
 export const CITATION_ALLOWED_ROLES: Role[] = ["member", "ebmb", "admin"];
 export const DEFAULT_DOCX_SECTION = "Start of document";

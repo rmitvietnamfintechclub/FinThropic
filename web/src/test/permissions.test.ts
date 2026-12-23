@@ -57,6 +57,11 @@ vi.mock("@/server/modules/chat", () => ({
 vi.mock("@/server/modules/documents", () => ({
   uploadController: { createBatch: record("documents.createBatch") },
   documentListController: { list: record("documents.list") },
+  indexingController: {
+    status: record("documents.batchStatus"),
+    uploaded: record("documents.batchUploaded"),
+    retry: record("documents.retry"),
+  },
   documentRemovalController: { remove: record("documents.remove") },
   CITATION_ALLOWED_ROLES: ["member", "ebmb", "admin"],
   citationController: record("citations.open"),
@@ -128,10 +133,10 @@ const rules: Record<string, Rule> = {
   "GET /api/documents": { who: ADMIN },
   "DELETE /api/documents/[id]": { who: ADMIN },
   "PATCH /api/documents/[id]": { who: NOT_BUILT, body: { accessLevel: "ebmb" } },
-  "POST /api/documents/[id]/retry": { who: NOT_BUILT },
+  "POST /api/documents/[id]/retry": { who: ADMIN },
   "POST /api/documents/batches": { who: ADMIN, body: { files: [] } },
-  "GET /api/documents/batches/[id]": { who: NOT_BUILT },
-  "POST /api/documents/batches/[id]/uploaded": { who: NOT_BUILT },
+  "GET /api/documents/batches/[id]": { who: ADMIN },
+  "POST /api/documents/batches/[id]/uploaded": { who: ADMIN },
 
   "GET /api/mock/reset": { who: NOT_BUILT },
 };

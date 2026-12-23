@@ -49,6 +49,8 @@ const schema = z
     ),
     OPUS_MT_URL: optionalString(z.custom<string>(isHttpsUrl)),
     OPUS_MT_TOKEN: optionalString(z.string().min(1)),
+    // Starts the ingest worker right after an upload (ADR 0042). Optional: its schedule finds the files.
+    INGEST_DISPATCH_TOKEN: optionalString(z.string().min(1)),
     CHAT_BILINGUAL_SEARCH: z
       .enum(["true", "false"])
       .default("true")

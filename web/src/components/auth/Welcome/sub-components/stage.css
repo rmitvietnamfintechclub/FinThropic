@@ -1,0 +1,105 @@
+/* The dark stage of the welcome page (docs/design/THEME.md). */
+.welcome-grid {
+  background-image: radial-gradient(rgb(159 178 255 / 0.2) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at 50% 40%, #000 20%, transparent 78%);
+}
+
+/* The plain logo stays until the particles draw, and for good without WebGL. Its navy half needs a
+   light outline to show on the dark stage. */
+.welcome-still {
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 14px rgb(159 178 255 / 0.55));
+}
+
+[data-live] .welcome-still {
+  opacity: 0;
+}
+
+/* The flash behind the burst: rays, a hot core and one ring, once. */
+.welcome-flash {
+  position: absolute;
+  top: 37%;
+  left: 50%;
+  width: 180vmax;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  opacity: 0;
+  visibility: hidden;
+  background:
+    radial-gradient(
+      circle,
+      #fff 0,
+      rgb(255 226 150 / 0.95) 4%,
+      rgb(228 181 80 / 0.5) 11%,
+      transparent 26%
+    ),
+    repeating-conic-gradient(
+      from 8deg,
+      rgb(228 181 80 / 0.55) 0 0.7deg,
+      transparent 1.4deg 9deg,
+      rgb(159 178 255 / 0.45) 9.6deg 10deg,
+      transparent 10.8deg 23deg
+    );
+  mask-image: radial-gradient(circle, #000 8%, transparent 62%);
+}
+
+.welcome-flash::after {
+  content: "";
+  position: absolute;
+  inset: 30%;
+  border: 3px solid rgb(255 236 190 / 0.9);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-live] .welcome-flash {
+    animation: welcome-flash 1.5s cubic-bezier(0.1, 0.8, 0.2, 1) both;
+  }
+}
+
+@keyframes welcome-flash {
+  0% {
+    opacity: 0;
+    scale: 0.02;
+  }
+  1% {
+    visibility: visible;
+  }
+  9% {
+    opacity: 1;
+  }
+  99% {
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    scale: 1.25;
+  }
+}
+
+/* Keeps the text readable where particles pass behind it: below the picture on phones, on the left
+   beside it on wider screens. */
+.welcome-shade {
+  background: linear-gradient(to top, rgb(3 7 31 / 0.94) 42%, transparent 56%);
+}
+
+@media (min-width: 768px) {
+  .welcome-shade {
+    background: linear-gradient(to right, rgb(3 7 31 / 0.55) 30%, transparent 52%);
+  }
+}
+
+.welcome-pause {
+  display: none;
+}
+
+[data-live] .welcome-pause {
+  display: grid;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-live] .welcome-pause {
+    display: none;
+  }
+}

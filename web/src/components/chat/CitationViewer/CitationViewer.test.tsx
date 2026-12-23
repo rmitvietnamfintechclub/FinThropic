@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useChatStore } from "@/stores/chat.store";
 import { CitationViewer } from "./index";
@@ -33,6 +33,31 @@ describe("CitationViewer", () => {
     open({ available: true, documentName: "Sample file", place, passage: "Sample passage" });
     await screen.findByText(words);
     expect(screen.getByText("Sample passage")).toBeInTheDocument();
+  });
+
+  it("shows table rows as a table and leaves the text around them as it was", async () => {
+    open({
+      available: true,
+      documentName: "Budget",
+      place: { type: "xlsx", sheet: "Events", row: 2 },
+      passage: "[Events, rows 2-3]\nName | Cost\nHackathon | 2,000,000\nPaid by the club.",
+    });
+    const table = await screen.findByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByRole("cell", { name: "2,000,000" })).toBeInTheDocument();
+    expect(within(table).queryAllByRole("columnheader")).toHaveLength(0);
+    expect(screen.getByText("Paid by the club.")).toBeInTheDocument();
+  });
+
+  it("shows a passage without rows as plain text, line breaks kept", async () => {
+    open({
+      available: true,
+      documentName: "Rules",
+      place: { type: "pdf", page: 1 },
+      passage: "First line\nSecond line",
+    });
+    expect((await screen.findByRole("blockquote")).textContent).toBe("First line\nSecond line");
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("shows nothing about a refused source, even if the reply carries it", async () => {

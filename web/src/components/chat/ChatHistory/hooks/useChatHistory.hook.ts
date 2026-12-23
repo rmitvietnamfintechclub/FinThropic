@@ -20,6 +20,8 @@ export function useChatHistory() {
   const [items, setItems] = useState<ConversationSummaryDto[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   const [search, setSearch] = useState("");
+  /** 0 while the search field is closed. Each opening counts up, which gives the field the focus. */
+  const [searchOpened, setSearchOpened] = useState(0);
   /** The conversation waiting for the delete to be confirmed. */
   const [toDelete, setToDelete] = useState<ConversationSummaryDto | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -133,6 +135,14 @@ export function useChatHistory() {
     items: wanted ? items.filter((i) => i.title.toLocaleLowerCase().includes(wanted)) : items,
     search,
     setSearch,
+    searching: searchOpened > 0,
+    searchOpened,
+    openSearch: () => setSearchOpened((n) => n + 1),
+    /** Closes the field and shows every conversation again. */
+    closeSearch: () => {
+      setSearch("");
+      setSearchOpened(0);
+    },
     activeId,
     show,
     toDelete,

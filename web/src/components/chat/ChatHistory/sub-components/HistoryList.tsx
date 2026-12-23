@@ -5,6 +5,7 @@ import { ActiveMarker, SIDEBAR_MOTION, sidebarRowTone } from "@/common/ui/sideba
 import { useActiveMarker } from "@/common/ui/sidebar/useActiveMarker";
 import type { useChatHistory } from "../hooks/useChatHistory.hook";
 import { RenameField } from "./RenameField";
+import { SearchField } from "./SearchField";
 
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-ink";
 
@@ -42,15 +43,8 @@ export function HistoryList({ history }: { history: ReturnType<typeof useChatHis
         New chat
       </button>
 
-      {history.total > 0 ? (
-        <input
-          type="search"
-          value={history.search}
-          onChange={(event) => history.setSearch(event.target.value)}
-          aria-label="Search conversations by title"
-          placeholder="Search by title"
-          className={`min-h-11 w-full rounded-xl border border-neutral-500 bg-surface px-3 text-base text-ink placeholder:text-ink-muted ${FOCUS}`}
-        />
+      {history.searching && history.total > 0 ? (
+        <SearchField key={history.searchOpened} history={history} />
       ) : null}
 
       <div className="min-h-0 flex-1 overflow-y-auto [@media(max-height:35rem)]:flex-none [@media(max-height:35rem)]:overflow-visible">

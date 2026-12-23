@@ -6,20 +6,37 @@ import { CALLERS, type Caller, callAs, expectedFor, type Route } from "./permiss
 // calls, which records the call so a refused request can be shown to have done nothing.
 const calls = vi.hoisted(() => ({ made: [] as string[] }));
 
-vi.mock("@/server/modules/auth", async () => (await import("./permissions")).fakeAuthModule);
+const record = vi.hoisted(() => (name: string) => async () => {
+  calls.made.push(name);
+  return Response.json({ ok: true });
+});
+// High enough that five callers never meet a limit.
+const limit = vi.hoisted(() => ({ limit: 1000, windowSeconds: 60 }));
+
+vi.mock("@/server/modules/auth", async () => ({
+  ...(await import("./permissions")).fakeAuthModule,
+  authController: { signIn: record("auth.signIn"), signOut: record("auth.signOut") },
+  passwordController: {
+    forgotPassword: record("auth.forgotPassword"),
+    setPassword: record("auth.setPassword"),
+  },
+  SIGN_IN_LIMITS: { perIpAndEmail: limit, perIp: limit },
+  FORGOT_PASSWORD_LIMITS: { perIpAndEmail: limit, perIp: limit },
+  SET_PASSWORD_LIMITS: { perIp: limit },
+}));
 vi.mock("@/server/mock/config", () => ({
   mockEnabled: () => false,
   mockChatEnabled: () => false,
 }));
 
-const record = (name: string) => async () => {
-  calls.made.push(name);
-  return Response.json({ ok: true });
-};
-
+vi.mock("@/server/modules/health", () => ({ healthController: record("health") }));
 vi.mock("@/server/modules/audit", () => ({ auditController: { list: record("audit.list") } }));
 vi.mock("@/server/modules/accounts", () => ({
-  usersController: { create: record("users.create") },
+  usersController: {
+    create: record("users.create"),
+    update: record("users.update"),
+    resendInvitation: record("users.resendInvitation"),
+  },
   rosterController: { preview: record("roster.preview"), save: record("roster.save") },
   userListController: { list: record("users.list") },
   consentController: { accept: record("consent.accept") },
@@ -27,129 +44,122 @@ vi.mock("@/server/modules/accounts", () => ({
 }));
 vi.mock("@/server/modules/chat", () => ({
   CHAT_ALLOWED_ROLES: ["member", "ebmb", "admin"],
-  conversationController: { rate: record("ratings.rate") },
+  chatController: record("chat.ask"),
+  withChatApiEnabled: (handler: unknown) => handler,
+  conversationController: {
+    list: record("conversations.list"),
+    open: record("conversations.open"),
+    rename: record("conversations.rename"),
+    remove: record("conversations.remove"),
+    rate: record("ratings.rate"),
+  },
 }));
 vi.mock("@/server/modules/documents", () => ({
   uploadController: { createBatch: record("documents.createBatch") },
   documentListController: { list: record("documents.list") },
+  documentRemovalController: { remove: record("documents.remove") },
+  CITATION_ALLOWED_ROLES: ["member", "ebmb", "admin"],
+  citationController: record("citations.open"),
 }));
 
-const audit = await import("@/app/api/audit/route");
-const users = await import("@/app/api/users/route");
-const roster = await import("@/app/api/users/import/route");
-const rosterPreview = await import("@/app/api/users/import/preview/route");
-const documents = await import("@/app/api/documents/route");
-const batches = await import("@/app/api/documents/batches/route");
-const consent = await import("@/app/api/consent/route");
-const account = await import("@/app/api/account/route");
-const ratings = await import("@/app/api/ratings/route");
+// Every route file of the app. A new one is loaded here by itself, so it cannot be forgotten.
+const routeFiles = import.meta.glob<Record<string, Route>>("../app/api/**/route.ts", {
+  eager: true,
+});
+const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
+/** `POST /api/users/[id]` to its handler, for every method every route file exports. */
+const routes = new Map(
+  Object.entries(routeFiles).flatMap(([file, exported]) =>
+    METHODS.filter((method) => method in exported).map((method): [string, Route] => [
+      `${method} ${file.replace("../app", "").replace("/route.ts", "")}`,
+      exported[method],
+    ]),
+  ),
+);
 
 const SIGNED_IN: Caller[] = ["member", "ebmb", "admin"];
 
-interface Case {
-  name: string;
-  route: Route;
-  url: string;
-  method: string;
+const ADMIN: Caller[] = ["admin"];
+const ANYONE = CALLERS;
+/** Only the local mock answers so far: 404 for everybody in production (ADR 0020). */
+const NOT_BUILT = "not built";
+
+interface Rule {
+  who: readonly Caller[] | typeof NOT_BUILT;
   body?: unknown;
-  allowed: Caller[];
+  /** Also refused with 403 consent_required until the privacy notice is accepted. */
+  needsConsent?: true;
 }
 
-const cases: Case[] = [
-  {
-    name: "GET /api/audit",
-    route: audit.GET,
-    url: "/api/audit",
-    method: "GET",
-    allowed: ["admin"],
-  },
-  {
-    name: "GET /api/users",
-    route: users.GET,
-    url: "/api/users",
-    method: "GET",
-    allowed: ["admin"],
-  },
-  {
-    name: "POST /api/users",
-    route: users.POST,
-    url: "/api/users",
-    method: "POST",
-    body: { name: "A", email: "s1234567@rmit.edu.vn", role: "member", semester: "2026C" },
-    allowed: ["admin"],
-  },
-  {
-    name: "POST /api/users/import/preview",
-    route: rosterPreview.POST,
-    url: "/api/users/import/preview",
-    method: "POST",
-    body: { csv: "name,email,role,semester" },
-    allowed: ["admin"],
-  },
-  {
-    name: "POST /api/users/import",
-    route: roster.POST,
-    url: "/api/users/import",
-    method: "POST",
-    body: { csv: "name,email,role,semester" },
-    allowed: ["admin"],
-  },
-  {
-    name: "GET /api/documents",
-    route: documents.GET,
-    url: "/api/documents",
-    method: "GET",
-    allowed: ["admin"],
-  },
-  {
-    name: "POST /api/documents/batches",
-    route: batches.POST,
-    url: "/api/documents/batches",
-    method: "POST",
-    body: { files: [] },
-    allowed: ["admin"],
-  },
-  {
-    name: "POST /api/consent",
-    route: consent.POST,
-    url: "/api/consent",
-    method: "POST",
-    body: {},
-    allowed: SIGNED_IN,
-  },
-  {
-    name: "POST /api/ratings",
-    route: ratings.POST,
-    url: "/api/ratings",
-    method: "POST",
-    body: { requestId: "req-1", rating: "up" },
-    allowed: SIGNED_IN,
-  },
-  {
-    name: "GET /api/account",
-    route: account.GET,
-    url: "/api/account",
-    method: "GET",
-    allowed: SIGNED_IN,
-  },
-  {
-    name: "PATCH /api/account",
-    route: account.PATCH,
-    url: "/api/account",
-    method: "PATCH",
-    body: { name: "New Name" },
-    allowed: SIGNED_IN,
-  },
-];
+const roster = { csv: "name,email,role,semester" };
+
+// docs/PERMISSIONS.md and docs/ENDPOINTS.md, one line per route and method.
+const rules: Record<string, Rule> = {
+  "POST /api/auth/sign-in": { who: ANYONE, body: { email: "a@rmit.edu.vn", password: "p" } },
+  "POST /api/auth/sign-out": { who: ANYONE },
+  "POST /api/auth/forgot-password": { who: ANYONE, body: { email: "a@rmit.edu.vn" } },
+  "POST /api/auth/set-password": { who: ANYONE, body: {} },
+  "GET /api/health": { who: ANYONE },
+
+  "POST /api/consent": { who: SIGNED_IN, body: {} },
+  "GET /api/account": { who: SIGNED_IN },
+  "PATCH /api/account": { who: SIGNED_IN, body: { name: "New Name" } },
+  "POST /api/account/password": { who: NOT_BUILT, body: {} },
+  "POST /api/account/avatar": { who: NOT_BUILT, body: {} },
+  "DELETE /api/account/avatar": { who: NOT_BUILT },
+
+  "POST /api/chat": { who: SIGNED_IN, body: { question: "Q" }, needsConsent: true },
+  "GET /api/citations/[id]": { who: SIGNED_IN, needsConsent: true },
+  "POST /api/ratings": { who: SIGNED_IN, body: { rating: "up" }, needsConsent: true },
+  "GET /api/conversations": { who: SIGNED_IN },
+  "GET /api/conversations/[id]": { who: SIGNED_IN },
+  "PATCH /api/conversations/[id]": { who: SIGNED_IN, body: { title: "T" } },
+  "DELETE /api/conversations/[id]": { who: SIGNED_IN },
+
+  "GET /api/audit": { who: ADMIN },
+  "GET /api/users": { who: ADMIN },
+  "POST /api/users": { who: ADMIN, body: {} },
+  "PATCH /api/users/[id]": { who: ADMIN, body: { status: "deactivated" } },
+  "POST /api/users/[id]/invitation": { who: ADMIN },
+  "POST /api/users/import/preview": { who: ADMIN, body: roster },
+  "POST /api/users/import": { who: ADMIN, body: roster },
+
+  "GET /api/documents": { who: ADMIN },
+  "DELETE /api/documents/[id]": { who: ADMIN },
+  "PATCH /api/documents/[id]": { who: NOT_BUILT, body: { accessLevel: "ebmb" } },
+  "POST /api/documents/[id]/retry": { who: NOT_BUILT },
+  "POST /api/documents/batches": { who: ADMIN, body: { files: [] } },
+  "GET /api/documents/batches/[id]": { who: NOT_BUILT },
+  "POST /api/documents/batches/[id]/uploaded": { who: NOT_BUILT },
+
+  "GET /api/mock/reset": { who: NOT_BUILT },
+};
+
+/** The route called as `caller`, with a real id where the path has one. */
+function call(name: string, caller: Caller, consentAt?: null) {
+  const [method, path] = name.split(" ");
+  const url = `http://localhost${path.replace("[id]", "11111111-1111-4111-8111-111111111111")}`;
+  return callAs(caller, routes.get(name)!, { url, method, body: rules[name].body, consentAt });
+}
 
 beforeEach(() => {
   calls.made = [];
 });
 
-describe.each(cases)("$name", ({ route, url, method, body, allowed }) => {
+it("has a rule for every route and method, and no rule without a route", () => {
+  expect(Object.keys(rules).sort()).toEqual([...routes.keys()].sort());
+});
+
+describe.each(Object.entries(rules))("%s", (name, { who }) => {
   it.each(CALLERS)("as %s", async (caller) => {
-    const response = await callAs(caller, route, { url: `http://localhost${url}`, method, body });
-    const want = expectedFor(caller, allowed);
+    const response = await call(name, caller);
+    if (who === NOT_BUILT) {
+      expect(response.status).toBe(404);
+      expect(calls.made).toEqual([]);
+      return;
+    }
+    const want = expectedFor(caller, who);
     if (want.status === "allowed") {
       expect(response.status).toBe(200);
       expect(calls.made).toHaveLength(1);
@@ -160,3 +170,13 @@ describe.each(cases)("$name", ({ route, url, method, body, allowed }) => {
     expect(calls.made).toEqual([]);
   });
 });
+
+it.each(Object.keys(rules).filter((name) => rules[name].needsConsent))(
+  "%s refuses a member who has not accepted the privacy notice",
+  async (name) => {
+    const response = await call(name, "member", null);
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({ error: "consent_required" });
+    expect(calls.made).toEqual([]);
+  },
+);

@@ -367,6 +367,11 @@ export function questionLanguage(question: string): QuestionLanguage {
   return "en";
 }
 
+/** Vietnamese typed without tone marks. Its embedding is weaker, so the search should not rely on it alone. */
+export function isUnmarkedVietnamese(question: string): boolean {
+  return questionLanguage(question) === "vi" && !/[^\p{ASCII}]/u.test(question.normalize("NFC"));
+}
+
 /** Pick the canned fallback sentence matching the detected question language (#424). */
 export function fallbackReplyFor(language: QuestionLanguage): string {
   return language === "vi" ? FALLBACK_REPLY_VI : FALLBACK_REPLY;

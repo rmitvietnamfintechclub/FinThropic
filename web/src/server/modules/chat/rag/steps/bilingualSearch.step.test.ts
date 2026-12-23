@@ -81,6 +81,12 @@ describe("selective bilingual retrieval", () => {
     expect(t.searchBm25).toHaveBeenCalledWith("budget", query, 20);
     expect(t.generate).not.toHaveBeenCalled();
   });
+  it("rewrites Vietnamese without tone marks even when the first match looks strong", async () => {
+    const t = setup(0.82);
+    await t.run("khi nao nop ngan sach?");
+    expect(t.generate).toHaveBeenCalledTimes(1);
+    expect(t.searchBm25).toHaveBeenCalledWith(expanded.en, expanded.vi, 20);
+  });
   it("keeps a weak original vector and generates from the raw question using the same session", async () => {
     const t = setup(0.49);
     const result = await t.run();

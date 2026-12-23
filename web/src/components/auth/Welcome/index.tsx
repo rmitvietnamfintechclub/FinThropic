@@ -1,5 +1,7 @@
 import { About } from "./sub-components/About";
+import { Chapters } from "./sub-components/Chapters";
 import { Hero } from "./sub-components/Hero";
+import { ParticleStage } from "./sub-components/ParticleStage";
 import { SiteHeader } from "./sub-components/SiteHeader";
 
 // Package entry: view only. Guest welcome page (PBI-043). Design: docs/design/DESIGN.md.
@@ -9,7 +11,10 @@ export function Welcome() {
     <div className="relative overflow-x-clip bg-white text-ink">
       <SiteHeader />
       <main>
-        <Hero />
+        <ParticleStage>
+          <Hero />
+          <Chapters />
+        </ParticleStage>
         <About />
       </main>
     </div>

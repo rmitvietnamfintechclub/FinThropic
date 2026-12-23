@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /** Calls `onReady` once the logo intro (common/ui/IntroSplash) has finished or was skipped. */
-function afterIntro(onReady: () => void): () => void {
+export function afterIntro(onReady: () => void): () => void {
   const playing = () =>
     document.documentElement.dataset.intro === "play" &&
     document.querySelector('[data-testid="intro-splash"][data-phase="on"]') !== null;

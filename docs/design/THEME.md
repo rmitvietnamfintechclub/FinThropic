@@ -51,25 +51,20 @@ Safari and Firefox show frosted glass without the bending. The header scrolls aw
 
 This breaks rules 1 and 4 for this name only. The small gold "Fin" in the header is the hardest part to read. Gold on white is **1.9:1**. WCAG does not apply its contrast minimum to text that is part of a logo or brand name; whether this line counts is a judgement, so check it in the accessibility review. Do not use gold or navy text anywhere else, apart from the headline below.
 
-### Exception: the welcome headline (Frontend 3)
+### Masked Heading (sign-in, password and privacy notice pages)
 
-| Line | Coloured word | Colour | Rest of the line |
-| --- | --- | --- | --- |
-| Ask FinThropic | Ask | Navy `#020D65` | Ink |
-| Get answers | Get | Gold `#E4B550` | Ink |
-| From justified sources | From | Ink (black) | Ink |
+Weight 700. The bands seen through the letters drift by about 26 px and lean up to 24 px away from the pointer. Reduced motion keeps them still. Before the mask is ready, and without script, it is plain coloured text.
 
-**Masked Heading:** the headline is adapted from React Bits (`MaskedHeading.tsx`). Letters are windows onto moving bands in shades of their colour:
+### Exception: the dark stage of the welcome page (Project Leader, PBI-067)
 
-| Fill | Base | Light band | Deep band |
-| --- | --- | --- | --- |
-| Navy | `#020D65` | `#3D63F0` | `#000533` |
-| Gold | `#E4B550` | `#F6CF6A` | `#9A6508` |
-| Ink | `#171717` | `#4A5290` | `#000000` |
+| Part | Colour |
+| --- | --- |
+| Ground | `#03071F`, with a faint grid of dots |
+| Text | White; paragraphs `#C9D2F5` (about 13:1) |
+| Sign in on the stage | Gold with ink text, because navy cannot be seen on it |
+| Particles | Gold, `#DFE5FF`, `#5B78FF`, and the colours of the logo. The navy points of the logo turn pale, or they would not show |
 
-Weight 700. The bands drift by about 26 px and lean up to 24 px away from the pointer. Reduced motion keeps them still. Before the mask is ready, and without script, it is plain coloured text. It does not use GSAP, so the original's entrance effects are not included; it slides in like the other blocks.
-
-"Get" in gold on white is **1.9:1**. That fails even the 3:1 minimum for large text, and a headline is not covered by the brand-name exemption: expect an accessibility audit to flag it. The hero's gold pointer trail can also pass behind the word and hide it for a moment. **Open:** a darker gold for text, or ink.
+The stage is only on the welcome page. Its closing block is gold with ink text, as before.
 
 ## Supporting colours (default)
 
@@ -150,26 +145,25 @@ Style: **clean and minimal**.
   - The logo intro plays first; reveals start when it ends.
   - Blocks: fade and 16 to 48 px slide, 800 ms, `cubic-bezier(0.16, 1, 0.3, 1)`, once, on scrolling into view.
   - Heading lines and words: slide up from a clip, 900 ms, `cubic-bezier(0.215, 0.61, 0.355, 1)`; lines 120 ms apart, words 35 ms apart.
-  - Liquid reveal: brush radius 143 px, soft edge, fading trail.
-- **Reduced motion:** no intro, no reveals, no brush trail. All content is visible at once.
+  - The burst: 2.2 s from one point to the mark, once, with a flash of rays behind it for 1.7 s. The name follows after 1.5 s.
+  - Between two screens the points fly to the next picture as far as the page has scrolled.
+- **Reduced motion:** no intro, no reveals, no burst. All content is visible at once.
 
 ## Logo
 
-The centre of the welcome hero shows the **FinThropic logo** from the intro video. The header still uses the **FinTech Club mark**, whose gold and navy are exactly `#E4B550` and `#020D65`.
+The welcome page draws the mark of the **FinThropic logo** (the top 66% of the file) in particles; sign-in shows the whole logo. The header still uses the **FinTech Club mark**, whose gold and navy are exactly `#E4B550` and `#020D65`.
 
 | File in `web/public/brand/` | What it is | Used |
 | --- | --- | --- |
 | `finthropic-logo-reveal.mp4` | The orange-to-navy FinThropic logo, animated | The intro |
-| `finthropic-logo.png` | Its last frame, white removed (624 x 477) | Centre of the welcome hero, floating |
+| `finthropic-logo.png` | Its last frame, white removed (624 x 477) | The particles of the welcome page, and the sign-in page, floating |
 | `fintech-club-mark.png` | Club mark only, transparent (167 x 167) | Header |
 | `fintech-club-logo.png` | Club mark and "FINTECH CLUB", transparent | Not used now |
 | `docs/design/assets/fintech-club-logo-original.png` | The club logo original, added by Frontend 3. Not served by the app | Source only |
 
 - The logo keeps its own colours (orange and navy). They are not interface colours.
-- **Hero size (width):** 36 rem (576 px) from 1280 px, 28 rem from 1024 px, 24 rem from 640 px, and up to 18 rem on phones. The 624 px source is now shown near its full width, so it is soft on high-density screens.
 - It was cut from a 1280 x 720 video. An SVG or large PNG would be sharper on high-density screens.
 - Do not redraw or trace either logo.
-- A **one-colour white version on gold** appears only in the hero's pointer reveal.
 - The product name in interface text is **FinThropic**; the header shows the club name instead.
 - **Open:** two marks still share the page (FinThropic in the hero, club mark elsewhere). The hero artwork spells it "Finthropic", next to "FinThropic" in text. Choose one identity and spelling.
 
@@ -187,7 +181,7 @@ The centre of the welcome hero shows the **FinThropic logo** from the intro vide
 
 ## No background word
 
-**No large "FINTHROPIC" watermark** in the hero or footer. The name in the floating logo is enough. With it gone, the gold-on-white rule has no exception.
+**No large "FINTHROPIC" watermark** behind a page. On the welcome page the name is the main heading. With it gone, the gold-on-white rule has no exception.
 
 ## Shapes on the welcome page
 
@@ -204,7 +198,7 @@ From [reactbits.dev](https://reactbits.dev), copied into `web/src/common/ui/`, o
 | Body | solid navy `#020D65`, white text and icons, pill, no shadow |
 | Rim light | gold `#E4B550`; resting edge `#4A5290` |
 | Light | brighter near the pointer; 0.65 at rest, 1.2 intensity, 1.6 px; never spins by itself |
-| Size | 48 px high (the only button left on the page is Sign in) |
+| Size | 48 px high (on the welcome page: Sign in, twice) |
 | Focus | 2 px ink outline |
 | Reduced motion | the light does not follow the pointer |
 | No WebGL 2 | plain navy button |
@@ -279,7 +273,7 @@ Get the Project Leader's agreement before a pull request applies this theme. A l
 | Style direction | Clean and minimal |
 | One identity: club mark or FinThropic mark; spelling | FinThropic logo in the hero, club mark elsewhere |
 | A vector or large FinThropic logo | PNG cut from the video |
-| A pause control for the floating logo | None; it stops for reduced motion only |
+| A pause control for the floating logo of the sign-in page | None; it stops for reduced motion only |
 
 ## Sling Button (sign-in page only)
 

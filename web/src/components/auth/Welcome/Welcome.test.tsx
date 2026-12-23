@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Welcome } from ".";
 import { formatClock } from "@/common/ui/brand/useClock";
@@ -10,16 +10,14 @@ describe("Welcome", () => {
     render(<Welcome />);
     const headings = screen.getAllByRole("heading", { level: 1 });
     expect(headings).toHaveLength(1);
-    expect(headings[0].textContent?.trim()).toBe(
-      "Ask FinThropic Get answers From justified sources",
-    );
+    expect(headings[0].textContent?.trim()).toBe("FinThropic");
     expect(screen.getByRole("main")).toBeInTheDocument();
   });
 
   it("has no in-page links, so the address stays /", () => {
     const { container } = render(<Welcome />);
     const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
-    expect(hrefs).toEqual(["/sign-in"]);
+    expect(hrefs).toEqual(["/sign-in", "/sign-in"]);
     expect(container.querySelector("[id='about'], [id='main']")).toBeNull();
   });
 
@@ -30,18 +28,17 @@ describe("Welcome", () => {
     expect(window.location.pathname).toBe("/");
   });
 
-  it("has no header tabs: About is the only section after the hero", () => {
+  it("has one screen for each particle picture, then About", () => {
     const { container } = render(<Welcome />);
     expect(screen.queryByRole("navigation")).toBeNull();
-    expect(container.querySelectorAll("main > section")).toHaveLength(2);
+    // Five pictures in hooks/particleShapes.ts: the logo and four chapters.
+    expect(container.querySelectorAll("[data-stage] section")).toHaveLength(5);
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(5);
   });
 
-  it("has one Sign in link, in the hero, and none in the header", () => {
+  it("offers Sign in on the first screen and at the end, not in the header", () => {
     render(<Welcome />);
-    const signIn = screen.getAllByRole("link", { name: "Sign in" });
-    expect(signIn).toHaveLength(1);
-    expect(signIn[0]).toHaveAttribute("href", "/sign-in");
-    expect(screen.getByRole("main")).toContainElement(signIn[0]);
+    expect(screen.getAllByRole("link", { name: "Sign in" })).toHaveLength(2);
     expect(screen.getByRole("banner").querySelector("a")).toBeNull();
   });
 
@@ -59,10 +56,16 @@ describe("Welcome", () => {
     expect(container.textContent).not.toMatch(/\[\d+\]|\.(pdf|docx|xlsx|csv)\b/i);
   });
 
-  it("has no card or buttons beside the logo", () => {
-    render(<Welcome />);
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  it("keeps the logo image and hides the canvas from screen readers", () => {
+    const { container } = render(<Welcome />);
     expect(screen.getByRole("img", { name: "FinThropic logo" })).toBeInTheDocument();
+    expect(container.querySelector("canvas")).toHaveAttribute("aria-hidden");
+  });
+
+  it("can pause the background motion", () => {
+    render(<Welcome />);
+    fireEvent.click(screen.getByLabelText("Pause the background motion"));
+    expect(screen.getByLabelText("Play the background motion")).toBeInTheDocument();
   });
 
   it("ends with About: no footer and no list of file types", () => {

@@ -11,7 +11,7 @@ import {
 } from "../../constants/chat.constants";
 import { fuseSearch, parseExpansion, SEARCH_PROMPT } from "../bilingual";
 import { CITATION_MARKER_REGEX } from "../citations";
-import { questionLanguage } from "../language";
+import { isUnmarkedVietnamese, questionLanguage } from "../language";
 import type { RagContext, RagStep } from "../types";
 import {
   buildRewritePrompt,
@@ -132,7 +132,7 @@ export function createBilingualSearchStep(deps: BilingualDeps): RagStep {
           const expResult =
             followUp !== undefined
               ? await followUp
-              : original[0].score < SELECTIVE_REWRITE_COSINE
+              : original[0].score < SELECTIVE_REWRITE_COSINE || isUnmarkedVietnamese(raw)
                 ? await expand(ctx, recentHistory, deps, expandAbort.signal)
                 : null;
           ctx.signal?.throwIfAborted();

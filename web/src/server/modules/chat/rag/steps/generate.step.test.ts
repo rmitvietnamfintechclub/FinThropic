@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ProviderError } from "@/server/ai/errors";
 import type { LanguageModel } from "@/server/ai/ports";
 import { FALLBACK_REPLY, FALLBACK_REPLY_VI } from "../../constants/chat.constants";
-import { PROMPT_VERSION, SYSTEM_PROMPT } from "../prompt";
+import { buildPrompt, PROMPT_VERSION, SYSTEM_PROMPT } from "../prompt";
 import type { RagContext } from "../types";
 import { createGenerateStep } from "./generate.step";
 
@@ -221,8 +221,16 @@ describe("generate step", () => {
     expect(ctx.citations).toEqual([]);
   });
 
-  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v2)", () => {
-    expect(PROMPT_VERSION).toBe("answer-v2");
+  it("names the answer language next to the question, whatever the passages are written in", () => {
+    const passage = { ...chunks[0], text: "Báo cáo nộp trong vòng 2 tuần." };
+    expect(buildPrompt("When is the event report due?", [passage])).toMatch(/Answer in English\.$/);
+    expect(buildPrompt("bao cao su kien nop khi nao?", [passage])).toMatch(
+      /Answer in Vietnamese\.$/,
+    );
+  });
+
+  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v3)", () => {
+    expect(PROMPT_VERSION).toBe("answer-v3");
     expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY);
     expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY_VI);
     expect(SYSTEM_PROMPT).toContain("language of the Question");

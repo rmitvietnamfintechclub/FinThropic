@@ -42,6 +42,8 @@ export const evalResultFileSchema = z.object({
   dirty: z.boolean(),
   createdAt: z.string(),
   mode: z.string(),
+  /** Older files were all measured on the hybrid search. */
+  search: z.enum(["bilingual", "hybrid"]).default("hybrid"),
   promptVersion: z.string(),
   models: z.object({
     embedding: z.string(),
@@ -95,6 +97,7 @@ export interface RunMetadata {
   dirty: boolean;
   createdAt: string;
   mode: string;
+  search: string;
   models: { embedding: string; chat: string };
   promptVersion: string;
   chunkCount: number;
@@ -365,6 +368,7 @@ function collectMetadataDifferences(
     ["mode", base.mode, candidate.mode],
     ["models.embedding", base.models.embedding, candidate.models.embedding],
     ["models.chat", base.models.chat, candidate.models.chat],
+    ["search", base.search, candidate.search],
     ["promptVersion", base.promptVersion, candidate.promptVersion],
     ...(base.kind === "pipeline-eval" && candidate.kind === "pipeline-eval"
       ? ([
@@ -391,6 +395,7 @@ function extractMetadata(run: EvalComparableFile): RunMetadata {
     dirty: run.dirty,
     createdAt: run.createdAt,
     mode: run.mode,
+    search: run.search,
     models: run.models,
     promptVersion: run.promptVersion,
     chunkCount: run.chunkCount,
@@ -689,10 +694,10 @@ function fmtCi(ci: WilsonInterval | null): string {
 function formatRunLine(label: string, meta: RunMetadata): string {
   const dirtyBadge = meta.dirty ? " +dirty" : "";
   if (!meta.inputs) {
-    return `  ${label.padEnd(4)}: ${meta.commit.slice(0, 12)}${dirtyBadge} | mode=${meta.mode} | embed=${meta.models.embedding} | chat=${meta.models.chat} | prompt=${meta.promptVersion} | chunks=${meta.chunkCount} | questions=${meta.questionCount} (aggregate baseline)`;
+    return `  ${label.padEnd(4)}: ${meta.commit.slice(0, 12)}${dirtyBadge} | mode=${meta.mode} | search=${meta.search} | embed=${meta.models.embedding} | chat=${meta.models.chat} | prompt=${meta.promptVersion} | chunks=${meta.chunkCount} | questions=${meta.questionCount} (aggregate baseline)`;
   }
   const extraNoAns = meta.inputs.noAnswerQuestions ? ` + ${meta.inputs.noAnswerQuestions}` : "";
-  return `  ${label.padEnd(4)}: ${meta.commit.slice(0, 12)}${dirtyBadge} | mode=${meta.mode} | embed=${meta.models.embedding} | chat=${meta.models.chat} | prompt=${meta.promptVersion} | chunks=${meta.chunkCount} (${meta.inputs.chunks}) | questions=${meta.inputs.questions}${extraNoAns}`;
+  return `  ${label.padEnd(4)}: ${meta.commit.slice(0, 12)}${dirtyBadge} | mode=${meta.mode} | search=${meta.search} | embed=${meta.models.embedding} | chat=${meta.models.chat} | prompt=${meta.promptVersion} | chunks=${meta.chunkCount} (${meta.inputs.chunks}) | questions=${meta.inputs.questions}${extraNoAns}`;
 }
 
 export function formatComparison(comparison: RunComparison): string {

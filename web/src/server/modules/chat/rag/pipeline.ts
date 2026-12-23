@@ -8,7 +8,11 @@ import {
 } from "@/server/ai/adapters/gateway";
 import { translateQuestion } from "@/server/ai/adapters/translate";
 import type { Embedder, LanguageModel, Reranker } from "@/server/ai/ports";
-import { createSearchRepository, type SearchRepository } from "@/server/modules/documents";
+import {
+  createSearchRepository,
+  type BilingualSearchRepository,
+  type SearchRepository,
+} from "@/server/modules/documents";
 import { logger } from "@/server/utils/logger";
 import { MERGED_CONTEXT_LIMIT, RERANK_CANDIDATE_LIMIT } from "../constants/chat.constants";
 import { createBilingualSearchStep } from "./steps/bilingualSearch.step";
@@ -142,23 +146,46 @@ export const defaultSteps: RagStep[] = createRagSteps({
   reranker: gatewayReranker,
 });
 
+export interface BilingualPipelineDeps {
+  embedder: Embedder;
+  /** Embeds the rewritten question. It has one attempt, because the search works without it. */
+  expansionEmbedder: Embedder;
+  queryRewriter: LanguageModel;
+  getSearchRepository: (ctx: RagContext) => BilingualSearchRepository;
+  translate: (question: string) => Promise<string>;
+  languageModel: LanguageModel;
+  reranker?: Reranker | null;
+}
+
 // This path owns the single rewrite opportunity. Neither legacy retry hook runs here.
-export const bilingualSteps: RagStep[] = [
-  sessionStep,
-  createBilingualSearchStep({
-    embedder: gatewayEmbedder,
-    expansionEmbedder,
-    rewriter: gatewayQueryRewriter,
-    repository: (ctx) => createSearchRepository(ctx.session?.accessToken ?? ""),
-    translate: translateQuestion,
-    candidateLimit: RERANK_CANDIDATE_LIMIT,
-  }),
-  createRerankStep(gatewayReranker),
-  createThresholdStep(),
-  createGenerateStep(gatewayLanguageModel),
-  checkCitationsStep,
-  streamStep,
-];
+export function createBilingualSteps(deps: BilingualPipelineDeps): RagStep[] {
+  return [
+    sessionStep,
+    createBilingualSearchStep({
+      embedder: deps.embedder,
+      expansionEmbedder: deps.expansionEmbedder,
+      rewriter: deps.queryRewriter,
+      repository: deps.getSearchRepository,
+      translate: deps.translate,
+      candidateLimit: deps.reranker ? RERANK_CANDIDATE_LIMIT : MERGED_CONTEXT_LIMIT,
+    }),
+    createRerankStep(deps.reranker ?? null),
+    createThresholdStep(),
+    createGenerateStep(deps.languageModel),
+    checkCitationsStep,
+    streamStep,
+  ];
+}
+
+export const bilingualSteps: RagStep[] = createBilingualSteps({
+  embedder: gatewayEmbedder,
+  expansionEmbedder,
+  queryRewriter: gatewayQueryRewriter,
+  getSearchRepository: (ctx) => createSearchRepository(ctx.session?.accessToken ?? ""),
+  translate: translateQuestion,
+  languageModel: gatewayLanguageModel,
+  reranker: gatewayReranker,
+});
 
 export async function runPipeline(
   input: Pick<RagContext, "question" | "history" | "session" | "onDelta" | "signal">,

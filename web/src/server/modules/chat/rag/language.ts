@@ -377,6 +377,9 @@ export function isFallbackReplyText(text: string): boolean {
   return text === FALLBACK_REPLY || text === FALLBACK_REPLY_VI;
 }
 
+const MIN_WORDS_FOR_SHARE = 20;
+const VIETNAMESE_WORD_SHARE = 0.3;
+
 /**
  * Detect the prose language of an answer for evaluation (#424).
  * Strips citation markers and optional quoted document names so an English answer citing a
@@ -397,6 +400,13 @@ export function detectAnswerLanguage(
         cleaned = cleaned.replaceAll(name, " ");
       }
     }
+  }
+  // A Vietnamese answer has tone marks in most words. An English one may still quote an address or a
+  // company name, so a few marked words do not decide it.
+  const words = cleaned.normalize("NFC").match(/\p{L}+/gu) ?? [];
+  const marked = words.filter((word) => /[^a-z]/i.test(word)).length;
+  if (words.length >= MIN_WORDS_FOR_SHARE) {
+    return marked / words.length >= VIETNAMESE_WORD_SHARE ? "vi" : "en";
   }
   return questionLanguage(cleaned);
 }

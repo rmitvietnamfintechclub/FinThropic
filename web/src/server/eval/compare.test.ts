@@ -21,6 +21,7 @@ function makeRun(overrides: Partial<EvalResultFile> = {}): EvalResultFile {
     dirty: false,
     createdAt: "2026-11-30T00:00:00.000Z",
     mode: "gateway",
+    search: "hybrid",
     promptVersion: "answer-v1",
     models: { embedding: "google:gemini-embedding-001@768", chat: "google:gemini-3.5-flash-lite" },
     inputs: {
@@ -256,6 +257,7 @@ describe("eval compare (#102)", () => {
     const changedSetup = makeRun({
       dirty: true,
       mode: "fake",
+      search: "hybrid",
       promptVersion: "answer-v2",
       models: { embedding: "fake-word-hash-v1", chat: "fake-extractive-v1" },
       inputs: {

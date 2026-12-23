@@ -16,7 +16,7 @@ const rescorableQuestionSchema = z.looseObject({
   answer: z.string(),
   expectedLanguage: z.enum(["en", "vi"]).optional(),
   expectedAnswer: z.string().nullable(),
-  expectedFacts: z.array(z.string()),
+  expectedFacts: z.array(z.union([z.string(), z.array(z.string())])),
   firstHitRank: z.int().positive().nullable(),
   top1VectorSimilarity: z.number(),
   keywordResultCount: z.int().nonnegative(),

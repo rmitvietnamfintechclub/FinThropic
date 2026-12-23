@@ -1,6 +1,7 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import { foldDiacritics } from "./text";
 import { InputError, parseJsonl } from "./retrieval/inputs";
 
 export { InputError, parseJsonl };
@@ -12,25 +13,17 @@ const nonEmptyText = z.string().trim().min(1);
  * Full pipeline chunk schema (camelCase): supports PDF (`page`), DOCX (`section`),
  * XLSX (`sheet` + `row`/`rowEnd`), and CSV (`row`/`rowEnd`).
  */
-export const evalChunkRowSchema = z
-  .object({
-    chunkId: z.string().min(1),
-    documentName: z.string().min(1),
-    text: nonEmptyText,
-    embedText: nonEmptyText.optional(),
-    page: positiveInt.nullable().optional(),
-    section: nonEmptyText.nullable().optional(),
-    sheet: nonEmptyText.nullable().optional(),
-    row: positiveInt.nullable().optional(),
-    rowEnd: positiveInt.nullable().optional(),
-  })
-  .refine(
-    (value) =>
-      (value.page !== null && value.page !== undefined) ||
-      (value.section !== null && value.section !== undefined) ||
-      (value.row !== null && value.row !== undefined),
-    "chunk must provide at least one location: page, section, or row",
-  );
+export const evalChunkRowSchema = z.object({
+  chunkId: z.string().min(1),
+  documentName: z.string().min(1),
+  text: nonEmptyText,
+  embedText: nonEmptyText.optional(),
+  page: positiveInt.nullable().optional(),
+  section: nonEmptyText.nullable().optional(),
+  sheet: nonEmptyText.nullable().optional(),
+  row: positiveInt.nullable().optional(),
+  rowEnd: positiveInt.nullable().optional(),
+});
 
 /**
  * Gold answer location per PBI-012 / docs/MODELS.md: a document plus page, section, or
@@ -51,13 +44,16 @@ export const evalGoldSchema = z
       value.section !== undefined,
       value.row !== undefined,
     ].filter(Boolean).length;
-    return families === 1;
-  }, "gold must name exactly one location: page, section, or row (with optional sheet)");
+    return families <= 1;
+  }, "gold must name at most one location: page, section, or row (with optional sheet)");
 
 export const evalHistoryTurnSchema = z.object({
   role: z.enum(["user", "assistant"]),
   text: nonEmptyText,
 });
+
+const expectedFactSchema = z.union([nonEmptyText, z.array(nonEmptyText).min(1)]);
+export type ExpectedFact = z.infer<typeof expectedFactSchema>;
 
 export const evalQuestionRowSchema = z.object({
   id: z.string().min(1),
@@ -71,7 +67,13 @@ export const evalQuestionRowSchema = z.object({
   expectedLanguage: z.enum(["en", "vi"]).optional(),
   typedWithoutDiacritics: z.boolean().optional(),
   expectedAnswer: nonEmptyText.nullable().optional(),
-  expectedFacts: z.array(nonEmptyText).optional(),
+  /** Every entry must be in the answer. A list is one fact with accepted wordings. */
+  expectedFacts: z.array(expectedFactSchema).optional(),
+  /**
+   * Passages that hold the answer, wherever they are: a chunk with every phrase of one group counts
+   * as gold too. The club keeps the same rule in several documents, and any of them is a right source.
+   */
+  evidence: z.array(z.array(nonEmptyText).min(1)).min(1).optional(),
 });
 
 export type EvalChunkRow = z.infer<typeof evalChunkRowSchema>;
@@ -117,7 +119,24 @@ export function matchesGold(
     const range = extractRowRange(chunk);
     return range !== null && gold.row >= range.start && gold.row <= range.end;
   }
-  return false;
+  // A short letter or minutes file has no pages, headings or rows, so its gold is the document.
+  return !chunk.page && !chunk.section && !chunk.row;
+}
+
+const foldText = (text: string) => foldDiacritics(text).replaceAll(/[^\p{L}\p{N}%]+/gu, " ");
+
+/** True when the chunk is the question's gold, or its text holds one whole group of `evidence`. */
+export function holdsAnswer(
+  chunk: Parameters<typeof matchesGold>[0],
+  question: Pick<EvalQuestionRow, "gold" | "evidence">,
+): boolean {
+  if (question.gold === null) return false;
+  if (matchesGold(chunk, question.gold)) return true;
+  if (!question.evidence) return false;
+  const text = ` ${foldText(chunk.text)} `;
+  return question.evidence.some((phrases) =>
+    phrases.every((phrase) => text.includes(` ${foldText(phrase).trim()} `)),
+  );
 }
 
 function findDuplicates(values: string[]): string[] {
@@ -133,6 +152,7 @@ function findDuplicates(values: string[]): string[] {
 function formatGoldLocation(gold: EvalGold): string {
   if (gold.page !== undefined) return `${gold.documentName} page ${gold.page}`;
   if (gold.section !== undefined) return `${gold.documentName} section "${gold.section}"`;
+  if (gold.row === undefined) return `${gold.documentName} (no place)`;
   return gold.sheet !== undefined
     ? `${gold.documentName} ${gold.sheet} row ${gold.row}`
     : `${gold.documentName} row ${gold.row}`;
@@ -147,7 +167,8 @@ export function checkEvalInputs(chunks: EvalChunkRow[], questions: EvalQuestionR
   for (const id of findDuplicates(questions.map((question) => question.id))) {
     problems.push(`questions: duplicate id "${id}"`);
   }
-  for (const { id, gold } of questions) {
+  for (const { id, gold, evidence } of questions) {
+    if (gold === null && evidence) problems.push(`questions: "${id}": no gold but has evidence`);
     if (gold && !chunks.some((chunk) => matchesGold(chunk, gold))) {
       problems.push(`questions: "${id}": gold ${formatGoldLocation(gold)} matches no chunk`);
     }

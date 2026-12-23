@@ -7,6 +7,7 @@ import {
   evalChunkRowSchema,
   evalQuestionRowSchema,
   extractRowRange,
+  holdsAnswer,
   matchesGold,
   parseJsonl,
 } from "./inputs";
@@ -36,20 +37,35 @@ const sampleChunks = [
 ];
 
 describe("eval inputs", () => {
+  it("counts another passage as gold only when it holds a whole evidence group", () => {
+    const gold = { documentName: "handbook.pdf", page: 2 };
+    const other = {
+      documentName: "rules.docx",
+      section: "Fees",
+      text: "Phí là 50,000 VND mỗi kỳ.",
+    };
+    expect(holdsAnswer(other, { gold })).toBe(false);
+    expect(holdsAnswer(other, { gold, evidence: [["phi", "50,000 VND"]] })).toBe(true);
+    expect(holdsAnswer(other, { gold, evidence: [["50,000 VND", "per year"]] })).toBe(false);
+    expect(holdsAnswer(other, { gold, evidence: [["0,000 VND"]] })).toBe(false);
+    expect(holdsAnswer(other, { gold: null, evidence: [["50,000 VND"]] })).toBe(false);
+  });
+
   it("parses PDF, DOCX, XLSX, and CSV chunk shapes in one schema", () => {
     const jsonl = sampleChunks.map((row) => JSON.stringify(row)).join("\n");
     const parsed = parseJsonl(jsonl, evalChunkRowSchema, "chunks.jsonl");
     expect(parsed).toHaveLength(4);
   });
 
-  it("rejects a chunk without page, section, or row", () => {
-    expect(() =>
-      parseJsonl(
-        JSON.stringify({ chunkId: "c0", documentName: "bad.pdf", text: "missing loc" }),
-        evalChunkRowSchema,
-        "chunks.jsonl",
-      ),
-    ).toThrow(InputError);
+  it("uses the whole document as gold when it has no pages, headings or rows", () => {
+    const [letter] = parseJsonl(
+      JSON.stringify({ chunkId: "c0", documentName: "letter.docx", text: "Join one project." }),
+      evalChunkRowSchema,
+      "chunks.jsonl",
+    );
+    expect(matchesGold(letter, { documentName: "letter.docx" })).toBe(true);
+    expect(matchesGold(letter, { documentName: "other.docx" })).toBe(false);
+    expect(matchesGold(sampleChunks[0], { documentName: "handbook.pdf" })).toBe(false);
   });
 
   it("rejects sheet without row and multi-location gold objects", () => {
@@ -67,7 +83,7 @@ describe("eval inputs", () => {
       "sheet requires row",
     );
     expect(() => parseJsonl(badBoth, evalQuestionRowSchema, "q.jsonl")).toThrow(
-      "exactly one location",
+      "at most one location",
     );
   });
 

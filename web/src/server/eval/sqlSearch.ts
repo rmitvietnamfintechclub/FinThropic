@@ -4,7 +4,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
-import type { ChunkMatch, KeywordChunkMatch, SearchRepository } from "@/server/modules/documents";
+import type {
+  BilingualSearchRepository,
+  ChunkMatch,
+  KeywordChunkMatch,
+} from "@/server/modules/documents";
 import type { EvalChunkRow } from "./inputs";
 import { cosine } from "./retrieval/metrics";
 
@@ -31,10 +35,24 @@ export const RANKINGS = {
   rank1: "ts_rank(c.fts_unaccent, keywords, 1)",
 } as const;
 
-export interface EvalSearchRepository extends SearchRepository {
+export interface EvalSearchRepository extends BilingualSearchRepository {
+  /** Search one copy of each text and add BM25, as the live site does (ADR 0034, ADR 0040). */
+  useBilingual(): Promise<void>;
   /** Opt into the #149 migrations for the offline #302 comparison only. */
   useRanking(rank: keyof typeof RANKINGS): Promise<void>;
   close(): Promise<void>;
+}
+
+interface KeywordRow {
+  chunk_id: string;
+  document_id: string;
+  document_name: string;
+  chunk_text: string;
+  page: number | null;
+  section: string | null;
+  sheet: string | null;
+  row: number | null;
+  keyword_rank: number;
 }
 
 /**
@@ -172,16 +190,49 @@ export async function createSqlEvalSearchRepository(
   const ids = new Map([...chunkByUuid].map(([id, chunk]) => [chunk.chunkId, id]));
   let rankingSql: string | undefined;
   let closed = false;
+  const migration = (name: string) =>
+    readFileSync(resolve(REPO_ROOT, "supabase/migrations", name), "utf8");
+  const keepOneCopy = async () => {
+    if (canonical.size > 0) return;
+    await db.exec(migration("20261208113000_chunk_text_hash.sql"));
+    const { rows } = await db.query<{ id: string; chosen: string }>(
+      "select id, first_value(id) over (partition by text_hash order by id) as chosen from public.chunks",
+    );
+    for (const row of rows) canonical.set(row.id, row.chosen);
+  };
+  const toKeywordMatch = (row: KeywordRow): KeywordChunkMatch => {
+    const stored = chunkByUuid.get(row.chunk_id);
+    return {
+      chunkId: stored?.chunkId ?? row.chunk_id,
+      documentId: stored?.documentName ?? row.document_id,
+      documentName: row.document_name,
+      text: row.chunk_text,
+      page: row.page ?? null,
+      ...(row.section !== null ? { section: row.section } : {}),
+      ...(row.sheet !== null ? { sheet: row.sheet } : {}),
+      ...(row.row !== null ? { row: row.row } : {}),
+      ...(stored?.rowEnd !== undefined && stored.rowEnd !== null ? { rowEnd: stored.rowEnd } : {}),
+      keywordRank: Number(row.keyword_rank),
+    };
+  };
   return {
+    async useBilingual() {
+      await keepOneCopy();
+      await db.exec(migration("20261216081507_bilingual_bm25.sql"));
+    },
+
+    async searchBm25(english, original, limit) {
+      const { rows } = await db.query<KeywordRow & { arm: string }>(
+        "select * from public.search_chunks_bm25($1, $2, $3)",
+        [english, original, limit],
+      );
+      const matches = (arm: string) => rows.filter((row) => row.arm === arm).map(toKeywordMatch);
+      return { english: matches("en"), original: matches("original") };
+    },
+
     async useRanking(rank) {
       if (!rankingSql) {
-        const migration = (name: string) =>
-          readFileSync(resolve(REPO_ROOT, "supabase/migrations", name), "utf8");
-        await db.exec(migration("20261208113000_chunk_text_hash.sql"));
-        const { rows } = await db.query<{ id: string; chosen: string }>(
-          "select id, first_value(id) over (partition by text_hash order by id) as chosen from public.chunks",
-        );
-        for (const row of rows) canonical.set(row.id, row.chosen);
+        await keepOneCopy();
         rankingSql = migration("20261208113200_search_keyword_one_copy.sql");
         if (rankingSql.split(RANKINGS.cd0).length !== 2)
           throw new Error("unexpected keyword ranking SQL");
@@ -197,7 +248,7 @@ export async function createSqlEvalSearchRepository(
         id: ids.get(chunk.chunkId)!,
         score: cosine(embedding, vector),
       }));
-      if (rankingSql) {
+      if (canonical.size > 0) {
         // Same candidate cap, best score and UUID tie-breaks as the vector RPC.
         const order = (a: (typeof ranked)[number], b: (typeof ranked)[number]) =>
           b.score - a.score || a.id.localeCompare(b.id);
@@ -229,37 +280,11 @@ export async function createSqlEvalSearchRepository(
     async searchKeyword(query, limit) {
       const cap = Math.min(MAX_SQL_MATCH_COUNT, Math.floor(limit));
       if (!Number.isFinite(cap) || cap < 1) return [];
-      const { rows } = await db.query<{
-        chunk_id: string;
-        document_id: string;
-        document_name: string;
-        chunk_text: string;
-        page: number | null;
-        section: string | null;
-        sheet: string | null;
-        row: number | null;
-        keyword_rank: number;
-      }>(
+      const { rows } = await db.query<KeywordRow>(
         "select chunk_id, document_id, document_name, chunk_text, page, section, sheet, row, keyword_rank from public.search_chunks_keyword($1, $2)",
         [query, cap],
       );
-      return rows.map((row): KeywordChunkMatch => {
-        const stored = chunkByUuid.get(row.chunk_id);
-        return {
-          chunkId: stored?.chunkId ?? row.chunk_id,
-          documentId: stored?.documentName ?? row.document_id,
-          documentName: row.document_name,
-          text: row.chunk_text,
-          page: row.page ?? null,
-          ...(row.section !== null ? { section: row.section } : {}),
-          ...(row.sheet !== null ? { sheet: row.sheet } : {}),
-          ...(row.row !== null ? { row: row.row } : {}),
-          ...(stored?.rowEnd !== undefined && stored.rowEnd !== null
-            ? { rowEnd: stored.rowEnd }
-            : {}),
-          keywordRank: Number(row.keyword_rank),
-        };
-      });
+      return rows.map(toKeywordMatch);
     },
 
     async close() {

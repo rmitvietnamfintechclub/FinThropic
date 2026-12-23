@@ -242,6 +242,27 @@ describe("evaluation runner", () => {
     expect(withoutRewrite.questions[0]?.modelCalls).toBeLessThanOrEqual(1);
   }, 20_000);
 
+  it("runs the bilingual search of the live chat on a real BM25 query", async () => {
+    let rewrites = 0;
+    const summary = await runEvaluation(chunks, questions, {
+      embedder: fakeWordEmbedder,
+      languageModel: extractiveFakeLanguageModel,
+      bilingual: {
+        queryRewriter: {
+          async generate() {
+            rewrites += 1;
+            return { text: "not json", tokens: 0 };
+          },
+        },
+        expansionEmbedder: fakeWordEmbedder,
+        translate: async (question) => question,
+      },
+    });
+    expect(summary.questions.some((q) => q.keywordResultCount > 0)).toBe(true);
+    expect(summary.questions.some((q) => q.firstHitRank === 1)).toBe(true);
+    expect(summary.questions.reduce((sum, q) => sum + q.rewriteModelCalls, 0)).toBe(rewrites);
+  });
+
   it("guards expected createRagSteps names so --no-rewrite and call tracking cannot silently miss a renamed step", () => {
     const steps = createRagSteps({
       embedder: fakeWordEmbedder,

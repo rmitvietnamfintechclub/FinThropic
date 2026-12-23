@@ -6,6 +6,7 @@ import {
   extractCitationNumbers,
   isFallbackReplyText,
 } from "@/server/modules/chat";
+import type { ExpectedFact } from "./inputs";
 import { splitAnswerSentences } from "./sentenceSplit";
 import { rankingMetrics, type RankingMetrics } from "./retrieval/metrics";
 import { foldDiacritics } from "./text";
@@ -44,7 +45,7 @@ export interface MetricInputs {
   answer: string;
   expectedLanguage?: "en" | "vi";
   expectedAnswer: string | null;
-  expectedFacts: string[];
+  expectedFacts: ExpectedFact[];
   firstHitRank: number | null;
   top1VectorSimilarity: number;
   keywordResultCount: number;
@@ -240,7 +241,9 @@ export function scoreAnswerCorrectness(
 
   const answerTokens = tokenizeNormalized(item.answer);
   return item.expectedFacts.every((fact) =>
-    containsTokenSequence(answerTokens, tokenizeNormalized(fact)),
+    [fact]
+      .flat()
+      .some((wording) => containsTokenSequence(answerTokens, tokenizeNormalized(wording))),
   );
 }
 

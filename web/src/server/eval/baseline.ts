@@ -113,6 +113,8 @@ export const evalBaselineFileSchema = z.strictObject({
   dirty: z.boolean(),
   createdAt: z.string(),
   mode: z.string(),
+  /** Older files were all measured on the hybrid search. */
+  search: z.enum(["bilingual", "hybrid"]).default("hybrid"),
   promptVersion: z.string(),
   models: z.object({
     embedding: z.string(),
@@ -162,6 +164,8 @@ const baselineInputSchema = z.object({
   dirty: z.boolean(),
   createdAt: z.string(),
   mode: z.string(),
+  /** Older files were all measured on the hybrid search. */
+  search: z.enum(["bilingual", "hybrid"]).default("hybrid"),
   promptVersion: z.string(),
   models: z.object({
     embedding: z.string(),
@@ -251,6 +255,7 @@ export function buildBaseline(rawResult: unknown): EvalBaselineFile {
     dirty: run.dirty,
     createdAt: run.createdAt,
     mode: run.mode,
+    search: run.search,
     promptVersion: run.promptVersion,
     models: {
       embedding: run.models.embedding,

@@ -85,6 +85,17 @@ export class SupabaseProfileWriter implements ProfileWriter {
     return data;
   }
 
+  // One statement, so no database function (#237). It changes a deactivated profile only, so running it
+  // twice, or two Admins at once, changes nothing more.
+  async reactivate(userId: string): Promise<void> {
+    const { error } = await this.client()
+      .from("profiles")
+      .update({ status: "active" })
+      .eq("user_id", userId)
+      .eq("status", "deactivated");
+    if (error) throw new Error(`profiles reactivate failed: ${error.message}`);
+  }
+
   async changeRole(userId: string, role: UserRoleDto, actorId: string): Promise<ChangeRoleOutcome> {
     const { data, error } = await this.client().rpc("change_account_role", {
       p_user_id: userId,

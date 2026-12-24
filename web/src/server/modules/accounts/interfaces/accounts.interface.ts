@@ -83,6 +83,8 @@ export interface ProfileWriter {
   insert(userId: string, account: NewAccount): Promise<StoredAccount>;
   /** Sets the status to deactivated and deletes the person's sessions, in one transaction. */
   deactivate(userId: string, actorId: string): Promise<DeactivateOutcome>;
+  /** Sets a deactivated profile back to active. Any other profile is left as it is. */
+  reactivate(userId: string): Promise<void>;
   /** Changes the role, after checking under a lock that the actor is still an active Admin. */
   changeRole(userId: string, role: UserRoleDto, actorId: string): Promise<ChangeRoleOutcome>;
 }
@@ -119,6 +121,8 @@ export interface AccountsService {
   listAccounts(query: UserQueryDto): Promise<AccountPage>;
   /** Deactivates the account as the given Admin and ends the person's sessions (#106). */
   deactivateAccount(actorId: string, userId: string): Promise<Account>;
+  /** Lets a deactivated person sign in again with their old password, as the given Admin (#237). */
+  reactivateAccount(actorId: string, userId: string): Promise<Account>;
   /** Changes the account's role as the given Admin; it counts from the person's next request (#496). */
   changeRole(actorId: string, userId: string, role: UserRoleDto): Promise<Account>;
   /**

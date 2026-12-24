@@ -42,7 +42,13 @@ vi.mock("@/server/modules/accounts", () => ({
   rosterController: { preview: record("roster.preview"), save: record("roster.save") },
   userListController: { list: record("users.list") },
   consentController: { accept: record("consent.accept") },
-  ownAccountController: { read: record("account.read"), rename: record("account.rename") },
+  ownAccountController: {
+    read: record("account.read"),
+    rename: record("account.rename"),
+    saveAvatar: record("account.saveAvatar"),
+    removeAvatar: record("account.removeAvatar"),
+    showAvatar: record("account.showAvatar"),
+  },
 }));
 vi.mock("@/server/modules/chat", () => ({
   CHAT_ALLOWED_ROLES: ["member", "ebmb", "admin"],
@@ -113,8 +119,9 @@ const rules: Record<string, Rule> = {
   "GET /api/account": { who: SIGNED_IN },
   "PATCH /api/account": { who: SIGNED_IN, body: { name: "New Name" } },
   "POST /api/account/password": { who: SIGNED_IN, body: {} },
-  "POST /api/account/avatar": { who: NOT_BUILT, body: {} },
-  "DELETE /api/account/avatar": { who: NOT_BUILT },
+  "POST /api/account/avatar": { who: SIGNED_IN, body: {} },
+  "DELETE /api/account/avatar": { who: SIGNED_IN },
+  "GET /api/account/avatar/[id]": { who: SIGNED_IN },
 
   "POST /api/chat": { who: SIGNED_IN, body: { question: "Q" }, needsConsent: true },
   "GET /api/citations/[id]": { who: SIGNED_IN, needsConsent: true },

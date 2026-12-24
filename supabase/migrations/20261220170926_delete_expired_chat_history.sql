@@ -20,11 +20,14 @@ create extension if not exists pg_cron;
 
 -- delete_expired_chat_history ---------------------------------------------------------
 -- One transaction: all three steps or none.
---   1. A conversation that loses messages but keeps newer ones gets the title
+--   1. Every conversation that is about to lose a message gets the title
 --      'Earlier conversation'. Messages expire oldest first, so losing any
 --      message means losing the first question, and the title is that question
 --      cut short (chat.service.ts). A renamed title is reset too: the database
 --      cannot tell it apart, and it may still hold the question.
+--      It does not ask whether newer messages exist: a turn being saved right
+--      now is not visible here yet, so its conversation would keep the expired
+--      question for good. One with only old messages goes in step 3 anyway.
 --      updated_at is left alone, so the conversation keeps its place in the
 --      history list.
 --   2. Messages older than 6 months are deleted.
@@ -51,10 +54,6 @@ begin
      and exists (
        select 1 from public.messages m
         where m.conversation_id = c.id and m.created_at < v_cutoff
-     )
-     and exists (
-       select 1 from public.messages m
-        where m.conversation_id = c.id and m.created_at >= v_cutoff
      );
 
   delete from public.messages
@@ -71,7 +70,7 @@ $$;
 
 comment on function public.delete_expired_chat_history() is
   'Deletes messages older than 6 months, then conversations older than 6 months with none left; '
-  'a conversation that keeps newer messages is retitled ''Earlier conversation''. '
+  'a conversation that loses a message is retitled ''Earlier conversation''. '
   'Run nightly by pg_cron (#328).';
 
 -- Supabase grants execute on a new function to anon, authenticated and

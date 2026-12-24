@@ -1,7 +1,7 @@
 -- 11_delete_expired_chat_history.test.sql
 -- PBI-058.1 (#328): the nightly job deletes each message 6 months after it was
 -- written, then the conversations left empty, as the privacy notice says (#109).
--- A conversation that keeps newer messages loses its title, the first question.
+-- A conversation that loses a message loses its title too, the first question.
 -- Only postgres (pg_cron) may run it. Runs in a transaction that is rolled back.
 -- now() is the same all through a transaction, so the job's cutoff is exactly
 -- now() - 6 months here.
@@ -10,7 +10,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(25);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'member@example.test'),
@@ -42,6 +42,10 @@ insert into public.conversations (id, user_id, title, created_at, updated_at) va
   -- (save_chat_turn has set updated_at, its messages are not committed yet).
   ('00000000-0000-0000-0000-0000000000e6', '00000000-0000-0000-0000-0000000000a1', 'Picked up again',
    now() - interval '7 months', now()),
+  -- e8: the same, with an old message. This is all the job sees of a turn being
+  -- saved: updated_at is new, the new messages are not visible.
+  ('00000000-0000-0000-0000-0000000000e8', '00000000-0000-0000-0000-0000000000a1', 'Expired first question',
+   now() - interval '7 months', now()),
   -- e7: someone else's, all new.
   ('00000000-0000-0000-0000-0000000000e7', '00000000-0000-0000-0000-0000000000a2', 'Theirs',
    now() - interval '2 months', now() - interval '2 months');
@@ -67,6 +71,8 @@ values
    null, null, null, null, null, null, null, now() - interval '6 months' + interval '1 day'),
   ('00000000-0000-0000-0000-000000000402', '00000000-0000-0000-0000-0000000000e4', 'assistant', 'Kept.',
    1, 'answered', 0.9, 120, 30, 0.002, 1000, now() - interval '6 months' + interval '1 day'),
+  ('00000000-0000-0000-0000-000000000801', '00000000-0000-0000-0000-0000000000e8', 'user', 'Expired first question',
+   null, null, null, null, null, null, null, now() - interval '7 months'),
   ('00000000-0000-0000-0000-000000000701', '00000000-0000-0000-0000-0000000000e7', 'user', 'Their question',
    null, null, null, null, null, null, null, now() - interval '2 months');
 
@@ -144,6 +150,10 @@ select results_eq(
   $$values ('Earlier conversation'::text)$$,
   'a conversation that lost its first question is retitled');
 select results_eq(
+  $$select title from public.conversations where id = '00000000-0000-0000-0000-0000000000e8'$$,
+  $$values ('Earlier conversation'::text)$$,
+  'so is one whose newer turn is still being saved, which the job cannot see yet');
+select results_eq(
   $$select updated_at = now() - interval '1 month' from public.conversations
      where id = '00000000-0000-0000-0000-0000000000e1'$$,
   $$values (true)$$,
@@ -180,8 +190,8 @@ select results_eq(
   $$select (select count(*)::int from public.conversations where user_id = '00000000-0000-0000-0000-0000000000a1'),
            (select count(*)::int from public.messages m join public.conversations c on c.id = m.conversation_id
              where c.user_id = '00000000-0000-0000-0000-0000000000a1')$$,
-  $$values (4, 4)$$,
-  'a second run changes nothing: 4 conversations and 4 messages are left');
+  $$values (5, 4)$$,
+  'a second run changes nothing: 5 conversations and 4 messages are left');
 
 select * from finish();
 

@@ -10,11 +10,15 @@ precision highp float;
 uniform vec2 uResolution;
 uniform vec2 uPointer;
 uniform float uTime;
-uniform float uProgress;
+uniform float uBirth;
+uniform float uDive;
+uniform float uLift;
+uniform float uAway;
 out vec4 outColor;
 
 const int STEPS = 64;
-const float FAR = 9.0;
+// The mark, its waves included, fits in a ball of this radius.
+const float BALL = 1.25;
 // Where an arm starts: x, y, radius.
 const vec3 ROOT[6] = vec3[6](
   vec3(0.026, 0.111, 0.160),
@@ -35,7 +39,7 @@ const vec4 TIP[6] = vec4[6](
 );
 
 mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
-float phase(float a, float b) { return smoothstep(a, b, uProgress); }
+float phase(float a, float b) { return smoothstep(a, b, uBirth); }
 
 float gForm;
 
@@ -76,13 +80,17 @@ vec2 map(vec3 p) {
   float h = max(0.2 - abs(d - drop), 0.0) / 0.2;
   d = min(d + 0.35 * (1.0 - smoothstep(0.0, 0.3, gForm)), drop) - h * h * 0.05 * (1.0 - gForm);
   float wave = sin(p.x * 3.1 + uTime * 1.3) * sin(p.y * 2.7 - uTime) * sin(p.z * 2.9 + uTime * 0.8);
-  return vec2(d + wave * mix(0.04, 0.003, gForm), blue / (blue + gold + 1e-9));
+  return vec2(d + wave * mix(0.02, 0.003, gForm), blue / (blue + gold + 1e-9));
 }
 
 vec3 normalAt(vec3 p) {
-  vec2 e = vec2(0.003, -0.003);
-  return normalize(e.xyy * map(p + e.xyy).x + e.yyx * map(p + e.yyx).x +
-                   e.yxy * map(p + e.yxy).x + e.xxx * map(p + e.xxx).x);
+  // A loop, not four calls: each call is copied into the program, which takes longer to build.
+  vec3 n = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec3 e = 2.0 * vec3(((i + 3) >> 1) & 1, (i >> 1) & 1, i & 1) - 1.0;
+    n += e * map(p + 0.003 * e).x;
+  }
+  return normalize(n);
 }
 
 // A photo studio: a big soft lamp up left, a bright warm room behind the reader, a thin lamp right.
@@ -97,33 +105,45 @@ vec3 studio(vec3 d) {
 
 void main() {
   vec2 uv = (gl_FragCoord.xy * 2.0 - uResolution) / min(uResolution.x, uResolution.y);
-  gForm = phase(0.38, 0.55);
-  float grow = phase(0.2, 0.36);
-  float dive = phase(0.86, 0.965);
+  uv.y -= uLift * (1.0 - uDive);
+  gForm = phase(0.26, 0.48);
+  float grow = phase(0.0, 0.26);
+  float dive = uDive;
   if (grow <= 0.001) { outColor = vec4(0.0); return; }
 
   // Faces the reader, turns once, faces the reader again, then the view dives in.
   float sway = 1.0 - dive;
-  float yaw = 6.28318 * phase(0.54, 0.81) + (uPointer.x * 0.45 + sin(uTime * 0.6) * 0.1) * sway;
+  float yaw = 6.28318 * phase(0.45, 1.0) + (uPointer.x * 0.45 + sin(uTime * 0.6) * 0.1) * sway;
   float pitch = (sin(uTime * 0.5) * 0.06 - uPointer.y * 0.3) * sway;
   mat2 a = turn(yaw), b = turn(pitch);
-  float near = uResolution.x < uResolution.y ? 2.55 : 2.85;
   // Into the top ball, until its gold fills the window.
-  float away = mix(8.0, near, grow) - (near - 0.27) * dive;
+  float away = mix(8.0, uAway, grow) - (uAway - 0.27) * dive;
   vec3 from = vec3(TIP[0].xy * smoothstep(0.0, 0.7, dive), away);
   vec3 ray = normalize(vec3(uv, -2.1));
   from.yz = b * from.yz; ray.yz = b * ray.yz;
   from.xz = a * from.xz; ray.xz = a * ray.xz;
 
   float pixel = 2.0 / (2.1 * min(uResolution.x, uResolution.y));
-  float t = max(0.005, away - 1.25);
-  float nearest = 1e3, nearestAt = t, hit = 0.0;
+  // Every ray is first looked at where it comes closest, for the halo. One that misses the ball,
+  // which is most of the screen, stops there; the others search the stretch inside it.
+  float closest = -dot(from, ray);
+  float inside = BALL * BALL - dot(from, from) + closest * closest;
+  float reach = sqrt(max(inside, 0.0));
+  float t = max(0.005, closest), end = closest + reach;
+  float nearest = 1e3, nearestAt = t, hit = 0.0, air = 0.0;
   for (int i = 0; i < STEPS; i++) {
     float d = map(from + ray * t).x;
     if (d / t < nearest) { nearest = d / t; nearestAt = t; }
+    if (i == 0) {
+      // The halo uses this look alone: a finer one inside the ball would show the edge of the ball.
+      air = d / t;
+      if (inside <= 0.0) break;
+      t = max(0.005, closest - reach);
+      continue;
+    }
     if (d < 0.0004 * t) { hit = 1.0; break; }
     t += d * 0.9;
-    if (t > FAR) break;
+    if (t > end) break;
   }
 
   // A ray that only just misses is shaded too, thinner: that smooths the outline.
@@ -147,7 +167,7 @@ void main() {
     color = pow(clamp(color, 0.0, 1.0), vec3(0.88));
   }
   // Blue-white air around it, as gold light over navy turns brown.
-  float halo = exp(-max(nearest, 0.0) * 7.0) * 0.32 * (1.0 - cover) * (1.0 - dive);
+  float halo = exp(-max(air, 0.0) * 7.0) * 0.32 * (1.0 - cover) * (1.0 - dive);
   // A grain of noise hides the rings a slow fade shows on 8-bit screens.
   halo += halo > 0.0 ? (fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5) - 0.5) / 160.0 : 0.0;
   halo = max(halo, 0.0);

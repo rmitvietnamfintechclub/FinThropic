@@ -11,6 +11,11 @@
       return;
     }
     window.sessionStorage.setItem("finthropic:intro-seen", "1");
+    // The welcome page opens with its own logo scene (components/auth/Welcome, Opening).
+    if (window.location.pathname === "/") {
+      root.setAttribute("data-intro", "skip");
+      return;
+    }
     root.setAttribute("data-intro", "play");
   } catch {
     root.setAttribute("data-intro", "skip");

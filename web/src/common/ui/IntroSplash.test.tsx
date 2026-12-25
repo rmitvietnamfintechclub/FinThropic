@@ -21,6 +21,7 @@ function runGate(reducedMotion = false) {
 beforeEach(() => {
   vi.useFakeTimers();
   sessionStorage.clear();
+  window.history.replaceState(null, "", "/sign-in");
   delete document.documentElement.dataset.intro;
   vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
 });
@@ -33,6 +34,13 @@ afterEach(() => {
 describe("intro-gate.js", () => {
   it("plays on the first page of a visit and skips after that", () => {
     expect(runGate()).toBe("play");
+    expect(runGate()).toBe("skip");
+  });
+
+  it("leaves the opening to the welcome page, and does not play after it", () => {
+    window.history.replaceState(null, "", "/");
+    expect(runGate()).toBe("skip");
+    window.history.replaceState(null, "", "/sign-in");
     expect(runGate()).toBe("skip");
   });
 

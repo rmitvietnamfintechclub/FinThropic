@@ -3,9 +3,8 @@
 import { useMoltenMark } from "../hooks/useMoltenMark.hook";
 
 /**
- * The FinThropic mark in liquid gold and blue metal. How far the reader has scrolled through the
- * nearest `.fly` decides what it does: a drop grows, reaches out into the mark, turns once,
- * and the view dives into it. Nothing is drawn under reduced motion, or where `.fly` is not pinned.
+ * The FinThropic mark in liquid gold and blue metal. A drop comes closer, reaches out into the mark
+ * and turns once, by itself; scrolling through `.opening` then dives into its gold.
  */
 export function MoltenMark() {
   const ref = useMoltenMark();

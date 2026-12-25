@@ -12,6 +12,26 @@ export function AppWindow({ picture }: { picture: ReactNode }) {
   const ref = useAutoplay();
   const [playing, setPlaying] = useState(false);
   const paused = useMotion((state) => state.paused);
+  const opened = useMotion((state) => state.opened);
+  const app = (
+    <div className="relative overflow-hidden rounded-[16px] bg-white">
+      {picture}
+      <video
+        ref={ref}
+        aria-hidden
+        muted
+        loop
+        playsInline
+        preload="metadata"
+        onPlaying={() => setPlaying(true)}
+        className={`absolute inset-0 size-full object-cover transition-opacity duration-500 ${playing ? "" : "opacity-0"}`}
+      >
+        <source src="/welcome/chat.mp4" type="video/mp4" media="(min-width: 1024px)" />
+        <source src="/welcome/chat-phone.mp4" type="video/mp4" />
+      </video>
+    </div>
+  );
+  if (!opened) return app;
   return (
     <ElectricBorder
       color="#e4b550"
@@ -23,22 +43,7 @@ export function AppWindow({ picture }: { picture: ReactNode }) {
       glow={0.35}
       flicker={paused ? 0 : 0.3}
     >
-      <div className="relative overflow-hidden rounded-[16px] bg-white">
-        {picture}
-        <video
-          ref={ref}
-          aria-hidden
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          onPlaying={() => setPlaying(true)}
-          className={`absolute inset-0 size-full object-cover transition-opacity duration-500 ${playing ? "" : "opacity-0"}`}
-        >
-          <source src="/welcome/chat.mp4" type="video/mp4" media="(min-width: 1024px)" />
-          <source src="/welcome/chat-phone.mp4" type="video/mp4" />
-        </video>
-      </div>
+      {app}
     </ElectricBorder>
   );
 }

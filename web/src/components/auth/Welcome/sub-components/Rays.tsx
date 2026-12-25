@@ -1,16 +1,16 @@
 "use client";
 
 import PrismaticBurst from "./effects/PrismaticBurst";
-import { useAfterIntro, useMotion } from "../hooks/useMotion.hook";
+import { useMotion } from "../hooks/useMotion.hook";
 import "./styles/blast.css";
 
 const COLORS = ["#ffc23d", "#ffcf5c", "#ffffff", "#2f4bff", "#5b78ff", "#ffffff", "#ffc23d"];
 
 /** Gold and blue rays out of one point, `rise` pixels above the middle. A click sends out more. */
 export function Rays({ rise = 0 }: { rise?: number }) {
-  const ready = useAfterIntro();
+  const opened = useMotion((state) => state.opened);
   const paused = useMotion((state) => state.paused);
-  if (!ready) return null;
+  if (!opened) return null;
   return (
     <PrismaticBurst
       colors={COLORS}
@@ -29,12 +29,11 @@ export function Rays({ rise = 0 }: { rise?: number }) {
 
 /** The white-gold flash and its two shock waves. Goes over any scrim, which would turn it grey. */
 export function Blast() {
-  if (!useAfterIntro()) return null;
   return (
     <>
-      <div className="hero-core" />
-      <div className="hero-ring" />
-      <div className="hero-ring" />
+      <div className="blast-core" />
+      <div className="blast-ring" />
+      <div className="blast-ring" />
     </>
   );
 }

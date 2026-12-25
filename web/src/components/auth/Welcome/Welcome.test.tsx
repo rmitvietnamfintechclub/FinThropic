@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Welcome } from ".";
 import { formatClock } from "@/common/ui/brand/useClock";
 
@@ -10,8 +10,9 @@ describe("Welcome", () => {
     render(<Welcome />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     // The letters that fly are hidden from screen readers, which get the whole sentence.
+    expect(screen.getByRole("heading", { level: 1, name: "FinThropic" })).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { level: 1, name: "Every club answer, with its source." }),
+      screen.getByRole("heading", { level: 2, name: "Every club answer, with its source." }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 2, name: "Accounts are for club members." }),
@@ -29,7 +30,16 @@ describe("Welcome", () => {
   it("can pause the motion", () => {
     render(<Welcome />);
     fireEvent.click(screen.getAllByLabelText("Pause the motion")[0]);
-    expect(screen.getAllByLabelText("Play the motion")).toHaveLength(2);
+    expect(screen.getAllByLabelText("Play the motion")).toHaveLength(3);
+  });
+
+  it("moves on to how it works from the first screen", () => {
+    render(<Welcome />);
+    const scrollTo = vi.fn();
+    const demo = screen.getByRole("heading", { name: /with its source/ }).closest("section")!;
+    demo.scrollIntoView = scrollTo;
+    fireEvent.click(screen.getByRole("button", { name: "See how it works" }));
+    expect(scrollTo).toHaveBeenCalledOnce();
   });
 
   it("drops a leftover # part from the address", () => {

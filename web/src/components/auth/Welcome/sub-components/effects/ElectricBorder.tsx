@@ -4,6 +4,7 @@
 // Copyright (c) 2026 David Haz. MIT + Commons Clause: see THIRD_PARTY_NOTICES.md.
 // Changed from the original: formatted; settingsRef is updated in an effect (react-hooks/refs).
 // Also, the programs are linked without blocking the page (whenLinked).
+// Also, the first frame is drawn before the border is on screen.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { whenLinked } from "@/common/ui/whenLinked";
@@ -832,7 +833,8 @@ const ElectricBorder = ({
       document.addEventListener("visibilitychange", onVisibility);
 
       resize();
-      wake();
+      // One frame at once, even off screen: the first is the slow one.
+      frame(performance.now());
 
       return () => {
         cancelAnimationFrame(raf);

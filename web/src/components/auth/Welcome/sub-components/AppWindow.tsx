@@ -23,7 +23,7 @@ export function AppWindow({ picture }: { picture: ReactNode }) {
       glow={0.35}
       flicker={paused ? 0 : 0.3}
     >
-      <div className="relative overflow-hidden rounded-2xl bg-white">
+      <div className="relative overflow-hidden rounded-[16px] bg-white">
         {picture}
         <video
           ref={ref}

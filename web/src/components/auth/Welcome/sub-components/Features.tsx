@@ -2,7 +2,6 @@ import Image from "next/image";
 import type { CSSProperties } from "react";
 import { Bands } from "./Bands";
 import { Decode } from "./Decode";
-import { FlyThrough } from "./FlyThrough";
 import { TiltCard } from "./TiltCard";
 import "./styles/cards.css";
 
@@ -43,7 +42,9 @@ const CARDS = [
 export function Features() {
   return (
     <section className="bg-(--night) text-white">
-      <FlyThrough />
+      <h2 className="mx-auto max-w-[88rem] px-5 pt-20 pb-14 text-center text-[clamp(2.75rem,8vw,7rem)] leading-[0.93] font-bold tracking-[-0.05em] text-balance sm:px-8 lg:pt-32 lg:pb-20">
+        Answers <span className="text-brand-gold">you can check</span> yourself
+      </h2>
       <div className="mx-auto max-w-[88rem] px-3 sm:px-6">
         <div className="stack relative z-1 flex flex-col gap-5">
           {CARDS.map(({ title, text, look, effect, alt, ...image }, index) => (

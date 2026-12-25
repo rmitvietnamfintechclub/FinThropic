@@ -16,6 +16,7 @@ export function SiteHeader() {
             alt=""
             width={40}
             height={40}
+            loading="eager"
             className="size-10 rounded-lg bg-white object-contain p-1.5"
           />
           FinThropic

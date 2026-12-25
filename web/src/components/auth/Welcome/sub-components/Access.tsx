@@ -1,9 +1,9 @@
 import Image from "next/image";
-import { FinaleBlast } from "./FinaleBlast";
 import { Letters } from "./Letters";
 import { PauseButton } from "./PauseButton";
 import { PillLink } from "./PillLink";
 import { Rays } from "./Rays";
+import { FinaleBlast } from "./FinaleBlast";
 import "./styles/access.css";
 
 // The page ends as it began: the rays again, and who gets an account.

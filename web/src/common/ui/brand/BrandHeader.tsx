@@ -10,9 +10,8 @@ import { useClock } from "./useClock";
 /**
  * A bar of clear glass (React Bits GlassSurface): the club name on the left, the visitor's date and
  * time on the right. With `homeHref`, the name is a link back to the welcome page.
- * `tint` is the glass colour; over dark ground it must be light, because the text is dark.
  */
-export function BrandHeader({ homeHref, tint }: { homeHref?: string; tint?: string }) {
+export function BrandHeader({ homeHref }: { homeHref?: string }) {
   const clock = useClock();
   const name = (
     <>
@@ -35,7 +34,7 @@ export function BrandHeader({ homeHref, tint }: { homeHref?: string; tint?: stri
   return (
     <header className="absolute inset-x-0 top-0 z-20 px-2 pt-2 sm:px-4 sm:pt-3">
       <Reveal delay={150} y={-14}>
-        <GlassSurface tint={tint} className="mx-auto max-w-[88rem]">
+        <GlassSurface className="mx-auto max-w-[88rem]">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 sm:px-4">
             {homeHref ? (
               <Link

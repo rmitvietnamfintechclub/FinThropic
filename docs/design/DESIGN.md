@@ -89,7 +89,7 @@ Also design loading, empty and error states wherever a page fetches data.
 | 768 px | required for chat (#118) | The answer and cited passage stay readable. Chat checked on 4 December 2026. |
 | 1280 px | required | Side-by-side layouts. Content stays within a maximum width. |
 
-- **Welcome:** a dark stage of five screens, then the gold About block (see its specification).
+- **Welcome:** a dark page that scrolls through the app's own screens (see its specification).
 - **Other guest pages:** one focused column or split, no navigation menu.
 - **Member shell:** header with the name FinThropic, history and sign-out. Chat is the main area.
 - **Citation panel:** beside the chat on desktop, full screen on phone. **Default:** side panel from 1024 px, overlay below (#210 recommends it; checked at 768 px in #118).
@@ -188,33 +188,37 @@ Source: PBI-043 in the club's backlog document (Role: Frontend 2, Priority: Shou
 
 | Rule | Requirement |
 | --- | --- |
-| AC1 | A signed-out visitor sees an introduction **in English** with a **Sign in** button and **no club content**: no document name, no sample answer |
+| AC1 | A signed-out visitor sees an introduction **in English** with a **Sign in** button and **no club content**: no real document name, question or answer. The screens shown are made up, and the page says so |
 | AC2 | A signed-in Member or EBMB goes to the chat; an Admin to the admin area |
 | AC3 | No horizontal scroll at 360 px; Lighthouse accessibility score at least 90 |
 
-**Direction (Project Leader, 23 December, PBI-067):** a dark, cinematic page that shows what FinThropic does. It replaces the white hero of 1 December, its pointer reveal, and the one-screen limit of AC1. The rule of no club content stays.
+**Direction (Project Leader, 26 December, PBI-069):** show the real app, with strong effects around it. It replaces the particle stage of PBI-067. Made-up content may now be shown; real club content may not.
 
 **Screens, in order**
 
 | Screen | Content |
 | --- | --- |
-| Header | A light glass bar over the dark stage: the mark and the three-colour club name on the left, date and time on the right. No links |
-| Hero | Particles burst out of one point and form the FinThropic mark. Under it the name, "Every club answer, with its source." and a gold **Sign in** button |
-| Four chapters | One screen each: ask in two languages, search the documents you may open, open the passage behind the answer, say so when there is no answer. From 768 px the text is on the left and the picture on the right; on a phone the picture is on top |
-| About | On the gold block: one large statement, who gets an account, and **Sign in** again. It closes the page. No footer |
+| Header | The FinThropic mark on a white tile and the name on the left, **Sign in** on the right. It scrolls away with the page |
+| Hero | Rays burst from behind "Every club answer, with its source.", then one sentence, a gold **Sign in** button, and a film of the chat answering a question |
+| Fly-through | "Answers you can check yourself" rushes past the reader in a storm. A drop of liquid gold grows into the FinThropic logo, turns once, and the view dives into it |
+| Three cards | They stack while scrolling, each with a real screen: ask in English or Vietnamese, search only what you may read, get a straight no |
+| Bands | Two crossing bands of large words that move with the scroll. Decoration, hidden from screen readers |
+| Access | The rays again: who gets an account, **Sign in**, the club name, and the note that the screens are made up |
 
-**The stage** (`Welcome/sub-components/ParticleStage.tsx`): one WebGL canvas stays in place while the five screens scroll over it, and the points form a new picture for each. The pictures are in `hooks/particleShapes.ts`, one per screen and in the same order. A click throws the points outwards. The canvas is decoration: all the text is in the page.
+**Effects** (`web/src/components/auth/Welcome/sub-components/`): decoration only, all the text is in the page.
 
-- **Pause button** (WCAG 2.2.2): bottom right, whenever the points drift.
-- **Reduced motion:** no burst, drift or flight; each screen shows its finished picture.
-- **No WebGL or no script:** the plain logo stays above the name.
+- **Pause button** (WCAG 2.2.2): bottom right of the hero and of the last screen. One switch for everything that moves by itself.
+- **Flashes** (WCAG 2.3.1): the lightning does not strike on a click, so quick clicks cannot make it flash.
+- **Reduced motion:** nothing flies or plays; every screen shows its finished state.
+- **No WebGL 2 or no scroll-driven animations:** the words and pictures stay, without the effect.
+- **Pictures and films** are in `web/public/welcome/`, recorded from the app with made-up content. Record them again when the chat or the document list changes.
 
 **Address:** the welcome page is `/` only. No in-page `#` links or section anchors; a leftover `#...` from an old bookmark is removed on load. There is no "Skip to content" link, because the header has nothing to tab through. **Add one back if links or buttons return to the header.**
 
 **Content rules**
 
 - Only facts about FinThropic. **No invented numbers, ratings, partners, projects or testimonials.**
-- No sample question, answer, citation or document name (AC1).
+- Questions, answers, sources and document names in the pictures and films are made up, never from the club (AC1). The footer says so.
 - No sign-up, contact form or link to a page that does not exist.
 - The text describes the finished product. **Check every claim against what is built before launch.**
 

@@ -55,16 +55,17 @@ This breaks rules 1 and 4 for this name only. The small gold "Fin" in the header
 
 Weight 700. The bands seen through the letters drift by about 26 px and lean up to 24 px away from the pointer. Reduced motion keeps them still. Before the mask is ready, and without script, it is plain coloured text.
 
-### Exception: the dark stage of the welcome page (Project Leader, PBI-067)
+### Exception: the dark welcome page (Project Leader, PBI-069)
 
 | Part | Colour |
 | --- | --- |
-| Ground | `#03071F`, with a faint grid of dots |
-| Text | White; paragraphs `#C9D2F5` (about 13:1) |
-| Sign in on the stage | Gold with ink text, because navy cannot be seen on it |
-| Particles | Gold, `#DFE5FF`, `#5B78FF`, and the colours of the logo. The navy points of the logo turn pale, or they would not show |
+| Ground | `#010738` |
+| Text | White; paragraphs `#E3E8FF` |
+| Sign in | Gold with ink text, because navy cannot be seen on it |
+| Rays, lightning, smoke | Gold, white, `#2F4BFF` and `#5B78FF` |
+| Cards | `#1226A8` with white text, gold with ink text, white with ink text |
 
-The stage is only on the welcome page. Its closing block is gold with ink text, as before.
+Only the welcome page is dark.
 
 ## Supporting colours (default)
 
@@ -146,19 +147,21 @@ Style: **clean and minimal**.
   - The logo intro plays first; reveals start when it ends.
   - Blocks: fade and 16 to 48 px slide, 800 ms, `cubic-bezier(0.16, 1, 0.3, 1)`, once, on scrolling into view.
   - Heading lines and words: slide up from a clip, 900 ms, `cubic-bezier(0.215, 0.61, 0.355, 1)`; lines 120 ms apart, words 35 ms apart.
-  - The burst: 2.2 s from one point to the mark, once, with a flash of rays behind it for 1.7 s. The name follows after 1.5 s.
-  - Between two screens the points fly to the next picture as far as the page has scrolled.
+  - Letters of the first and last headings are thrown out of a burst of rays, once.
+  - The fly-through, the cards and the bands follow the scroll (CSS scroll-driven animations), so they rest when the reader does.
+  - Rays, lightning, the electric border, the smoke behind the mouse and the film keep moving until the pause button is pressed.
 - **Reduced motion:** no intro, no reveals, no burst. All content is visible at once.
 
 ## Logo
 
-The welcome page draws the mark of the **FinThropic logo** (the top 66% of the file) in particles; sign-in shows the whole logo. The header still uses the **FinTech Club mark**, whose gold and navy are exactly `#E4B550` and `#020D65`.
+The welcome page uses the mark of the **FinThropic logo**: in the header, and in liquid metal in the fly-through (`MoltenMark.tsx`, a shader whose shape was fitted to the file). Sign-in shows the whole logo, and its header the **FinTech Club mark**, whose gold and navy are exactly `#E4B550` and `#020D65`.
 
 | File in `web/public/brand/` | What it is | Used |
 | --- | --- | --- |
 | `finthropic-logo-reveal.mp4` | The orange-to-navy FinThropic logo, animated | The intro |
-| `finthropic-logo.png` | Its last frame, white removed (624 x 477) | The particles of the welcome page, and the sign-in page, floating |
-| `fintech-club-mark.png` | Club mark only, transparent (167 x 167) | Header |
+| `finthropic-logo.png` | Its last frame, white removed (624 x 477) | The sign-in page, floating; the chat and admin sidebars |
+| `finthropic-mark.png` | The mark alone, cut from the same file | The welcome header |
+| `fintech-club-mark.png` | Club mark only, transparent (167 x 167) | Header of the sign-in pages, foot of the welcome page |
 | `fintech-club-logo.png` | Club mark and "FINTECH CLUB", transparent | Not used now |
 | `docs/design/assets/fintech-club-logo-original.png` | The club logo original, added by Frontend 3. Not served by the app | Source only |
 
@@ -166,7 +169,7 @@ The welcome page draws the mark of the **FinThropic logo** (the top 66% of the f
 - It was cut from a 1280 x 720 video. An SVG or large PNG would be sharper on high-density screens.
 - Do not redraw or trace either logo.
 - The product name in interface text is **FinThropic**; the header shows the club name instead.
-- **Open:** two marks still share the page (FinThropic in the hero, club mark elsewhere). The hero artwork spells it "Finthropic", next to "FinThropic" in text. Choose one identity and spelling.
+- **Open:** two marks still share the welcome page (FinThropic in the header, the club mark at the foot). The logo file spells it "Finthropic", next to "FinThropic" in text. Choose one identity and spelling.
 
 ### Floating logo
 
@@ -182,7 +185,7 @@ The welcome page draws the mark of the **FinThropic logo** (the top 66% of the f
 
 ## No background word
 
-**No large "FINTHROPIC" watermark** behind a page. On the welcome page the name is the main heading. With it gone, the gold-on-white rule has no exception.
+**No large "FINTHROPIC" watermark** behind a page. With it gone, the gold-on-white rule has no exception.
 
 ## Shapes on the welcome page
 
@@ -192,20 +195,29 @@ The welcome page draws the mark of the **FinThropic logo** (the top 66% of the f
 
 From [reactbits.dev](https://reactbits.dev), copied into `web/src/common/ui/`, or into the package of the one page that uses them. Licence: MIT + Commons Clause (`THIRD_PARTY_NOTICES.md`). It adds no package.
 
-**Specular Button** (`SpecularButton.tsx`): every button on the welcome page.
+**Effects of the welcome page** (`Welcome/sub-components/effects/`), all in WebGL 2 and linked without blocking the page (`whenLinked.ts`), except the smoke:
+
+| Component | Where |
+| --- | --- |
+| `PrismaticBurst.tsx` | The rays of the first and last screens |
+| `ElectricBorder.tsx` | The edge of the film of the chat |
+| `Lightning.tsx` | The storm of the fly-through |
+| `SplashCursor.tsx` | Smoke behind the mouse, only on devices that hover |
+
+**Specular Button** (`SpecularButton.tsx`): the gold Sign in buttons of the welcome page.
 
 | Setting | Value |
 | --- | --- |
-| Body | solid navy `#020D65`, white text and icons, pill, no shadow |
+| Body | solid navy `#020D65`, white text and icons, pill, no shadow. On the dark welcome page: gold with ink text |
 | Rim light | gold `#E4B550`; resting edge `#4A5290` |
 | Light | brighter near the pointer; 0.65 at rest, 1.2 intensity, 1.6 px; never spins by itself |
-| Size | 48 px high (on the welcome page: Sign in, twice) |
+| Size | 48 px high (on the welcome page: Sign in, in the hero and at the end) |
 | Focus | 2 px ink outline |
 | Reduced motion | the light does not follow the pointer |
 | No WebGL 2 | plain navy button |
 
 A Spotlight Card was used for a hero information card and removed with it. The button light is a gradient effect. On chat screens, an animated component needs the measurements of ADR 0021 before it is added (Prompt Bar and Thought Line have them).
-- Section blocks (hero bottom, gold About top): 32 px radius.
+- Cards of the welcome page: 32 px radius.
 
 ## Dark mode
 

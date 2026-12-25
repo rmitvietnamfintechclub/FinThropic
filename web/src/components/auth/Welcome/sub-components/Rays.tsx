@@ -1,7 +1,8 @@
 "use client";
 
-import PrismaticBurst from "@/common/ui/PrismaticBurst";
+import PrismaticBurst from "./effects/PrismaticBurst";
 import { useAfterIntro, useMotion } from "../hooks/useMotion.hook";
+import "./styles/blast.css";
 
 const COLORS = ["#ffc23d", "#ffcf5c", "#ffffff", "#2f4bff", "#5b78ff", "#ffffff", "#ffc23d"];
 

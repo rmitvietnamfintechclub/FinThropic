@@ -4,16 +4,17 @@ import { Letters } from "./Letters";
 import { PauseButton } from "./PauseButton";
 import { PillLink } from "./PillLink";
 import { Rays } from "./Rays";
+import "./styles/access.css";
 
 // The page ends as it began: the rays again, and who gets an account.
 export function Access() {
   return (
-    <section className="finale relative overflow-x-clip bg-[#010738] text-white">
+    <section className="finale relative overflow-x-clip bg-(--night) text-white">
       <div aria-hidden className="absolute inset-0">
         <Rays />
         <div className="absolute inset-0 bg-[radial-gradient(52rem_20rem_at_50%_46%,rgb(1_7_56/0.8)_30%,transparent)]" />
-        <div className="absolute inset-x-0 top-0 h-40 bg-linear-to-b from-[#010738] to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-linear-to-t from-[#010738] to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-40 bg-linear-to-b from-(--night) to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-linear-to-t from-(--night) to-transparent" />
         <FinaleBlast />
       </div>
       <div className="relative mx-auto flex min-h-svh max-w-[80rem] flex-col px-5 pt-24 pb-6 sm:px-8">
@@ -27,9 +28,7 @@ export function Access() {
             public sign-up.
           </p>
           <div className="finale-rest">
-            <PillLink href="/sign-in" tone="gold">
-              Sign in
-            </PillLink>
+            <PillLink href="/sign-in">Sign in</PillLink>
           </div>
         </div>
         <div className="mt-16 flex flex-col gap-3 border-t border-white/25 pt-6 pr-14 text-sm text-[#e3e8ff] lg:flex-row lg:items-center lg:justify-between">

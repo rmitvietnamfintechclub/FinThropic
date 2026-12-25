@@ -6,7 +6,7 @@
 // Also, the programs are linked without blocking the page (whenLinked).
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { whenLinked } from "./whenLinked";
+import { whenLinked } from "@/common/ui/whenLinked";
 
 const MAX_BOLTS = 4;
 const MAX_STRIKES = 4;
@@ -435,7 +435,6 @@ const Lightning = ({
     gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAGMENT));
     gl.linkProgram(program);
     return whenLinked(gl, [program], () => {
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return undefined;
       const uniforms = Object.fromEntries(
         UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]),
       );

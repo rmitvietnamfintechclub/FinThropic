@@ -1,8 +1,9 @@
 "use client";
 
-import Lightning from "@/common/ui/Lightning";
+import Lightning from "./effects/Lightning";
 import { useMotion } from "../hooks/useMotion.hook";
 import { MoltenMark } from "./MoltenMark";
+import "./styles/fly-through.css";
 
 /** Lightning, a sentence that rushes past the reader, then the logo in liquid metal (MoltenMark). */
 export function FlyThrough() {

@@ -1,6 +1,6 @@
 "use client";
 
-import SplashCursor from "@/common/ui/SplashCursor";
+import SplashCursor from "./effects/SplashCursor";
 import { useAfterIntro, useMotion } from "../hooks/useMotion.hook";
 
 const COLORS = ["#ffc23d", "#2f4bff", "#5b78ff"];

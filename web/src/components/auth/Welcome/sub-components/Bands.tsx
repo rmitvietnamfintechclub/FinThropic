@@ -1,3 +1,5 @@
+import "./styles/bands.css";
+
 const REPEAT = Array.from({ length: 6 }, (_, i) => i);
 
 /** Two crossing bands of huge words. They move with the scroll, so they rest when the reader does. */

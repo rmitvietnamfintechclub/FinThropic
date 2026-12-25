@@ -295,7 +295,6 @@ const SpecularButton = ({
     const program = link(gl);
     if (!program) return undefined;
     return whenLinked(gl, [program], () => {
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return undefined;
       const uniforms: Record<string, WebGLUniformLocation | null> = {};
       for (const name of UNIFORMS) uniforms[name] = gl.getUniformLocation(program, name);
       const buffer = gl.createBuffer();

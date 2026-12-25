@@ -1,0 +1,87 @@
+/* The storm has no edges: it fades out before the section ends. */
+.fly-fade {
+  mask-image: linear-gradient(transparent, #000 11rem calc(100% - 11rem), transparent);
+}
+
+/* The sentence stands still, then its lines rush past at different speeds. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .fly {
+      height: 440svh;
+      /* The first card arrives while the last words are still leaving. */
+      margin-bottom: -30svh;
+      view-timeline: --fly block;
+    }
+
+    .fly[data-flat] {
+      height: 100svh;
+      margin-bottom: 0;
+    }
+
+    .fly[data-flat] .fly-line {
+      animation: none;
+    }
+
+    .fly-view {
+      position: sticky;
+      top: 0;
+    }
+
+    .fly-line {
+      animation: fly-past linear both;
+      animation-timeline: --fly;
+      animation-range: contain 4% contain 18%;
+    }
+
+    /* The outer lines leave upwards and downwards, so the three never pile up. */
+    .fly-line:nth-of-type(1) {
+      --away: -70svh;
+    }
+
+    .fly-line:nth-of-type(2) {
+      animation-range: contain 5% contain 19%;
+    }
+
+    .fly-line:nth-of-type(3) {
+      --away: 70svh;
+      animation-range: contain 4% contain 18%;
+    }
+
+    .fly-storm {
+      animation: fly-storm linear both;
+      animation-timeline: --fly;
+      animation-range: entry 0% exit 100%;
+    }
+  }
+}
+
+@keyframes fly-past {
+  88% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(var(--away, 0)) scale(7);
+  }
+}
+
+/* Bright around the words, low while the metal is on, gone before the dive ends. */
+@keyframes fly-storm {
+  0% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  15%,
+  35% {
+    opacity: 1;
+  }
+  43%,
+  73% {
+    opacity: 0.22;
+  }
+  78%,
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}

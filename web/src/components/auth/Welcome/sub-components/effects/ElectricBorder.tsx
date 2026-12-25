@@ -6,7 +6,7 @@
 // Also, the programs are linked without blocking the page (whenLinked).
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { whenLinked } from "./whenLinked";
+import { whenLinked } from "@/common/ui/whenLinked";
 
 export interface ElectricBorderProps {
   children?: ReactNode;

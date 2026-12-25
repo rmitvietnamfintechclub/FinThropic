@@ -195,7 +195,7 @@ The welcome page uses the mark of the **FinThropic logo**: in the header, and in
 
 From [reactbits.dev](https://reactbits.dev), copied into `web/src/common/ui/`, or into the package of the one page that uses them. Licence: MIT + Commons Clause (`THIRD_PARTY_NOTICES.md`). It adds no package.
 
-**Effects of the welcome page**, all in WebGL 2 and linked without blocking the page (`whenLinked.ts`), except the smoke:
+**Effects of the welcome page** (`Welcome/sub-components/effects/`), all in WebGL 2 and linked without blocking the page (`whenLinked.ts`), except the smoke:
 
 | Component | Where |
 | --- | --- |

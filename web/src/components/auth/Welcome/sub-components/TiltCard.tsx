@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import type { CSSProperties, PointerEvent, ReactNode } from "react";
+import { useSeen } from "../hooks/useSeen.hook";
 
 /**
  * A card whose picture (`.tilt` inside it) leans towards the mouse, with a light on it.
- * `data-seen` is set once most of the card is on screen: welcome.css starts its own effect then.
+ * `data-seen` is set once most of the card is on screen: cards.css starts its own effect then.
  */
 export function TiltCard({
   children,
@@ -15,21 +16,7 @@ export function TiltCard({
   className: string;
   style: CSSProperties;
 }) {
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const card = ref.current;
-    if (!card) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        card.dataset.seen = "";
-        observer.disconnect();
-      },
-      { threshold: 0.6 },
-    );
-    observer.observe(card);
-    return () => observer.disconnect();
-  }, []);
+  const { ref, seen } = useSeen<HTMLElement>(0.6);
   const move = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== "mouse") return;
     const card = event.currentTarget;
@@ -44,6 +31,7 @@ export function TiltCard({
   return (
     <article
       ref={ref}
+      data-seen={seen ? "" : undefined}
       className={className}
       style={style}
       onPointerMove={move}

@@ -7,8 +7,9 @@ import { Smoke } from "./sub-components/Smoke";
 // Package entry: view only. Guest welcome page (PBI-043). Design: docs/design/DESIGN.md.
 // The pictures and the film are recordings of the app's own screens with made-up content (public/welcome).
 export function Welcome() {
+  // --night is the dark ground of the whole page.
   return (
-    <div className="relative overflow-x-clip bg-white text-ink">
+    <div className="relative overflow-x-clip bg-white text-ink [--night:#010738]">
       <SiteHeader />
       <main>
         <Hero />

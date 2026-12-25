@@ -5,7 +5,7 @@ import { Headline } from "./Headline";
 import { PauseButton } from "./PauseButton";
 import { PillLink } from "./PillLink";
 import { Blast, Rays } from "./Rays";
-import "./welcome.css";
+import "./styles/hero.css";
 
 const ALT =
   "The FinThropic chat: a question about getting a club event approved, the answer with numbered sources, and the cited passage open beside it.";
@@ -38,13 +38,13 @@ function ChatScreen() {
 
 export function Hero() {
   return (
-    <section className="relative overflow-clip bg-[#010738] text-white">
+    <section className="relative overflow-clip bg-(--night) text-white">
       {/* At most one screen tall, so the rays start behind the words on a phone too. */}
       <div aria-hidden className="hero-rays absolute inset-x-0 top-0 h-full max-h-svh">
         <Rays rise={190} />
         {/* Keeps the words and the header readable over the rays. */}
         <div className="absolute inset-0 bg-[radial-gradient(48rem_16rem_at_50%_18rem,rgb(1_7_56/0.85)_35%,transparent)]" />
-        <div className="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-[#010738]/90 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-(--night)/90 to-transparent" />
         <Blast />
       </div>
       <div className="relative mx-auto flex max-w-[80rem] flex-col items-center px-5 pt-24 pb-20 sm:px-8 lg:pb-72">
@@ -55,9 +55,7 @@ export function Hero() {
               FinThropic is the RMIT Vietnam FinTech Club&apos;s assistant. It answers members from
               the club&apos;s own documents and shows the passage behind each answer.
             </p>
-            <PillLink href="/sign-in" tone="gold">
-              Sign in
-            </PillLink>
+            <PillLink href="/sign-in">Sign in</PillLink>
           </Reveal>
         </div>
         <div className="hero-dive-space mt-8 w-full max-w-[26rem] lg:max-w-[52rem] xl:max-w-[60rem]">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import ElectricBorder from "@/common/ui/ElectricBorder";
+import ElectricBorder from "./effects/ElectricBorder";
 import { useAutoplay, useMotion } from "../hooks/useMotion.hook";
 
 /**

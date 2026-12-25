@@ -22,7 +22,7 @@ export function SiteHeader() {
         </p>
         <Link
           href="/sign-in"
-          className="inline-flex min-h-11 items-center rounded-full border border-white/40 bg-[#010738] px-5 text-sm font-medium transition-colors hover:border-white hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="inline-flex min-h-11 items-center rounded-full border border-white/40 bg-(--night) px-5 text-sm font-medium transition-colors hover:border-white hover:bg-white hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           Sign in
         </Link>

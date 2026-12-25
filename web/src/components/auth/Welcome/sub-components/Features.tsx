@@ -4,6 +4,7 @@ import { Bands } from "./Bands";
 import { Decode } from "./Decode";
 import { FlyThrough } from "./FlyThrough";
 import { TiltCard } from "./TiltCard";
+import "./styles/cards.css";
 
 // Widths and heights are three times the app's own size, for sharp text when enlarged.
 const CARDS = [
@@ -41,7 +42,7 @@ const CARDS = [
 
 export function Features() {
   return (
-    <section className="bg-[#010738] text-white">
+    <section className="bg-(--night) text-white">
       <FlyThrough />
       <div className="mx-auto max-w-[88rem] px-3 sm:px-6">
         <div className="stack relative z-1 flex flex-col gap-5">

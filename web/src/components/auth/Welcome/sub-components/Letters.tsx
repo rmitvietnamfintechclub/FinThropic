@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import "./styles/letters.css";
 
 // A fixed scatter from -1 to 1, the same on the server and in the browser.
 const scatter = (seed: number) => {
@@ -7,7 +8,7 @@ const scatter = (seed: number) => {
 };
 
 /**
- * Text cut into letters that welcome.css can throw about. `--d` runs from -1 (first letter) to 1
+ * Text cut into letters that letters.css can throw about. `--d` runs from -1 (first letter) to 1
  * (last); `--x`, `--y` and `--r` are scatter. Screen readers get the plain sentence.
  */
 export function Letters({ text, className }: { text: string; className?: string }) {

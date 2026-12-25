@@ -9,7 +9,8 @@ Source: <https://github.com/DavidHDev/react-bits> (components from <https://reac
 
 Files, all adapted:
 
-- `web/src/common/ui/`: `SpecularButton.tsx`, `MaskedHeading.tsx`, `GlassSurface.tsx` and
+- `web/src/common/ui/`: `SpecularButton.tsx`, `MaskedHeading.tsx`, `GlassSurface.tsx`,
+  `PrismaticBurst.tsx`, `ElectricBorder.tsx`, `Lightning.tsx`, `SplashCursor.tsx` and
   `toast/SwipeToast.tsx`
 - `web/src/components/auth/SignIn/sub-components/SlingButton.tsx`
 - `web/src/components/chat/ChatWindow/sub-components/`: `PromptBar.tsx`, and `ThoughtLine.tsx`

@@ -1,0 +1,561 @@
+/* The blast at the centre of the rays: a white-gold flash, once. The headline
+   shows while it fades (docs/design/THEME.md). */
+.hero-rays {
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+
+.hero-core {
+  position: absolute;
+  top: var(--blast-y, 15.5rem);
+  left: 50%;
+  width: 44rem;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  /* Full gold, then straight to clear: half-clear gold over navy looks brown. */
+  background: radial-gradient(
+    circle,
+    #fff 0 12%,
+    #ffedbd 22%,
+    #ffc23d 34%,
+    rgb(255 194 61 / 0.75) 38%,
+    rgb(80 110 255 / 0.4) 46%,
+    transparent 70%
+  );
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-core {
+    animation: hero-blast 1.6s cubic-bezier(0.1, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes hero-blast {
+  0% {
+    opacity: 0;
+    scale: 0.05;
+  }
+  12% {
+    opacity: 1;
+    scale: 1.15;
+  }
+  35% {
+    opacity: 0.95;
+    scale: 1.5;
+  }
+  100% {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
+/* The app window lies back, stands up, then stays while the reader dives into it. Without
+   scroll-driven animations (older Safari and Firefox) it simply stands. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    /* Room to stay pinned. A block, not padding: a sticky box may not enter its parent's padding. */
+    .hero-dive-space::after {
+      display: block;
+      height: 90svh;
+      content: "";
+    }
+
+    .hero-dive {
+      position: sticky;
+      top: 8svh;
+      perspective: 1400px;
+    }
+
+    .hero-window {
+      transform-origin: 50% 0;
+      animation: hero-dive linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 125svh;
+    }
+  }
+}
+
+@media (min-width: 1280px) {
+  .hero-dive-space {
+    --dive: 1.27;
+  }
+}
+
+@media (min-width: 1440px) {
+  .hero-dive-space {
+    --dive: 1.45;
+  }
+}
+
+@keyframes hero-dive {
+  from {
+    transform: rotateX(16deg) scale(0.94);
+  }
+  40% {
+    transform: rotateX(0) scale(1);
+  }
+  to {
+    transform: rotateX(0) scale(var(--dive, 1.16));
+  }
+}
+
+/* The three cards stop under one another like a stack. Only where a whole card fits the window. */
+@media (min-width: 1024px) and (min-height: 700px) {
+  .stack-card {
+    position: sticky;
+    top: calc(9svh + var(--i) * 1.25rem);
+    height: 76svh;
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .stack-shot {
+      animation: stack-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+  }
+}
+
+@keyframes stack-in {
+  from {
+    transform: translateY(9rem) rotate(5deg) scale(0.86);
+  }
+}
+
+.letter {
+  display: inline-block;
+}
+
+/* Two shock waves run out of the blast. */
+.hero-ring {
+  position: absolute;
+  top: var(--blast-y, 15.5rem);
+  left: 50%;
+  width: 90rem;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 8px solid #ffd77a;
+  border-radius: 50%;
+  box-shadow:
+    0 0 90px 16px rgb(255 194 61 / 0.8),
+    inset 0 0 60px 6px rgb(91 120 255 / 0.6);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-ring {
+    animation: hero-ring 1.4s 0.05s cubic-bezier(0.1, 0.7, 0.3, 1);
+  }
+
+  .hero-ring + .hero-ring {
+    animation-delay: 0.28s;
+  }
+
+  /* The letters leave the middle of the blast, overshoot and land. */
+  .headline[data-blast="wait"] .letter {
+    opacity: 0;
+  }
+
+  .headline[data-blast="on"] .letter {
+    animation: letter-blast 0.95s calc(0.2s + max(var(--d), var(--d) * -1) * 0.22s)
+      cubic-bezier(0.15, 0.85, 0.3, 1) backwards;
+  }
+
+  .headline[data-blast="on"] .headline-gold .letter {
+    animation:
+      letter-blast 0.95s calc(0.35s + max(var(--d), var(--d) * -1) * 0.22s)
+        cubic-bezier(0.15, 0.85, 0.3, 1) backwards,
+      letter-glint 4.5s calc(1.9s + var(--i) * 0.05s) infinite;
+  }
+
+  .headline[data-paused="true"] .letter {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes hero-ring {
+  from {
+    opacity: 1;
+    scale: 0.05;
+  }
+  to {
+    opacity: 0;
+    scale: 1.3;
+  }
+}
+
+@keyframes letter-blast {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--d) * -18rem), 5rem) rotate(calc(var(--r) * 160deg)) scale(0.05);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(calc(var(--d) * 4rem), calc(var(--y) * 1.5rem))
+      rotate(calc(var(--r) * -14deg)) scale(1.3);
+  }
+}
+
+@keyframes letter-glint {
+  0%,
+  14%,
+  100% {
+    color: inherit;
+    text-shadow: none;
+  }
+  5% {
+    color: #fff;
+    text-shadow: 0 0 0.45em #ffc23d;
+  }
+}
+
+/* The storm has no edges: it fades out before the section ends. */
+.fly-fade {
+  mask-image: linear-gradient(transparent, #000 11rem calc(100% - 11rem), transparent);
+}
+
+/* The sentence stands still, then its lines rush past at different speeds. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .fly {
+      height: 440svh;
+      /* The first card arrives while the last words are still leaving. */
+      margin-bottom: -30svh;
+      view-timeline: --fly block;
+    }
+
+    .fly[data-flat] {
+      height: 100svh;
+      margin-bottom: 0;
+    }
+
+    .fly[data-flat] .fly-line {
+      animation: none;
+    }
+
+    .fly-view {
+      position: sticky;
+      top: 0;
+    }
+
+    .fly-line {
+      animation: fly-past linear both;
+      animation-timeline: --fly;
+      animation-range: contain 4% contain 18%;
+    }
+
+    /* The outer lines leave upwards and downwards, so the three never pile up. */
+    .fly-line:nth-of-type(1) {
+      --away: -70svh;
+    }
+
+    .fly-line:nth-of-type(2) {
+      animation-range: contain 5% contain 19%;
+    }
+
+    .fly-line:nth-of-type(3) {
+      --away: 70svh;
+      animation-range: contain 4% contain 18%;
+    }
+
+    .fly-storm {
+      animation: fly-storm linear both;
+      animation-timeline: --fly;
+      animation-range: entry 0% exit 100%;
+    }
+
+    /* The closing words are in pieces and come together as the last screen arrives. */
+    .finale {
+      view-timeline: --finale block;
+    }
+
+    .finale .letter {
+      animation: letter-gather linear both;
+      animation-timeline: --finale;
+      animation-range: entry 25% entry 86%;
+    }
+
+    .finale-rest {
+      animation: finale-rest linear both;
+      animation-timeline: --finale;
+      animation-range: entry 80% entry 97%;
+    }
+  }
+}
+
+@keyframes fly-past {
+  88% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(var(--away, 0)) scale(7);
+  }
+}
+
+/* Bright around the words, low while the metal is on, gone before the dive ends. */
+@keyframes fly-storm {
+  0% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  15%,
+  35% {
+    opacity: 1;
+  }
+  43%,
+  73% {
+    opacity: 0.22;
+  }
+  78%,
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@keyframes letter-gather {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--d) * 26vw), calc(var(--y) * 26svh))
+      rotate(calc(var(--r) * 45deg)) scale(1.5);
+  }
+  25% {
+    opacity: 1;
+  }
+}
+
+@keyframes finale-rest {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+/* A card sinks back and darkens while the next one slides over it. */
+@media (min-width: 1024px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (timeline-scope: --card-2) {
+    .stack {
+      timeline-scope: --card-2, --card-3;
+    }
+
+    .stack-card:nth-child(2) {
+      view-timeline: --card-2 block;
+    }
+
+    .stack-card:nth-child(3) {
+      view-timeline: --card-3 block;
+    }
+
+    .stack-card:not(:last-child) {
+      transform-origin: 50% 0;
+      animation: stack-sink linear both;
+      animation-range: entry 10% entry 100%;
+    }
+
+    .stack-card:nth-child(1) {
+      animation-timeline: --card-2;
+    }
+
+    .stack-card:nth-child(2) {
+      animation-timeline: --card-3;
+    }
+  }
+}
+
+@keyframes stack-sink {
+  to {
+    filter: brightness(0.5);
+    transform: scale(0.9);
+  }
+}
+
+/* The picture leans towards the mouse, and a light follows it. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tilt {
+    transform: perspective(1100px) rotateX(calc(var(--py, 0) * -14deg))
+      rotateY(calc(var(--px, 0) * 18deg));
+    transition: transform 0.25s ease-out;
+  }
+
+  .tilt::after {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      24rem circle at calc(50% + var(--px, 0) * 100%) calc(50% + var(--py, 0) * 100%),
+      rgb(255 194 61 / 0.28),
+      transparent 70%
+    );
+    content: "";
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+
+  .stack-card:hover .tilt::after {
+    opacity: 1;
+  }
+}
+
+/* Decode.tsx: a jumbled letter is drawn over the real one, which keeps its place. */
+.letter[data-glyph] {
+  position: relative;
+  -webkit-text-fill-color: transparent;
+}
+
+.letter[data-glyph]::after {
+  position: absolute;
+  inset: 0;
+  color: #ffc23d;
+  font-size: 0.85em;
+  /* The title's own line height, so the letter stays on its line. */
+  line-height: calc(0.96 / 0.85);
+  text-align: center;
+  content: attr(data-glyph);
+  -webkit-text-fill-color: currentcolor;
+}
+
+.stamp-mark {
+  position: absolute;
+  right: -0.5rem;
+  bottom: -1rem;
+  padding: 0.06em 0.22em;
+  border: 0.09em solid currentcolor;
+  border-radius: 0.14em;
+  background: rgb(255 255 255 / 0.92);
+  color: #b91c1c;
+  font-size: clamp(2.75rem, 8vw, 8rem);
+  font-weight: 800;
+  line-height: 1;
+  rotate: -12deg;
+}
+
+@media (min-width: 1024px) {
+  .stamp-mark {
+    bottom: -3.5rem;
+  }
+}
+
+.band {
+  position: absolute;
+  left: -10vw;
+  width: 120vw;
+  overflow: clip;
+  padding: 0.12em 0;
+  font-size: clamp(2.6rem, 9vw, 9rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  white-space: nowrap;
+  translate: 0 62%;
+  rotate: -9deg;
+}
+
+.band p {
+  display: flex;
+  gap: 0.5em;
+  width: max-content;
+}
+
+.band-back {
+  translate: 0 -62%;
+  rotate: 9deg;
+}
+
+/* The closing blast stays behind the words: dimmer, shorter, with no edge at the top. */
+.finale-blast {
+  mask-image: linear-gradient(transparent, #000 12rem);
+}
+
+.finale-blast .hero-core {
+  /* No gold: see-through gold over navy is brown. */
+  background: radial-gradient(circle, #fff 0 8%, rgb(140 160 255 / 0.8) 30%, transparent 68%);
+  animation-duration: 0.8s;
+  filter: opacity(0.55);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Two passes of a scanner over the document list. */
+  .scan .tilt::before {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: 38%;
+    border-bottom: 4px solid #2f4bff;
+    background: linear-gradient(transparent, rgb(47 75 255 / 0.4));
+    box-shadow: 0 6px 30px 2px rgb(47 75 255 / 0.8);
+    content: "";
+    translate: 0 -110%;
+  }
+
+  .scan[data-seen] .tilt::before {
+    animation: scan-pass 1.5s 0.3s ease-in-out 2;
+  }
+
+  .stamp .stamp-mark {
+    opacity: 0;
+  }
+
+  .stamp[data-seen] .stamp-mark {
+    animation: stamp-hit 0.32s 0.55s cubic-bezier(0.6, 0, 1, 0.6) both;
+  }
+
+  .stamp[data-seen] {
+    animation: stamp-shake 0.4s 0.85s;
+  }
+
+  @supports (animation-timeline: view()) {
+    .bands {
+      view-timeline: --bands block;
+    }
+
+    .band p {
+      animation: band-run linear both;
+      animation-timeline: --bands;
+    }
+
+    .band-back p {
+      animation-direction: reverse;
+    }
+  }
+}
+
+@keyframes scan-pass {
+  to {
+    translate: 0 290%;
+  }
+}
+
+@keyframes stamp-hit {
+  from {
+    opacity: 0;
+    scale: 5;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes stamp-shake {
+  20% {
+    transform: translate(-10px, 8px) rotate(-0.7deg);
+  }
+  45% {
+    transform: translate(8px, -5px) rotate(0.5deg);
+  }
+  70% {
+    transform: translate(-4px, 3px);
+  }
+}
+
+@keyframes band-run {
+  from {
+    transform: translateX(5vw);
+  }
+  to {
+    transform: translateX(-110vw);
+  }
+}

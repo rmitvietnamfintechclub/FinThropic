@@ -24,7 +24,7 @@ import type {
 // Admin creates the account again; nothing is left half-made.
 export class DefaultAccountsService implements Pick<
   AccountsService,
-  "createAccount" | "deactivateAccount" | "changeRole" | "resendInvitation"
+  "createAccount" | "deactivateAccount" | "reactivateAccount" | "changeRole" | "resendInvitation"
 > {
   constructor(
     private readonly authUsers: AuthUserRepository,
@@ -95,6 +95,31 @@ export class DefaultAccountsService implements Pick<
         // Checked above already; kept so every answer of the function is handled.
         throw new OwnAccountError();
     }
+  }
+
+  // Reactivating (#237), in the order of deactivateAccount: refusals, audit event, change. The person
+  // signs in again with their old password and gets no email: deactivating ended their sessions and
+  // changed the status, which is all that sign-in checks. Those sessions stay ended.
+  // Nothing re-checks the Admin under a lock here, as deactivating does: this only adds an active
+  // person, so it can never leave the club without an Admin. getSession has just read the Admin's status.
+  async reactivateAccount(actorId: string, userId: string): Promise<Account> {
+    if (actorId === userId) throw new OwnAccountError();
+    const [target, lastSignInAt] = await Promise.all([
+      this.accounts.findById(userId),
+      this.authUsers.lastSignInAt(userId),
+    ]);
+    if (!target) throw new AccountNotFoundError();
+    // Nothing to change, nothing to log.
+    if (target.status === "active") return { ...target, lastSignInAt };
+
+    await this.audit.record({
+      actorId,
+      action: "account.reactivate",
+      target: userId,
+      metadata: { role: target.role },
+    });
+    await this.profiles.reactivate(userId);
+    return { ...target, status: "active", lastSignInAt };
   }
 
   // Changing a role (#496), in the order of deactivateAccount: refusals, audit event, change.

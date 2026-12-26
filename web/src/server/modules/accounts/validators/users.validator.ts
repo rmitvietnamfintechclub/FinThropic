@@ -7,6 +7,7 @@ import {
   updateUserRequestDtoSchema,
   userQueryDtoSchema,
   userRoleDtoSchema,
+  userStatusDtoSchema,
 } from "@/contracts/accounts.dto";
 
 // Validator: every input is checked here before a service sees it. The rules are the shared contract,
@@ -50,11 +51,11 @@ function userIdFromPath(request: Request): string {
 }
 
 /**
- * The part of the PATCH contract that is built: deactivating (#106) and changing the role (#496), one
- * at a time. {status: "active"} comes with #237 and is 400 until then.
+ * The PATCH contract as one change: a status (deactivate #106, reactivate #237) or a role (#496). The
+ * contract already refuses both at once, or neither; this only tells TypeScript which one it is.
  */
-const builtChangeSchema = updateUserRequestDtoSchema.pipe(
-  z.union([z.object({ status: z.literal("deactivated") }), z.object({ role: userRoleDtoSchema })]),
+const changeSchema = updateUserRequestDtoSchema.pipe(
+  z.union([z.object({ status: userStatusDtoSchema }), z.object({ role: userRoleDtoSchema })]),
 );
 
 /**
@@ -64,10 +65,10 @@ const builtChangeSchema = updateUserRequestDtoSchema.pipe(
  */
 export async function readUpdateUserRequest(
   request: Request,
-): Promise<{ userId: string; change: z.infer<typeof builtChangeSchema> }> {
+): Promise<{ userId: string; change: z.infer<typeof changeSchema> }> {
   const userId = userIdFromPath(request);
   const body: unknown = await request.json().catch(() => undefined);
-  return { userId, change: builtChangeSchema.parse(body) };
+  return { userId, change: changeSchema.parse(body) };
 }
 
 /**

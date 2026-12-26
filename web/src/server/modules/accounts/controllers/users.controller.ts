@@ -28,7 +28,7 @@ const EMAIL_LIMIT_RETRY_AFTER_SECONDS = 3600;
 export function createUsersController(
   service: Pick<
     AccountsService,
-    "createAccount" | "deactivateAccount" | "changeRole" | "resendInvitation"
+    "createAccount" | "deactivateAccount" | "reactivateAccount" | "changeRole" | "resendInvitation"
   >,
 ): {
   create: AuthedHandler;
@@ -51,14 +51,16 @@ export function createUsersController(
       }
     },
 
-    // PATCH /api/users/:id with {status: "deactivated"} (#106) or {role} (#496).
+    // PATCH /api/users/:id with {status: "deactivated"} (#106), {status: "active"} (#237) or {role} (#496).
     async update(request, { requestId, session }) {
       const { userId, change } = await readUpdateUserRequest(request);
       try {
         const account =
           "role" in change
             ? await service.changeRole(session.userId, userId, change.role)
-            : await service.deactivateAccount(session.userId, userId);
+            : change.status === "active"
+              ? await service.reactivateAccount(session.userId, userId)
+              : await service.deactivateAccount(session.userId, userId);
         return Response.json(toUserDto(account));
       } catch (error) {
         if (error instanceof AccountNotFoundError) {

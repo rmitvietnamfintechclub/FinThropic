@@ -45,6 +45,7 @@ type Step =
   | "lastSignIn"
   | "accepted"
   | "deactivate"
+  | "reactivate"
   | "changeRole";
 
 interface Setup {
@@ -102,6 +103,9 @@ function service({
     async deactivate(userId, actorId) {
       step("deactivate", `${userId} by ${actorId}`);
       return outcome;
+    },
+    async reactivate(userId) {
+      step("reactivate", userId);
     },
     async changeRole(userId, role, actorId) {
       step("changeRole", `${userId} to ${role} by ${actorId}`);
@@ -378,5 +382,64 @@ describe("DefaultAccountsService.resendInvitation (#236)", () => {
     const refused = new NotInvitableError();
     const { accounts } = service({ fail: { invite: refused } });
     await expect(accounts.resendInvitation("admin-1", "u2")).rejects.toBe(refused);
+  });
+});
+
+describe("DefaultAccountsService.reactivateAccount (#237)", () => {
+  const deactivated: StoredAccount = { ...stored, status: "deactivated" };
+
+  it("reads first, then writes the audit event, then changes the status, and sends no email", async () => {
+    const { accounts, steps, audits } = service({ target: deactivated });
+    await expect(accounts.reactivateAccount("admin-1", "u2")).resolves.toEqual({
+      ...stored,
+      status: "active",
+      lastSignInAt: "2026-12-04T09:00:00.000Z",
+    });
+    expect(steps).toEqual([
+      "read u2",
+      "lastSignIn u2",
+      "audit account.reactivate",
+      "reactivate u2",
+    ]);
+    // The user id and role only: never the name or email.
+    expect(audits).toEqual([
+      {
+        actorId: "admin-1",
+        action: "account.reactivate",
+        target: "u2",
+        metadata: { role: "member" },
+      },
+    ]);
+  });
+
+  it("changes and logs nothing for an account that is already active", async () => {
+    const { accounts, steps } = service();
+    await expect(accounts.reactivateAccount("admin-1", "u2")).resolves.toMatchObject({
+      status: "active",
+    });
+    expect(steps).toEqual(["read u2", "lastSignIn u2"]);
+  });
+
+  it("refuses the Admin's own account before anything else", async () => {
+    const { accounts, steps } = service({ target: deactivated });
+    await expect(accounts.reactivateAccount("u2", "u2")).rejects.toBeInstanceOf(OwnAccountError);
+    expect(steps).toEqual([]);
+  });
+
+  it("refuses an unknown id and logs nothing", async () => {
+    const { accounts, audits } = service({ target: null });
+    await expect(accounts.reactivateAccount("admin-1", "u2")).rejects.toBeInstanceOf(
+      AccountNotFoundError,
+    );
+    expect(audits).toEqual([]);
+  });
+
+  it("changes nothing when the audit event cannot be written", async () => {
+    const { accounts, steps } = service({
+      target: deactivated,
+      fail: { audit: new Error("audit down") },
+    });
+    await expect(accounts.reactivateAccount("admin-1", "u2")).rejects.toThrow("audit down");
+    expect(steps).not.toContain("reactivate u2");
   });
 });

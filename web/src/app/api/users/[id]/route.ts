@@ -4,6 +4,6 @@ import { withRole } from "@/server/middlewares/withRole";
 import { usersController } from "@/server/modules/accounts";
 
 // Route: a thin file. PATCH /api/users/:id: an Admin deactivates an account, and the person's sessions
-// end at once (PBI-015.2), or changes its role (#496, docs/ENDPOINTS.md). Signed out: 401. Member or
-// EBMB: 403, and nothing changes. #237 adds reactivation here.
+// end at once (PBI-015.2), reactivates it (#237), or changes its role (#496, docs/ENDPOINTS.md).
+// Signed out: 401. Member or EBMB: 403, and nothing changes.
 export const PATCH = withErrorHandler(withAuth(withRole(["admin"], usersController.update)));

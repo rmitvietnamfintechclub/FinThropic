@@ -6,7 +6,8 @@
 // and audit_logs tables and who may read them), docs/ENDPOINTS.md (deleting a conversation, audit
 // events), ADR 0001 (Vercel, Supabase, Gemini) and #108 and #109 (6 months). Points the approver
 // must confirm, because the docs do not settle them:
-// - 6 months: no job deletes old conversations yet. One must exist before launch.
+// - 6 months: a nightly database job deletes older messages (#328, docs/MODELS.md "Retention").
+//   Confirm the length; changing it means a new migration as well as this text.
 // - The technical team's access: the secret key bypasses Row Level Security (ADR 0005).
 // - Gemini: whether the production key's terms let Google keep or train on prompts, and where data
 //   is processed (no region is written down). ADR 0018's other chat provider is not named: it is

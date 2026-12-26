@@ -129,6 +129,25 @@ Setup, once, by a repository admin and a Supabase organisation owner:
 
 `SUPABASE_PROJECT_ID` is the project ref (Project Settings, General). `SUPABASE_DB_PASSWORD` is the database password set when the project was created. `SUPABASE_ACCESS_TOKEN` is a personal access token (Account, Access Tokens) of someone with production access: it can manage every project that account can reach, so rotate it when that person leaves the team. A leaked password or token is handled like any other secret (below), then replaced in the GitHub environment. No production key goes in the repository, in Preview or in a `.env.local`.
 
+## Scheduled jobs
+
+The database runs these itself with Supabase Cron (the `pg_cron` extension, enabled by a migration), the same way in local, test and production. The schedules are set in migrations, never in the dashboard, and are in UTC.
+
+| Job | Schedule (UTC) | What it does |
+| --- | --- | --- |
+| `delete-expired-chat-history` | `0 20 * * *` (03:00 in Vietnam) | deletes chat messages older than 6 months, and conversations left empty, as the privacy notice says (#328, `docs/MODELS.md`) |
+| `delete-old-cron-run-history` | `30 20 * * *` | deletes run history older than 30 days: pg_cron never deletes its own |
+
+To check the last runs, use the SQL editor (Studio locally, the dashboard on a hosted project):
+
+```
+select j.jobname, r.status, r.start_time, r.return_message
+  from cron.job_run_details r join cron.job j using (jobid)
+ order by r.start_time desc limit 10;
+```
+
+Each job's last run should show `succeeded`. A `failed` run gives the error in `return_message`. Fix the cause with a new migration in a pull request; the job tries again the next night.
+
 ## Roll back production
 
 1. Vercel dashboard, project, Deployments: find the last good production deployment.

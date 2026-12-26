@@ -27,7 +27,7 @@ Python worker:
 cd ingest
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
-pytest -q
+pytest -q   # the PDF tests need Tesseract: brew install tesseract tesseract-lang
 ```
 
 ## Commands

@@ -5,7 +5,8 @@ import os
 EMBEDDING_DIMENSIONS = 768
 # S2 tuning (#220): 300-token chunk target with 20% overlap so v2 chunks re-index.
 # #455 cleans stored text (control bytes, emojis, wraps, spaced letters) so old chunks re-index.
-PIPELINE_VERSION = "v4"
+# v5 reads pages whose words are pictures or outlines with OCR (ADR 0043).
+PIPELINE_VERSION = "v5"
 EMBEDDING_BATCH_SIZE = 100  # max texts per batchEmbedContents API call
 EMBEDDING_MAX_TOKENS_PER_CALL = 25_000  # estimated token cap per embedding call
 EMBEDDING_TOKENS_PER_MINUTE = 30_000  # free-key TPM limit; paid key raises via env
@@ -23,6 +24,9 @@ CHUNK_OVERLAP_RATIO = 0.2  # share of the target repeated from the previous piec
 CHARS_PER_TOKEN = 4  # approximation: the tokenizer is not a dependency, 300 tokens is ~1,200 chars
 MIN_CHUNK_TOKENS = 5  # a smaller leftover piece is appended to the piece before it
 LOW_TEXT_WORDS = 25  # a page with pictures and fewer words than this gets a warning
+OCR_BELOW_LETTERS = 200  # a page with fewer letters than this, and a picture, is read with OCR
+OCR_MIN_GAIN = 100  # OCR text must beat twice the page's own letters by this much
+OCR_DPI = 200  # enough for 10 pt text; about 3 seconds a page
 SHEET_ROWS_PER_CHUNK = 20  # data rows per spreadsheet block; the header repeats in each
 SHEET_CELL_CHARS = 1000  # cap one spreadsheet cell so it cannot flood a chunk
 MAX_REPEATED_LINE_WORDS = 12  # longer lines repeated on most pages are body text, not a footer

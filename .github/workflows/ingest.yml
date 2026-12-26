@@ -55,6 +55,9 @@ jobs:
           cache-dependency-path: ingest/requirements.txt
       - if: steps.queue.outputs.waiting == 'yes'
         run: pip install -r ingest/requirements.txt
+      - if: steps.queue.outputs.waiting == 'yes'
+        name: Install OCR for pages without text
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-vie
       # Parsers may print document text and these logs are public. Only the counts leave the runner.
       - if: steps.queue.outputs.waiting == 'yes'
         name: Index the waiting files

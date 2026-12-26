@@ -8,6 +8,7 @@ import { createUsersController } from "./controllers/users.controller";
 import { SupabaseAccountListReader } from "./repositories/accountList.repository";
 import { SupabaseAccountReader } from "./repositories/accountReader.repository";
 import { SupabaseAuthUserRepository } from "./repositories/authUser.repository";
+import { SupabaseAvatarRepository } from "./repositories/avatar.repository";
 import { SupabaseConsentRepository } from "./repositories/consent.repository";
 import { SupabaseOwnAccountRepository } from "./repositories/ownAccount.repository";
 import { SupabaseProfileRepository } from "./repositories/profile.repository";
@@ -51,7 +52,7 @@ export const consentController = createConsentController(
   new DefaultConsentService(new SupabaseConsentRepository()),
 );
 
-// GET and PATCH /api/account (#364): the signed-in person's own account.
+// GET and PATCH /api/account (#364) and /api/account/avatar (#365): the signed-in person's own account.
 export const ownAccountController = createOwnAccountController(
-  new DefaultOwnAccountService(new SupabaseOwnAccountRepository()),
+  new DefaultOwnAccountService(new SupabaseOwnAccountRepository(), new SupabaseAvatarRepository()),
 );

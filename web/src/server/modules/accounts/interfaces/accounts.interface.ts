@@ -150,11 +150,42 @@ export interface OwnAccountRepository {
   rename(userId: string, name: string): Promise<boolean>;
 }
 
+export type AvatarType = "image/jpeg" | "image/png" | "image/webp";
+
+/** A profile picture whose bytes have been checked to be of this type (#365). */
+export interface Avatar {
+  type: AvatarType;
+  bytes: Uint8Array<ArrayBuffer>;
+}
+
+/** The person's own picture, always with their token. */
+export interface AvatarRepository {
+  /** When the picture was last saved, ISO 8601; null when there is none. */
+  savedAt(accessToken: string, userId: string): Promise<string | null>;
+  /** The picture's bytes, not checked; null when there is none. */
+  read(accessToken: string, userId: string): Promise<Uint8Array<ArrayBuffer> | null>;
+  /** Saves the picture in place of the one before. */
+  save(accessToken: string, userId: string, avatar: Avatar): Promise<void>;
+  /** Removes the picture; does nothing when there is none. */
+  remove(accessToken: string, userId: string): Promise<void>;
+}
+
+/** The own account as the settings dialog shows it. `avatarUrl` is a path on this site, or null. */
+export interface OwnAccount extends StoredOwnAccount {
+  avatarUrl: string | null;
+}
+
 export interface OwnAccountService {
   /** The signed-in person's own account (#364). */
-  read(accessToken: string, userId: string): Promise<StoredOwnAccount>;
+  read(accessToken: string, userId: string): Promise<OwnAccount>;
   /** Changes the signed-in person's display name, already checked, and returns the account as saved. */
-  rename(accessToken: string, userId: string, name: string): Promise<StoredOwnAccount>;
+  rename(accessToken: string, userId: string, name: string): Promise<OwnAccount>;
+  /** Saves the signed-in person's picture, already checked, and returns the account (#365). */
+  saveAvatar(accessToken: string, userId: string, avatar: Avatar): Promise<OwnAccount>;
+  /** Removes the signed-in person's picture, if any, and returns the account. */
+  removeAvatar(accessToken: string, userId: string): Promise<OwnAccount>;
+  /** The bytes of the signed-in person's picture, not checked; null when there is none. */
+  readAvatar(accessToken: string, userId: string): Promise<Uint8Array<ArrayBuffer> | null>;
 }
 
 export interface ConsentRepository {

@@ -1,8 +1,9 @@
 -- 08_documents_bucket.test.sql
 -- PBI-021.1 (#128), step 1: the documents bucket is private, caps a file at
--- 20 MiB, leaves the type check to the app (no MIME list), and storage.objects
--- has no policy at all, so no user token can touch its objects. Runs in a
--- transaction that is rolled back.
+-- 20 MiB, leaves the type check to the app (no MIME list), and no policy on
+-- storage.objects reaches it, so no user token can touch its objects. The only
+-- policy there is for the avatars bucket (#365, 15_avatars_bucket.test.sql).
+-- Runs in a transaction that is rolled back.
 
 begin;
 
@@ -25,8 +26,9 @@ select ok((select allowed_mime_types is null from storage.buckets where id = 'do
 
 select is_empty(
   $$ select policyname from pg_policies
-     where schemaname = 'storage' and tablename = 'objects' $$,
-  'storage.objects has no policy, so no user token reaches the documents bucket');
+     where schemaname = 'storage' and tablename = 'objects'
+       and policyname <> 'avatars_own_picture' $$,
+  'storage.objects has no other policy, so no user token reaches the documents bucket');
 
 select * from finish();
 rollback;

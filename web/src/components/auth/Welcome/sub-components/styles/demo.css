@@ -1,0 +1,57 @@
+.demo-rays {
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+
+/* The app window lies back, stands up, then stays while the reader dives into it. Without
+   scroll-driven animations (older Safari and Firefox) it simply stands. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .demo {
+      view-timeline: --demo block;
+    }
+
+    /* Room to stay pinned. A block, not padding: a sticky box may not enter its parent's padding. */
+    .demo-dive-space::after {
+      display: block;
+      height: 90svh;
+      content: "";
+    }
+
+    .demo-dive {
+      position: sticky;
+      top: 8svh;
+      perspective: 1400px;
+    }
+
+    .demo-window {
+      transform-origin: 50% 0;
+      animation: demo-dive linear both;
+      animation-timeline: --demo;
+      animation-range: contain 0% contain 100%;
+    }
+  }
+}
+
+@media (min-width: 1280px) {
+  .demo-dive-space {
+    --dive: 1.27;
+  }
+}
+
+@media (min-width: 1440px) {
+  .demo-dive-space {
+    --dive: 1.45;
+  }
+}
+
+@keyframes demo-dive {
+  from {
+    transform: rotateX(16deg) scale(0.94);
+  }
+  40% {
+    transform: rotateX(0) scale(1);
+  }
+  to {
+    transform: rotateX(0) scale(var(--dive, 1.16));
+  }
+}

@@ -8,6 +8,7 @@ import {
   UserCog,
   UserPlus,
   UserX,
+  KeyRound,
   type LucideIcon,
 } from "lucide-react";
 import type { CSSProperties } from "react";
@@ -31,6 +32,7 @@ const ACTIONS: Record<string, { icon: LucideIcon; colour: string | "gold" }> = {
   deactivate: { icon: UserX, colour: "var(--color-danger)" },
   reactivated: { icon: UserCheck, colour: "#0d9488" },
   "resend invitation": { icon: MailPlus, colour: "#2563eb" },
+  "password changed": { icon: KeyRound, colour: "#0d9488" },
 };
 const UNKNOWN_ACTION = { icon: CircleDot, colour: "#737373" };
 

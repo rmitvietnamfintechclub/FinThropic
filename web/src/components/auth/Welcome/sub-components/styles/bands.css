@@ -1,0 +1,51 @@
+.band {
+  position: absolute;
+  left: -10vw;
+  width: 120vw;
+  overflow: clip;
+  padding: 0.12em 0;
+  font-size: clamp(2.6rem, 9vw, 9rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  white-space: nowrap;
+  translate: 0 62%;
+  rotate: -9deg;
+}
+
+.band p {
+  display: flex;
+  gap: 0.5em;
+  width: max-content;
+}
+
+.band-back {
+  translate: 0 -62%;
+  rotate: 9deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .bands {
+      view-timeline: --bands block;
+    }
+
+    .band p {
+      animation: band-run linear both;
+      animation-timeline: --bands;
+    }
+
+    .band-back p {
+      animation-direction: reverse;
+    }
+  }
+}
+
+@keyframes band-run {
+  from {
+    transform: translateX(5vw);
+  }
+  to {
+    transform: translateX(-110vw);
+  }
+}

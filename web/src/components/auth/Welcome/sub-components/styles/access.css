@@ -1,0 +1,38 @@
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    /* The closing words are in pieces and come together as the last screen arrives. */
+    .finale {
+      view-timeline: --finale block;
+    }
+
+    .finale .letter {
+      animation: letter-gather linear both;
+      animation-timeline: --finale;
+      animation-range: entry 25% entry 86%;
+    }
+
+    .finale-rest {
+      animation: finale-rest linear both;
+      animation-timeline: --finale;
+      animation-range: entry 80% entry 97%;
+    }
+  }
+}
+
+@keyframes letter-gather {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--d) * 26vw), calc(var(--y) * 26svh))
+      rotate(calc(var(--r) * 45deg)) scale(1.5);
+  }
+  25% {
+    opacity: 1;
+  }
+}
+
+@keyframes finale-rest {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}

@@ -40,6 +40,7 @@ function controller(
 ) {
   const calls: { actorId: string; input: NewAccount }[] = [];
   const deactivations: { actorId: string; userId: string }[] = [];
+  const reactivations: { actorId: string; userId: string }[] = [];
   const roleChanges: { actorId: string; userId: string; role: string }[] = [];
   const resends: { actorId: string; userId: string }[] = [];
   const handler = createUsersController({
@@ -49,6 +50,10 @@ function controller(
     },
     async deactivateAccount(actorId, userId) {
       deactivations.push({ actorId, userId });
+      return answer();
+    },
+    async reactivateAccount(actorId, userId) {
+      reactivations.push({ actorId, userId });
       return answer();
     },
     async changeRole(actorId, userId, role) {
@@ -66,6 +71,7 @@ function controller(
     resendInvitation: handler.resendInvitation,
     calls,
     deactivations,
+    reactivations,
     roleChanges,
     resends,
   };
@@ -195,7 +201,6 @@ describe("users controller: deactivate", () => {
     ["bad percent-encoding in the id", "%E0%A4%A", { status: "deactivated" }],
     ["a body that is not JSON", account.id, "{status:"],
     ["no body", account.id, ""],
-    ["status active (#237, not yet)", account.id, { status: "active" }],
     ["a role and a status together", account.id, { role: "ebmb", status: "deactivated" }],
     ["a role that does not exist", account.id, { role: "owner" }],
   ])(
@@ -215,6 +220,32 @@ describe("users controller: deactivate", () => {
     await expect(update(patch(account.id, { status: "deactivated" }), context)).rejects.toThrow(
       "database down",
     );
+  });
+});
+
+describe("users controller: reactivate (#237)", () => {
+  it("passes the id from the path and the Admin of the session, and answers 200 with the account", async () => {
+    const { update, reactivations, deactivations } = controller();
+    const response = await update(
+      patch(account.id, { status: "active", actorId: "someone-else" }),
+      context,
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ id: account.id, status: "active" });
+    expect(reactivations).toEqual([{ actorId: "admin-1", userId: account.id }]);
+    expect(deactivations).toEqual([]);
+  });
+
+  it.each([
+    [404, "not_found", new AccountNotFoundError()],
+    [409, "conflict", new OwnAccountError()],
+  ])("answers %i %s", async (status, code, error) => {
+    const { update } = controller(async () => {
+      throw error;
+    });
+    const response = await update(patch(account.id, { status: "active" }), context);
+    expect(response.status).toBe(status);
+    await expect(response.json()).resolves.toEqual({ error: code, requestId: "r1" });
   });
 });
 

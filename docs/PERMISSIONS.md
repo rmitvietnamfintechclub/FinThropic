@@ -42,3 +42,18 @@ expect(response.status).toBe(403);
 ```
 
 `expectedFor(caller, allowed)` gives the status and error the tables above expect. `web/src/test/permissions.test.ts` holds one line per route and method and runs every caller against it. It loads every `app/api/**/route.ts` itself, so CI fails when a route has no line there. Database rules (Row Level Security by level, own conversations only) are tested in `supabase/tests/`.
+
+## Checking a running site
+
+`web/scripts/check-permissions.ts` signs in to a running site and checks every rule above, through the site and straight against the database API. It prints one line per check with the request id, and exits 1 when a rule fails. It asks no AI model anything, so it costs nothing, and it changes nothing apart from deactivating `leaver`. The last result is in [PERMISSION_REVIEW.md](PERMISSION_REVIEW.md).
+
+1. Write the test accounts to a file outside the repository: `{"member": {"email": "…", "password": "…"}, "ebmb": {…}, "admin": {…}, "leaver": {…}}`. `member` and `ebmb` are required, must have accepted the privacy notice and must each have a conversation. `leaver` is an active made-up account that the Admin deactivates during the run. Never use a person's account.
+2. From `web/`:
+
+```bash
+CHECK_SITE_URL=https://finthropic.vercel.app \
+CHECK_SUPABASE_URL=https://<project>.supabase.co \
+CHECK_SUPABASE_ANON_KEY=<anon key> \
+CHECK_ACCOUNTS_FILE=/path/outside/the/repo/accounts.json \
+bun run check:permissions
+```

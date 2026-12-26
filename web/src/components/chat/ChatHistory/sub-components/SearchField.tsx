@@ -30,7 +30,7 @@ export function SearchField({ history }: { history: ReturnType<typeof useChatHis
       }}
       aria-label="Search conversations by title"
       placeholder="Search by title"
-      className="min-h-11 w-full rounded-xl border border-neutral-500 bg-surface px-3 text-base text-ink outline-none placeholder:text-ink-muted focus-visible:ring-2 focus-visible:ring-ink"
+      className="min-h-11 w-full rounded-xl border border-neutral-500 bg-surface px-3 text-base text-ink outline-none placeholder:text-ink-muted focus-visible:border-ink focus-visible:ring-1 focus-visible:ring-ink"
     />
   );
 }

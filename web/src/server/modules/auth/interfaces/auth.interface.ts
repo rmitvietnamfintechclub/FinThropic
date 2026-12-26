@@ -162,3 +162,24 @@ export interface PasswordService {
   /** On success every session of the account is ended, so the person signs in again. */
   setPassword(link: PasswordLink, password: string): Promise<SetPasswordResult>;
 }
+
+// Change your own password (#363) ------------------------------------------------
+
+export interface OwnPasswordRepository {
+  /** Whether this is the password of the account in the session cookie. Throws when Auth cannot answer. */
+  isCurrent(cookies: SessionCookies, password: string): Promise<boolean>;
+  /** "refused" when Auth will not take this password (too short, too long or too weak by its count). */
+  set(cookies: SessionCookies, password: string): Promise<"set" | "refused">;
+  /** Ends every session of the account except the one in the cookie. */
+  endOtherSessions(cookies: SessionCookies): Promise<void>;
+}
+
+export type ChangePasswordResult = "changed" | "wrong_password" | "refused";
+
+export interface OwnPasswordService {
+  change(
+    cookies: SessionCookies,
+    userId: string,
+    passwords: { currentPassword: string; newPassword: string },
+  ): Promise<ChangePasswordResult>;
+}

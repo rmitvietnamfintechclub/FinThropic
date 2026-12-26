@@ -1,0 +1,96 @@
+/* The blast at the centre of the rays: a white-gold flash, once. The headline
+   shows while it fades (docs/design/THEME.md). */
+.blast-core {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: 44rem;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  /* Full gold, then straight to clear: half-clear gold over navy looks brown. */
+  background: radial-gradient(
+    circle,
+    #fff 0 12%,
+    #ffedbd 22%,
+    #ffc23d 34%,
+    rgb(255 194 61 / 0.75) 38%,
+    rgb(80 110 255 / 0.4) 46%,
+    transparent 70%
+  );
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .blast-core {
+    animation: blast-flash 1.6s cubic-bezier(0.1, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes blast-flash {
+  0% {
+    opacity: 0;
+    scale: 0.05;
+  }
+  12% {
+    opacity: 1;
+    scale: 1.15;
+  }
+  35% {
+    opacity: 0.95;
+    scale: 1.5;
+  }
+  100% {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
+/* Two shock waves run out of the blast. */
+.blast-ring {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: 90rem;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 8px solid #ffd77a;
+  border-radius: 50%;
+  box-shadow:
+    0 0 90px 16px rgb(255 194 61 / 0.8),
+    inset 0 0 60px 6px rgb(91 120 255 / 0.6);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .blast-ring {
+    animation: blast-ring 1.4s 0.05s cubic-bezier(0.1, 0.7, 0.3, 1);
+  }
+
+  .blast-ring + .blast-ring {
+    animation-delay: 0.28s;
+  }
+}
+
+@keyframes blast-ring {
+  from {
+    opacity: 1;
+    scale: 0.05;
+  }
+  to {
+    opacity: 0;
+    scale: 1.3;
+  }
+}
+
+/* The closing blast stays behind the words: dimmer, shorter, with no edge at the top. */
+.finale-blast {
+  mask-image: linear-gradient(transparent, #000 12rem);
+}
+
+.finale-blast .blast-core {
+  /* No gold: see-through gold over navy is brown. */
+  background: radial-gradient(circle, #fff 0 8%, rgb(140 160 255 / 0.8) 30%, transparent 68%);
+  animation-duration: 0.8s;
+  filter: opacity(0.55);
+}

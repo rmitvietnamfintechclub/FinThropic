@@ -11,6 +11,8 @@ Files, all adapted:
 
 - `web/src/common/ui/`: `SpecularButton.tsx`, `MaskedHeading.tsx`, `GlassSurface.tsx` and
   `toast/SwipeToast.tsx`
+- `web/src/components/auth/Welcome/sub-components/effects/`: `PrismaticBurst.tsx`,
+  `ElectricBorder.tsx` and `Lightning.tsx`
 - `web/src/components/auth/SignIn/sub-components/SlingButton.tsx`
 - `web/src/components/chat/ChatWindow/sub-components/`: `PromptBar.tsx`, and `ThoughtLine.tsx`
   with its `thought-line.css`

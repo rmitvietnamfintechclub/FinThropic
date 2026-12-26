@@ -150,3 +150,38 @@ describe("SupabaseProfileWriter.changeRole", () => {
     await expect(change({ data: null, error: { message: "down" } })).rejects.toThrow("down");
   });
 });
+
+describe("SupabaseProfileWriter.reactivate", () => {
+  // update().eq().eq() is awaited itself, so this fake answers at the second eq.
+  function updateClient(answer: Answer) {
+    const calls: unknown[][] = [];
+    const client = {
+      from: (table: string) => ({
+        update: (values: unknown) => ({
+          eq: (...first: unknown[]) => ({
+            eq: async (...second: unknown[]) => {
+              calls.push([table, values, first, second]);
+              return answer;
+            },
+          }),
+        }),
+      }),
+    };
+    return { client: () => client as unknown as SupabaseClient<Database>, calls };
+  }
+
+  it("sets only the status, and only on that person's deactivated profile", async () => {
+    const { client, calls } = updateClient({ data: null, error: null });
+    await new SupabaseProfileWriter(client).reactivate("u2");
+    expect(calls).toEqual([
+      ["profiles", { status: "active" }, ["user_id", "u2"], ["status", "deactivated"]],
+    ]);
+  });
+
+  it("throws when the update fails", async () => {
+    const { client } = updateClient({ data: null, error: { message: "timeout" } });
+    await expect(new SupabaseProfileWriter(client).reactivate("u2")).rejects.toThrow(
+      "profiles reactivate failed: timeout",
+    );
+  });
+});

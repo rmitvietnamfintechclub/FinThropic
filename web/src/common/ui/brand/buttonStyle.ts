@@ -16,6 +16,15 @@ export const NAVY_SPECULAR = {
   autoAnimate: false,
 } satisfies SpecularButtonProps;
 
+/** For dark ground: gold with ink text and a white light. */
+export const GOLD_SPECULAR = {
+  ...NAVY_SPECULAR,
+  tint: "#e4b550",
+  textColor: "#171717",
+  lineColor: "#ffffff",
+  baseColor: "#e4b550",
+} satisfies SpecularButtonProps;
+
 /** The secondary button: white with ink text, and a grey edge that stays visible on white. */
 export const PLAIN_SPECULAR = {
   ...NAVY_SPECULAR,

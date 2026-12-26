@@ -6,14 +6,15 @@
 // and audit_logs tables and who may read them), docs/ENDPOINTS.md (deleting a conversation, audit
 // events), ADR 0001 (Vercel, Supabase, Gemini) and #108 and #109 (6 months). Points the approver
 // must confirm, because the docs do not settle them:
-// - 6 months: no job deletes old conversations yet. One must exist before launch.
+// - 6 months: a nightly database job deletes older messages (#328, docs/MODELS.md "Retention").
+//   Confirm the length; changing it means a new migration as well as this text.
 // - The technical team's access: the secret key bypasses Row Level Security (ADR 0005).
 // - Gemini: whether the production key's terms let Google keep or train on prompts, and where data
 //   is processed (no region is written down). ADR 0018's other chat provider is not named: it is
 //   local only until approved; if it is approved, this notice must name it.
 // - Who answers questions about the notice (written here as the Head of Technology).
 // - Account details: how long they are kept after an account is deactivated. Not stated below.
-// - Profile photo (ENDPOINTS.md, proposal only): not stored yet; add it here if it is.
+// - Profile picture (#365): the wording under "What we store". It is kept until the person removes it.
 // - Unanswered questions screen (DESIGN.md): if Admins are later shown question text, the
 //   "Who can see it" section must change.
 
@@ -30,6 +31,7 @@ export const NOTICE_SECTIONS: NoticeSection[] = [
     title: "What we store",
     paragraphs: [
       "Your account: your name, email, role (Member, EBMB or Admin), whether your account is active, your semester, and when you accepted this notice.",
+      "Your profile picture, if you add one. Only you see it in FinThropic, and you can remove it at any time in Settings.",
       "Your conversations: the questions you ask, the answers FinThropic gives and the documents they cite, the title of each conversation, and any rating you give an answer.",
       "Numbers about each answer, to monitor the service: whether an answer was found, which pieces of the club's documents were used (by their ID, not their text) and how closely they matched, how many tokens the AI used, what it cost and how long it took.",
     ],

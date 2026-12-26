@@ -1,0 +1,44 @@
+.letter {
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .headline-gold .letter {
+    animation: letter-glint 4.5s calc(1s + var(--i) * 0.05s) infinite;
+  }
+
+  .headline[data-paused="true"] .letter {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes letter-glint {
+  0%,
+  14%,
+  100% {
+    color: inherit;
+    text-shadow: none;
+  }
+  5% {
+    color: #fff;
+    text-shadow: 0 0 0.45em #ffc23d;
+  }
+}
+
+/* Decode.tsx: a jumbled letter is drawn over the real one, which keeps its place. */
+.letter[data-glyph] {
+  position: relative;
+  -webkit-text-fill-color: transparent;
+}
+
+.letter[data-glyph]::after {
+  position: absolute;
+  inset: 0;
+  color: #ffc23d;
+  font-size: 0.85em;
+  /* The title's own line height, so the letter stays on its line. */
+  line-height: calc(0.96 / 0.85);
+  text-align: center;
+  content: attr(data-glyph);
+  -webkit-text-fill-color: currentcolor;
+}

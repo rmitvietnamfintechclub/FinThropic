@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Welcome } from ".";
 import { formatClock } from "@/common/ui/brand/useClock";
 
@@ -8,19 +8,38 @@ afterEach(cleanup);
 describe("Welcome", () => {
   it("introduces FinThropic with one main heading", () => {
     render(<Welcome />);
-    const headings = screen.getAllByRole("heading", { level: 1 });
-    expect(headings).toHaveLength(1);
-    expect(headings[0].textContent?.trim()).toBe(
-      "Ask FinThropic Get answers From justified sources",
-    );
-    expect(screen.getByRole("main")).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    // The letters that fly are hidden from screen readers, which get the whole sentence.
+    expect(screen.getByRole("heading", { level: 1, name: "FinThropic" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Every club answer, with its source." }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Accounts are for club members." }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveTextContent("RMIT Vietnam FinTech Club");
   });
 
-  it("has no in-page links, so the address stays /", () => {
-    const { container } = render(<Welcome />);
-    const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
-    expect(hrefs).toEqual(["/sign-in"]);
-    expect(container.querySelector("[id='about'], [id='main']")).toBeNull();
+  it("links only to sign-in, from the header, the first screen and the end", () => {
+    render(<Welcome />);
+    const links = screen.getAllByRole("link", { name: "Sign in" });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(Array(3).fill("/sign-in"));
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+  });
+
+  it("can pause the motion", () => {
+    render(<Welcome />);
+    fireEvent.click(screen.getAllByLabelText("Pause the motion")[0]);
+    expect(screen.getAllByLabelText("Play the motion")).toHaveLength(3);
+  });
+
+  it("moves on to how it works from the first screen", () => {
+    render(<Welcome />);
+    const scrollTo = vi.fn();
+    const demo = screen.getByRole("heading", { name: /with its source/ }).closest("section")!;
+    demo.scrollIntoView = scrollTo;
+    fireEvent.click(screen.getByRole("button", { name: "See how it works" }));
+    expect(scrollTo).toHaveBeenCalledOnce();
   });
 
   it("drops a leftover # part from the address", () => {
@@ -30,48 +49,14 @@ describe("Welcome", () => {
     expect(window.location.pathname).toBe("/");
   });
 
-  it("has no header tabs: About is the only section after the hero", () => {
+  it("describes every screen picture and says the content is made up", () => {
     const { container } = render(<Welcome />);
-    expect(screen.queryByRole("navigation")).toBeNull();
-    expect(container.querySelectorAll("main > section")).toHaveLength(2);
-  });
-
-  it("has one Sign in link, in the hero, and none in the header", () => {
-    render(<Welcome />);
-    const signIn = screen.getAllByRole("link", { name: "Sign in" });
-    expect(signIn).toHaveLength(1);
-    expect(signIn[0]).toHaveAttribute("href", "/sign-in");
-    expect(screen.getByRole("main")).toContainElement(signIn[0]);
-    expect(screen.getByRole("banner").querySelector("a")).toBeNull();
-  });
-
-  it("names the club in the header only, without the old introduction", () => {
-    const { container } = render(<Welcome />);
-    const banner = screen.getByRole("banner");
-    expect(banner).toHaveTextContent("RMIT Vietnam FinTech Club");
-    expect(banner).not.toHaveTextContent("FinThropic");
-    expect(screen.getByRole("main")).not.toHaveTextContent("RMIT Vietnam FinTech Club");
-    expect(container.textContent).not.toMatch(/is the club's assistant/);
-  });
-
-  it("shows no club content: no citation marker and no file name (PBI-043 AC1)", () => {
-    const { container } = render(<Welcome />);
-    expect(container.textContent).not.toMatch(/\[\d+\]|\.(pdf|docx|xlsx|csv)\b/i);
-  });
-
-  it("has no card or buttons beside the logo", () => {
-    render(<Welcome />);
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
-    expect(screen.getByRole("img", { name: "FinThropic logo" })).toBeInTheDocument();
-  });
-
-  it("ends with About: no footer and no list of file types", () => {
-    const { container } = render(<Welcome />);
-    expect(screen.queryByRole("contentinfo")).toBeNull();
-    expect(container.textContent).not.toMatch(/File types|Have a question|Scroll to explore/);
-    expect(container.querySelector("main > section:last-child")).toHaveTextContent(
-      "There is no public sign-up.",
+    const screens = [...container.querySelectorAll("img")].filter((image) =>
+      decodeURIComponent(image.src).includes("/welcome/"),
     );
+    expect(screens).toHaveLength(4);
+    for (const image of screens) expect(image.alt).not.toBe("");
+    expect(container).toHaveTextContent("made-up questions and documents");
   });
 });
 

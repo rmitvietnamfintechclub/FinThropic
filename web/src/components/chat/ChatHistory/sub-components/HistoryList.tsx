@@ -47,7 +47,7 @@ export function HistoryList({ history }: { history: ReturnType<typeof useChatHis
         <SearchField key={history.searchOpened} history={history} />
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto [@media(max-height:35rem)]:flex-none [@media(max-height:35rem)]:overflow-visible">
+      <div className="scroll-cue-y -mb-3 min-h-0 flex-1 overflow-y-auto [@media(max-height:35rem)]:flex-none [@media(max-height:35rem)]:overflow-visible">
         {history.status === "loading" ? (
           <LoadingRows label="Loading your conversations…" className="h-11 rounded-xl" />
         ) : null}

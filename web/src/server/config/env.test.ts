@@ -36,15 +36,31 @@ describe("readEnv", () => {
     const env = readEnv(valid);
     expect(env.AI_EMBEDDING_MODEL).toBe("google:gemini-embedding-001");
     expect(env.AI_CHAT_MODEL).toBe("google:gemini-3.5-flash-lite");
+    expect(env.AI_REWRITE_MODEL).toBe("google:gemini-3.1-flash-lite");
+    expect(env.AI_RERANK_MODEL).toBe("google:gemini-3.5-flash-lite");
+    expect(env.AI_CHAT_REASONING_EFFORT).toBeUndefined();
     expect(env.AI_CHAT_FALLBACK_MODEL).toBeUndefined();
     expect(env.OPENAI_COMPATIBLE_BASE_URL).toBeUndefined();
     expect(env.OPENAI_COMPATIBLE_API_KEY).toBeUndefined();
+  });
+
+  it("rejects a wrong step model or reasoning effort", () => {
+    expect(() => readEnv({ ...valid, AI_REWRITE_MODEL: "openai:gpt-6-luna" })).toThrow(
+      "AI_REWRITE_MODEL",
+    );
+    expect(() => readEnv({ ...valid, AI_RERANK_MODEL: "gpt-6-luna" })).toThrow("AI_RERANK_MODEL");
+    expect(() => readEnv({ ...valid, AI_CHAT_REASONING_EFFORT: "max" })).toThrow(
+      "AI_CHAT_REASONING_EFFORT",
+    );
   });
 
   it("treats empty string optional chat vars as undefined (TC1)", () => {
     const env = readEnv({
       ...valid,
       AI_CHAT_FALLBACK_MODEL: "",
+      AI_REWRITE_MODEL: "",
+      AI_RERANK_MODEL: "",
+      AI_CHAT_REASONING_EFFORT: "",
       OPENAI_COMPATIBLE_BASE_URL: "",
       OPENAI_COMPATIBLE_API_KEY: "",
     });
@@ -53,6 +69,9 @@ describe("readEnv", () => {
     expect(env.AI_CHAT_FALLBACK_MODEL).toBeUndefined();
     expect(env.OPENAI_COMPATIBLE_BASE_URL).toBeUndefined();
     expect(env.OPENAI_COMPATIBLE_API_KEY).toBeUndefined();
+    expect(env.AI_REWRITE_MODEL).toBe("google:gemini-3.1-flash-lite");
+    expect(env.AI_RERANK_MODEL).toBe("google:gemini-3.5-flash-lite");
+    expect(env.AI_CHAT_REASONING_EFFORT).toBeUndefined();
   });
 
   it("accepts a provider:model string for a registered provider", () => {
@@ -113,6 +132,8 @@ describe("readEnv", () => {
   it.each([
     ["AI_CHAT_MODEL", { AI_CHAT_MODEL: "openai-compatible:llama-3.3-70b" }],
     ["AI_CHAT_FALLBACK_MODEL", { AI_CHAT_FALLBACK_MODEL: "openai-compatible:llama-3.3-70b" }],
+    ["AI_REWRITE_MODEL", { AI_REWRITE_MODEL: "openai-compatible:llama-3.3-70b" }],
+    ["AI_RERANK_MODEL", { AI_RERANK_MODEL: "openai-compatible:llama-3.3-70b" }],
   ])(
     "requires OPENAI_COMPATIBLE_BASE_URL and OPENAI_COMPATIBLE_API_KEY when %s uses openai-compatible (TC2)",
     (_, modelOverride) => {

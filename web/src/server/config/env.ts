@@ -3,8 +3,11 @@ import { z } from "zod";
 import {
   type AiEmbeddingModelId,
   type AiModelId,
+  CHAT_REASONING_EFFORTS,
   DEFAULT_CHAT_MODEL,
   DEFAULT_EMBEDDING_MODEL,
+  DEFAULT_RERANK_MODEL,
+  DEFAULT_REWRITE_MODEL,
   parseAiEmbeddingModelId,
   parseAiModelId,
 } from "@/server/ai/constants/gateway.constants";
@@ -29,6 +32,14 @@ function isHttpsUrl(value: unknown): value is string {
 /** "provider:model" with a chat provider the AI gateway registers, so a typo fails at start-up, not on the first question. */
 const chatModelId = z.custom<AiModelId>((value) => parseAiModelId(value) !== undefined);
 
+/** The variables that may name an openai-compatible model. */
+const CHAT_MODEL_VARIABLES = [
+  "AI_CHAT_MODEL",
+  "AI_CHAT_FALLBACK_MODEL",
+  "AI_REWRITE_MODEL",
+  "AI_RERANK_MODEL",
+] as const;
+
 const schema = z
   .object({
     NEXT_PUBLIC_SUPABASE_URL: z.url(),
@@ -40,6 +51,11 @@ const schema = z
       .default(DEFAULT_EMBEDDING_MODEL),
     AI_CHAT_MODEL: chatModelId.default(DEFAULT_CHAT_MODEL),
     AI_CHAT_FALLBACK_MODEL: optionalString(chatModelId),
+    // The two short steps before the answer (ADR 0044). Empty means the default.
+    AI_REWRITE_MODEL: optionalString(chatModelId).transform((id) => id ?? DEFAULT_REWRITE_MODEL),
+    AI_RERANK_MODEL: optionalString(chatModelId).transform((id) => id ?? DEFAULT_RERANK_MODEL),
+    // Sent with the answer on an openai-compatible model only. Unset: the provider's own default.
+    AI_CHAT_REASONING_EFFORT: optionalString(z.enum(CHAT_REASONING_EFFORTS)),
     OPENAI_COMPATIBLE_BASE_URL: optionalString(z.custom<string>(isHttpsUrl)),
     OPENAI_COMPATIBLE_API_KEY: optionalString(
       z
@@ -86,22 +102,23 @@ const schema = z
         message: "Provide both OPUS_MT_URL and OPUS_MT_TOKEN",
       });
     }
-    const usesCompat = [env.AI_CHAT_MODEL, env.AI_CHAT_FALLBACK_MODEL].some(
-      (id) => id !== undefined && parseAiModelId(id)?.provider === "openai-compatible",
+    const compatVariable = CHAT_MODEL_VARIABLES.find(
+      (name) => parseAiModelId(env[name])?.provider === "openai-compatible",
     );
-    if (!usesCompat) return;
+    if (!compatVariable) return;
+    const message = `Required when ${compatVariable} uses openai-compatible`;
     if (!env.OPENAI_COMPATIBLE_BASE_URL) {
       ctx.addIssue({
         code: "custom",
         path: ["OPENAI_COMPATIBLE_BASE_URL"],
-        message: "Required when AI_CHAT_MODEL or AI_CHAT_FALLBACK_MODEL uses openai-compatible",
+        message,
       });
     }
     if (!env.OPENAI_COMPATIBLE_API_KEY) {
       ctx.addIssue({
         code: "custom",
         path: ["OPENAI_COMPATIBLE_API_KEY"],
-        message: "Required when AI_CHAT_MODEL or AI_CHAT_FALLBACK_MODEL uses openai-compatible",
+        message,
       });
     }
   });

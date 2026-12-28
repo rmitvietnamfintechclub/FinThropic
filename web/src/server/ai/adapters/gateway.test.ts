@@ -81,6 +81,8 @@ const googleOnlyEnv = {
   AI_EMBEDDING_MODEL: "google:gemini-embedding-001",
   AI_CHAT_MODEL: "google:gemini-3.5-flash-lite",
   AI_CHAT_FALLBACK_MODEL: undefined as string | undefined,
+  AI_REWRITE_MODEL: "google:gemini-3.1-flash-lite",
+  AI_RERANK_MODEL: "google:gemini-3.5-flash-lite",
   OPENAI_COMPATIBLE_BASE_URL: undefined as string | undefined,
   OPENAI_COMPATIBLE_API_KEY: undefined as string | undefined,
 };
@@ -90,6 +92,8 @@ const compatWithFallbackEnv = {
   AI_EMBEDDING_MODEL: "google:gemini-embedding-001",
   AI_CHAT_MODEL: "openai-compatible:llama-3.3-70b-versatile",
   AI_CHAT_FALLBACK_MODEL: "google:gemini-3.5-flash-lite",
+  AI_REWRITE_MODEL: "google:gemini-3.1-flash-lite",
+  AI_RERANK_MODEL: "google:gemini-3.5-flash-lite",
   OPENAI_COMPATIBLE_BASE_URL: FAKE_COMPAT_URL,
   OPENAI_COMPATIBLE_API_KEY: FAKE_COMPAT_KEY,
 };

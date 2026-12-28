@@ -5,12 +5,13 @@ fakes (`fake.ts`). The answering pipeline in `../modules/chat/rag/` depends on p
 
 The gateway runs on the Vercel AI SDK (ADR 0014, ADR 0018). A model is a `provider:model` string from the environment:
 `AI_EMBEDDING_MODEL` (default `google:gemini-embedding-001`), `AI_CHAT_MODEL` (default `google:gemini-3.5-flash-lite`), and
-optional `AI_CHAT_FALLBACK_MODEL`. Two chat providers are registered: `google` and `openai-compatible`
-(`@ai-sdk/openai-compatible`). `AI_EMBEDDING_MODEL` only allows `google:` — `openai-compatible:` is rejected at start-up
+optional `AI_CHAT_FALLBACK_MODEL`. `AI_REWRITE_MODEL` and `AI_RERANK_MODEL` name the models of the two short steps before the
+answer, and `AI_CHAT_REASONING_EFFORT` sets the reasoning of an `openai-compatible:` answer (ADR 0044). Two chat providers are
+registered: `google` and `openai-compatible` (`@ai-sdk/openai-compatible`). `AI_EMBEDDING_MODEL` only allows `google:` — `openai-compatible:` is rejected at start-up
 because embeddings stay on Gemini 768d. Changing `AI_EMBEDDING_MODEL` means re-indexing every chunk.
 
-`OPENAI_COMPATIBLE_BASE_URL` (`https` only) and `OPENAI_COMPATIBLE_API_KEY` are required only when `AI_CHAT_MODEL` or
-`AI_CHAT_FALLBACK_MODEL` uses `openai-compatible:`. Both stay on the server; `bun run check:bundle` scans the browser
+`OPENAI_COMPATIBLE_BASE_URL` (`https` only) and `OPENAI_COMPATIBLE_API_KEY` are required only when the chat, fallback,
+rewrite or rerank model uses `openai-compatible:`. Both stay on the server; `bun run check:bundle` scans the browser
 build for `OPENAI_COMPATIBLE_API_KEY`.
 
 `env.ts` rejects a provider the gateway does not register. To add a chat provider: install `@ai-sdk/<name>`, add its name to

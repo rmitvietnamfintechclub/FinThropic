@@ -83,6 +83,8 @@ interface ModeAdapters {
   embedder: Embedder;
   embeddingModel: string;
   chatModel: string;
+  rewriteModel: string;
+  rerankModel: string;
   languageModel: LanguageModel;
   reranker: Reranker;
   bilingual: NonNullable<EvalRunnerDeps["bilingual"]>;
@@ -103,6 +105,8 @@ const MODES = new Map<string, () => Promise<ModeAdapters>>([
         embedder: fakeWordEmbedder,
         embeddingModel: "fake-word-hash-v1",
         chatModel: "fake-extractive-v1",
+        rewriteModel: "fake-extractive-v1",
+        rerankModel: "fake-reranker",
         languageModel: extractiveFakeLanguageModel,
         reranker: fakeReranker,
       };
@@ -132,6 +136,8 @@ const MODES = new Map<string, () => Promise<ModeAdapters>>([
         embedder: gatewayEmbedder,
         embeddingModel: `${model}@${dimensions}`,
         chatModel: env.AI_CHAT_MODEL,
+        rewriteModel: env.AI_REWRITE_MODEL,
+        rerankModel: env.AI_RERANK_MODEL,
         languageModel: gatewayLanguageModel,
         reranker: gatewayReranker,
       };
@@ -338,6 +344,8 @@ async function main(): Promise<number> {
     models: {
       embedding: adapters.embeddingModel,
       chat: adapters.chatModel,
+      rewrite: adapters.rewriteModel,
+      rerank: adapters.rerankModel,
     },
     inputs: {
       chunks: relative(REPO_ROOT, chunksPath),

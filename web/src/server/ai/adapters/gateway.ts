@@ -7,10 +7,8 @@ import { logger } from "@/server/utils/logger";
 import {
   AI_ATTEMPTS,
   RERANK_CALL_TIMEOUT_MS,
-  RERANK_MODEL,
   RERANK_OUTPUT_TOKENS,
   RERANK_SNIPPET_CHARS,
-  SEARCH_REWRITE_MODEL,
   SEARCH_REWRITE_OUTPUT_TOKENS,
   SEARCH_REWRITE_TIMEOUT_MS,
   AI_RETRY_DELAY_MS,
@@ -26,13 +24,21 @@ import { ProviderError } from "../errors";
 import type { EmbedTask, Embedder, LanguageModel, Reranker } from "../ports";
 
 // The AI gateway, on the Vercel AI SDK (ADR 0014). Only adapters/ (this file and its test) may import `ai` or `@ai-sdk/*`. Owner: AI/RAG 3 while AI/RAG 1 is away until 14/12.
-// Models are "provider:model" strings from AI_EMBEDDING_MODEL, AI_CHAT_MODEL and AI_CHAT_FALLBACK_MODEL, so switching models is an env change.
+// Models are "provider:model" strings from the AI_*_MODEL variables, so switching models is an env change.
 // Embedding rules: task type document for chunks and query for questions, same model on both sides,
 // 768 dimensions, normalized, and the model name and pipeline version stored with each chunk.
 // Never log the prompt, the question, answer, document text, URL or key: logs carry the operation, model, attempt and status only.
 
 type EmbedOptions = Parameters<typeof embedMany>[0]["providerOptions"];
+type ProviderOptions = Parameters<typeof generateText>[0]["providerOptions"];
 type Provider = Parameters<typeof createProviderRegistry>[0][string];
+
+const OPENAI_API_HOST = "api.openai.com";
+
+/** OpenAI deprecates `max_tokens` and its reasoning models reject it; other compatible servers still expect it. */
+function withOpenAiTokenLimit({ max_tokens, ...body }: Record<string, unknown>) {
+  return max_tokens === undefined ? body : { ...body, max_completion_tokens: max_tokens };
+}
 
 /**
  * One builder per provider (`undefined` when an optional provider is unconfigured) and embedding options for
@@ -46,6 +52,9 @@ const PROVIDERS: Record<AiProvider, (env: Env) => Provider | undefined> = {
           name: "openai-compatible",
           baseURL: env.OPENAI_COMPATIBLE_BASE_URL,
           apiKey: env.OPENAI_COMPATIBLE_API_KEY,
+          ...(new URL(env.OPENAI_COMPATIBLE_BASE_URL).hostname === OPENAI_API_HOST
+            ? { transformRequestBody: withOpenAiTokenLimit }
+            : {}),
         })
       : undefined,
 };
@@ -154,18 +163,42 @@ function normalize(values: number[]): number[] {
   return values.map((value) => value / norm);
 }
 
+/**
+ * Settings of the short steps (rewrite and rerank): as little reasoning as the provider allows, because both have a
+ * few seconds and a small output limit. OpenAI's reasoning models can reject a temperature, so only Google gets one.
+ */
+function shortStepSettings(modelId: AiModelId): {
+  temperature?: number;
+  providerOptions: ProviderOptions;
+} {
+  return modelId.startsWith("google:")
+    ? {
+        temperature: 0,
+        providerOptions: { google: { thinkingConfig: { thinkingLevel: "minimal" } } },
+      }
+    : { providerOptions: { openaiCompatible: { reasoningEffort: "none" } } };
+}
+
+/** The answer keeps the provider's default reasoning unless AI_CHAT_REASONING_EFFORT sets it (openai-compatible only). */
+function answerSettings(modelId: AiModelId): { providerOptions?: ProviderOptions } {
+  const reasoningEffort = getEnv().AI_CHAT_REASONING_EFFORT;
+  return reasoningEffort && modelId.startsWith("openai-compatible:")
+    ? { providerOptions: { openaiCompatible: { reasoningEffort } } }
+    : {};
+}
+
 // One bounded attempt, no chat fallback model and no automatic paid retry.
 export const gatewayQueryRewriter: LanguageModel = {
   async generate({ system, prompt }) {
+    const modelId = getEnv().AI_REWRITE_MODEL;
     const result = await generateText({
-      model: providers().languageModel(SEARCH_REWRITE_MODEL),
+      model: providers().languageModel(modelId),
       instructions: system,
       prompt,
-      temperature: 0,
       maxOutputTokens: SEARCH_REWRITE_OUTPUT_TOKENS,
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(SEARCH_REWRITE_TIMEOUT_MS),
-      providerOptions: { google: { thinkingConfig: { thinkingLevel: "minimal" } } },
+      ...shortStepSettings(modelId),
     });
     return { text: result.text, tokens: result.usage.totalTokens ?? 0 };
   },
@@ -232,9 +265,12 @@ function parseRerankOutput(rawText: string, count: number): { index: number; sco
   return ranked;
 }
 
-/** Create a single-attempt bounded reranker over `generateText` for A/B tests and gateway wiring. */
+/**
+ * Create a single-attempt bounded reranker over `generateText` for A/B tests and gateway wiring. Without a model it
+ * uses AI_RERANK_MODEL, read on each call so importing this file needs no environment.
+ */
 export function createGatewayReranker(
-  modelId: AiModelId = RERANK_MODEL,
+  model?: AiModelId,
   timeoutMs: number = RERANK_CALL_TIMEOUT_MS,
 ): Reranker {
   return {
@@ -242,6 +278,7 @@ export function createGatewayReranker(
       if (passages.length === 0) return [];
       if (passages.length === 1) return [{ index: 0, score: 1 }];
       signal?.throwIfAborted();
+      const modelId = model ?? getEnv().AI_RERANK_MODEL;
       const timeoutSignal = AbortSignal.timeout(timeoutMs);
       const abortSignal = signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal;
       try {
@@ -249,13 +286,10 @@ export function createGatewayReranker(
           model: providers().languageModel(modelId),
           instructions: RERANK_SYSTEM_PROMPT,
           prompt: buildRerankPrompt(query, passages),
-          temperature: 0,
           maxOutputTokens: RERANK_OUTPUT_TOKENS,
           maxRetries: 0,
           abortSignal,
-          ...(modelId.startsWith("google:")
-            ? { providerOptions: { google: { thinkingConfig: { thinkingLevel: "minimal" } } } }
-            : {}),
+          ...shortStepSettings(modelId),
         });
         return parseRerankOutput(result.text, passages.length);
       } catch (error) {
@@ -324,6 +358,7 @@ async function generateWithModel(
         prompt: input.prompt,
         maxRetries: 0,
         abortSignal,
+        ...answerSettings(modelId),
       }),
     options,
   );
@@ -365,6 +400,7 @@ async function* streamWithModel(
       prompt: input.prompt,
       maxRetries: 0,
       abortSignal: controller.signal,
+      ...answerSettings(modelId),
       // Suppress the SDK's default console.error so raw provider errors (which may include URLs or
       // prompt text) never bypass our structured redacting logger; fullStream surfaces them below.
       onError: () => {},

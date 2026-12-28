@@ -6,7 +6,7 @@ import "server-only";
  */
 export const AI_PROVIDERS = ["google", "openai-compatible"] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
-/** "provider:model", for example "google:gemini-embedding-001". Set by AI_EMBEDDING_MODEL, AI_CHAT_MODEL and AI_CHAT_FALLBACK_MODEL. */
+/** "provider:model", for example "google:gemini-embedding-001". Set by the AI_*_MODEL variables in server/config/env.ts. */
 export type AiModelId = `${AiProvider}:${string}`;
 
 /** Embedding models stay on Google so stored vectors and queries keep the same 768-dimension space. */
@@ -44,14 +44,17 @@ export function parseAiEmbeddingModelId(
 
 // Draft models (PBI-004). PBI-020 and PBI-027 pick the final ones by measurement and set them in the environment.
 export const DEFAULT_EMBEDDING_MODEL: AiEmbeddingModelId = "google:gemini-embedding-001";
-export const SEARCH_REWRITE_MODEL: AiModelId = "google:gemini-3.1-flash-lite";
+export const DEFAULT_REWRITE_MODEL: AiModelId = "google:gemini-3.1-flash-lite";
 export const SEARCH_REWRITE_TIMEOUT_MS = 5000;
 export const SEARCH_REWRITE_OUTPUT_TOKENS = 256;
 export const DEFAULT_CHAT_MODEL: AiModelId = "google:gemini-3.5-flash-lite";
-export const RERANK_MODEL: AiModelId = DEFAULT_CHAT_MODEL;
+export const DEFAULT_RERANK_MODEL: AiModelId = DEFAULT_CHAT_MODEL;
 export const RERANK_CALL_TIMEOUT_MS = 3_000;
 export const RERANK_OUTPUT_TOKENS = 128;
 export const RERANK_SNIPPET_CHARS = 1_200;
+
+/** Reasoning effort of the answer on an openai-compatible model (AI_CHAT_REASONING_EFFORT). */
+export const CHAT_REASONING_EFFORTS = ["none", "low", "medium", "high"] as const;
 
 /** Matches the vector(768) column. Changing it needs a migration and a re-index. */
 export const EMBEDDING_DIMENSIONS = 768;

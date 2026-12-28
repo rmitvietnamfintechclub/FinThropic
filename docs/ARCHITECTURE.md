@@ -73,7 +73,7 @@ Every file under `web/src/server/` imports `server-only`. Working example: `modu
 
 Pipes and filters: one step per file, a runner chains them.
 Ports and adapters: steps call `Embedder`, `LanguageModel`, `Reranker`; the provider SDK lives only in `server/ai/adapters/` (and `ingest/ai/` for the worker).
-The gateway runs on the Vercel AI SDK: one call shape for every provider, models picked by `provider:model` strings in `AI_EMBEDDING_MODEL` and `AI_CHAT_MODEL` (ADR 0014).
+The gateway runs on the Vercel AI SDK: one call shape for every provider, models picked by `provider:model` strings in `AI_EMBEDDING_MODEL` and `AI_CHAT_MODEL` (ADR 0014), and in `AI_REWRITE_MODEL` and `AI_RERANK_MODEL` for the two short steps before the answer (ADR 0044).
 
 ```mermaid
 flowchart LR

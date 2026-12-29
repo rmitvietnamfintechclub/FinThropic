@@ -580,6 +580,8 @@ describe("eval metrics (PBI-013.2)", () => {
 
       const report = formatEvalTerminalReport(
         {
+          failures: [],
+          stopped: null,
           chunkCount: 1,
           questionCount: 1,
           answerableCount: 1,

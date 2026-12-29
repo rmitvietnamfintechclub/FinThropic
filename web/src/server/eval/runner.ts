@@ -5,9 +5,15 @@ import {
   createRagSteps,
   runPipeline,
   type RagChunk,
+  type RagContext,
   type RagStep,
 } from "@/server/modules/chat";
-import type { KeywordChunkMatch, SearchRepository } from "@/server/modules/documents";
+import type {
+  AccessLevel,
+  BilingualSearchRepository,
+  KeywordChunkMatch,
+  SearchRepository,
+} from "@/server/modules/documents";
 import {
   holdsAnswer,
   type EvalChunkRow,
@@ -38,6 +44,7 @@ export interface EvalRetrievedChunk {
   row: number | null;
   score: number;
   matchesGold: boolean;
+  accessLevel?: AccessLevel;
 }
 
 export interface EvalQuestionScores {
@@ -51,6 +58,8 @@ export interface EvalQuestionScores {
 export interface EvalQuestionResult {
   id: string;
   gold: EvalGold | null;
+  audience?: AccessLevel;
+  tags?: string[];
   answerable: boolean;
   language?: "en" | "vi" | "mixed";
   pairId?: string;
@@ -106,7 +115,17 @@ export interface EvalRerankStats {
   avgRerankMs: number;
 }
 
+export interface EvalFailure {
+  id: string;
+  /** The class and message of the error. AI errors name the model and the kind, never a prompt. */
+  error: string;
+}
+
 export interface EvalRunSummary {
+  /** Questions with no answer because of a technical error. They are in no score. */
+  failures: EvalFailure[];
+  /** Why the run ended before the last question. Its scores are then not a result. */
+  stopped: string | null;
   chunkCount: number;
   questionCount: number;
   answerableCount: number;
@@ -119,7 +138,20 @@ export interface EvalRunSummary {
   questions: EvalQuestionResult[];
 }
 
+/** Lets a paid run stop at any moment and continue later without asking a question twice. */
+export interface EvalProgress {
+  finished: ReadonlyMap<string, EvalQuestionResult>;
+  begin(id: string): void;
+  save(result: EvalQuestionResult): void;
+  stopReason(): string | null;
+}
+
+/** So many failures in a row mean the provider or the key is down, not the question. */
+const MAX_FAILURES_IN_A_ROW = 5;
+
 export interface EvalRunnerDeps {
+  /** With it, a failed question is counted and the run goes on. Without it, the error is thrown. */
+  progress?: EvalProgress;
   embedder: Embedder;
   languageModel: LanguageModel;
   reranker?: Reranker;
@@ -164,6 +196,21 @@ function goldHitRank(
   return null;
 }
 
+/** The stored vectors when every chunk has one. Some without would mean a wrong export. */
+async function chunkVectors(chunks: EvalChunkRow[], embedder: Embedder): Promise<number[][]> {
+  const stored = chunks.flatMap((chunk) => (chunk.embedding ? [chunk.embedding] : []));
+  if (stored.length === 0) {
+    return embedder.embed(
+      chunks.map((chunk) => chunk.embedText ?? chunk.text),
+      "document",
+    );
+  }
+  if (stored.length !== chunks.length) {
+    throw new Error(`only ${stored.length} of ${chunks.length} chunks have a stored vector`);
+  }
+  return stored;
+}
+
 export const REWRITE_STEP_NAME = "rewriteFollowUp";
 export const GENERATE_STEP_NAME = "generate";
 
@@ -180,6 +227,20 @@ export function assertExpectedRagSteps(
   }
 }
 
+/** A member question that finds an EBMB passage measures the wrong thing, so the run ends there. */
+function assertReadable(
+  role: AccessLevel,
+  found: readonly { chunkId: string }[],
+  chunkById: ReadonlyMap<string, EvalChunkRow>,
+): void {
+  if (role === "ebmb") return;
+  const closed = found.find(({ chunkId }) => {
+    const chunk = chunkById.get(chunkId);
+    return chunk !== undefined && chunk.accessLevel !== "member";
+  });
+  if (closed) throw new Error(`a member question found the EBMB passage ${closed.chunkId}`);
+}
+
 /**
  * Run every evaluation question through the real `createRagSteps` + `runPipeline` answering
  * pipeline and score retrieval, correctness, citations, fallbacks, and Faithfulness slots.
@@ -193,14 +254,18 @@ export async function runEvaluation(
   let ownedRepository: EvalSearchRepository | undefined;
   let searchRepository = deps.searchRepository;
   if (!searchRepository) {
-    const chunkVectors = await deps.embedder.embed(
-      chunks.map((chunk) => chunk.embedText ?? chunk.text),
-      "document",
+    ownedRepository = await createSqlEvalSearchRepository(
+      chunks,
+      await chunkVectors(chunks, deps.embedder),
     );
-    ownedRepository = await createSqlEvalSearchRepository(chunks, chunkVectors);
     searchRepository = ownedRepository;
   }
 
+  /** The level comes from the pipeline's own session step, as on the live site. */
+  const allowedSearch = (repository: EvalSearchRepository, level: AccessLevel | undefined) => {
+    if (!level) throw new Error("the session step set no access level");
+    return repository.forLevel(level);
+  };
   const activeRepository = searchRepository;
   const rewriteEnabled = deps.rewrite ?? true;
   const rerankEnabled = (deps.rerank ?? true) && deps.reranker !== undefined;
@@ -224,13 +289,15 @@ export async function runEvaluation(
   const trackedReranker: Reranker | undefined =
     rerankEnabled && deps.reranker
       ? {
-          async rerank(query, passages) {
+          async rerank(query, passages, signal) {
             currentRerankCalls += 1;
-            return deps.reranker!.rerank(query, passages);
+            return deps.reranker!.rerank(query, passages, signal);
           },
         }
       : undefined;
   let bm25Matches: KeywordChunkMatch[] = [];
+  // The pipeline answers without keyword search when it fails, which would hide a broken harness.
+  let searchError: unknown;
   let steps: RagStep[];
   if (deps.bilingual) {
     if (!ownedRepository) throw new Error("bilingual eval needs its own search database");
@@ -242,15 +309,23 @@ export async function runEvaluation(
       queryRewriter: rewriteEnabled
         ? trackModel(deps.bilingual.queryRewriter, countRewrite)
         : { generate: async () => ({ text: "", tokens: 0 }) },
-      getSearchRepository: () => ({
-        searchVector: repository.searchVector,
-        searchKeyword: repository.searchKeyword,
-        async searchBm25(...query) {
-          const lists = await repository.searchBm25(...query);
-          bm25Matches = [...lists.english, ...lists.original];
-          return lists;
-        },
-      }),
+      getSearchRepository: (ctx): BilingualSearchRepository => {
+        const allowed = allowedSearch(repository, ctx.accessLevel);
+        return {
+          searchVector: allowed.searchVector,
+          searchKeyword: allowed.searchKeyword,
+          async searchBm25(...query) {
+            try {
+              const lists = await allowed.searchBm25(...query);
+              bm25Matches = [...lists.english, ...lists.original];
+              return lists;
+            } catch (error) {
+              searchError = error;
+              throw error;
+            }
+          },
+        };
+      },
       translate: deps.bilingual.translate,
       languageModel: trackedGenerateModel,
       reranker: trackedReranker,
@@ -258,7 +333,8 @@ export async function runEvaluation(
   } else {
     const baseSteps = createRagSteps({
       embedder: deps.embedder,
-      getSearchRepository: () => activeRepository,
+      getSearchRepository: (ctx) =>
+        ownedRepository ? allowedSearch(ownedRepository, ctx.accessLevel) : activeRepository,
       languageModel: trackedGenerateModel,
       rewriteModel: trackModel(deps.languageModel, countRewrite),
       rewriteOnMiss: rewriteEnabled,
@@ -268,24 +344,56 @@ export async function runEvaluation(
     steps = baseSteps.filter((step) => rewriteEnabled || step.name !== REWRITE_STEP_NAME);
   }
 
-  const evalSession = { userId: "eval", role: "ebmb", accessToken: "eval" } as const;
   const results: EvalQuestionResult[] = [];
+  const failures: EvalFailure[] = [];
+  let stopped: string | null = null;
+  let failuresInARow = 0;
   try {
     for (const question of questions) {
+      const earlier = deps.progress?.finished.get(question.id);
+      if (earlier) {
+        results.push(earlier);
+        continue;
+      }
+      deps.progress?.begin(question.id);
+      const role = question.audience ?? "ebmb";
       const callsBefore = activeModelCalls;
       currentRewriteCalls = 0;
       currentGenerateCalls = 0;
       currentRerankCalls = 0;
       bm25Matches = [];
+      searchError = undefined;
       const started = performance.now();
-      const ctx = await runPipeline(
-        { question: question.question, history: question.history ?? [], session: evalSession },
-        steps,
-      );
+      let ctx: RagContext;
+      try {
+        ctx = await runPipeline(
+          {
+            question: question.question,
+            history: question.history ?? [],
+            session: { userId: "eval", role, accessToken: "eval" },
+          },
+          steps,
+        );
+      } catch (error) {
+        if (!deps.progress || searchError) throw error;
+        stopped = deps.progress.stopReason();
+        if (stopped) break;
+        failures.push({ id: question.id, error: String(error) });
+        failuresInARow += 1;
+        if (failuresInARow < MAX_FAILURES_IN_A_ROW) continue;
+        stopped = `${failuresInARow} questions failed in a row`;
+        break;
+      }
+      if (searchError) throw searchError;
+      // After a refused call the pipeline can still answer from fewer steps: that is not a result.
+      stopped = deps.progress?.stopReason() ?? null;
+      if (stopped) break;
+      failuresInARow = 0;
       const totalLatencyMs = Math.round(performance.now() - started);
       const modelCalls = activeModelCalls - callsBefore;
       const vectorMatches = ctx.vectorMatches ?? [];
       const keywordMatches = ctx.keywordMatches ?? bm25Matches;
+      assertReadable(role, [...vectorMatches, ...keywordMatches, ...ctx.chunks], chunkById);
 
       const retrievedChunks: EvalRetrievedChunk[] = ctx.chunks.map((chunk) => {
         const stored = chunkById.get(chunk.chunkId);
@@ -299,6 +407,7 @@ export async function runEvaluation(
           row: stored?.row ?? null,
           score: chunk.score,
           matchesGold: hit,
+          ...(stored?.accessLevel ? { accessLevel: stored.accessLevel } : {}),
         };
       });
 
@@ -356,9 +465,11 @@ export async function runEvaluation(
           : {}),
       };
 
-      results.push({
+      const result: EvalQuestionResult = {
         id: question.id,
         gold: question.gold,
+        ...(question.audience !== undefined ? { audience: question.audience } : {}),
+        ...(question.tags !== undefined ? { tags: question.tags } : {}),
         answerable,
         ...(question.category !== undefined ? { category: question.category } : {}),
         language: question.language,
@@ -395,7 +506,9 @@ export async function runEvaluation(
         },
         scores,
         timings: ctx.timings,
-      });
+      };
+      results.push(result);
+      deps.progress?.save(result);
     }
   } finally {
     await ownedRepository?.close();
@@ -423,6 +536,8 @@ export async function runEvaluation(
   };
 
   return {
+    failures,
+    stopped,
     chunkCount: chunks.length,
     questionCount: count,
     answerableCount: metrics.ranking.answerableCount,

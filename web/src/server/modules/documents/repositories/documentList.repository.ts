@@ -8,11 +8,12 @@ import type { DocumentListRepository, ListedDocument } from "../interfaces/docum
 /** PostgREST's answer to a page after the last one ("Requested range not satisfiable"). */
 const PAGE_PAST_THE_END = "PGRST103";
 
-const COLUMNS =
+/** What toListedDocument needs, also read back after a level change (documentLevel.repository.ts). */
+export const DOCUMENT_COLUMNS =
   "id, name, file_type, access_level, status, error, created_at, academic_year, effective_date, " +
   "is_current, owner:profiles!documents_owner_fkey(name), supersedes:supersedes_id(id, name)";
 
-interface Row {
+export interface DocumentRow {
   id: string;
   name: string;
   file_type: string;
@@ -40,7 +41,7 @@ export class SupabaseDocumentListRepository implements DocumentListRepository {
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(first, first + query.pageSize - 1)
-      .overrideTypes<Row[], { merge: false }>();
+      .overrideTypes<DocumentRow[], { merge: false }>();
     if (error?.code === PAGE_PAST_THE_END) {
       const counted = await this.matching(query, true);
       if (counted.error) throw new Error(`documents count failed: ${counted.error.message}`);
@@ -51,7 +52,9 @@ export class SupabaseDocumentListRepository implements DocumentListRepository {
   }
 
   private matching(query: DocumentQueryDto, countOnly: boolean) {
-    let rows = this.client().from("documents").select(COLUMNS, { count: "exact", head: countOnly });
+    let rows = this.client()
+      .from("documents")
+      .select(DOCUMENT_COLUMNS, { count: "exact", head: countOnly });
     const search = query.search.trim();
     // %, _ and \ typed by the Admin are plain characters.
     // shortcut: PostgREST reads a typed * as "anything", so it matches more names, never fewer; use a
@@ -64,7 +67,7 @@ export class SupabaseDocumentListRepository implements DocumentListRepository {
   }
 }
 
-function toListedDocument(row: Row): ListedDocument {
+export function toListedDocument(row: DocumentRow): ListedDocument {
   return {
     id: row.id,
     name: row.name,

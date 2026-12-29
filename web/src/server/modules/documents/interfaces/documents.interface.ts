@@ -242,6 +242,24 @@ export interface DocumentRemovalService {
   remove(adminId: string, documentId: string): Promise<boolean>;
 }
 
+// Change who may read a document (PBI-022.2, #133) ------------------------------------------------
+
+/** Admin client: reached only from an Admin's request. */
+export interface DocumentLevelRepository {
+  find(documentId: string): Promise<ListedDocument | null>;
+  /** The document after the change; null when there is no such document. */
+  changeLevel(documentId: string, level: AccessLevel): Promise<ListedDocument | null>;
+}
+
+export interface DocumentLevelService {
+  /** The document after the change; null when there is no such document. */
+  reclassify(
+    adminId: string,
+    documentId: string,
+    level: AccessLevel,
+  ): Promise<ListedDocument | null>;
+}
+
 // List documents for the Admin (#494) ------------------------------------------------------------
 
 /** A document as the Admin list shows it. Text columns stay plain until the DTO checks them. */

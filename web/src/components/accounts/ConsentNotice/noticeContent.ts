@@ -15,8 +15,8 @@
 // - Who answers questions about the notice (written here as the Head of Technology).
 // - Account details: how long they are kept after an account is deactivated. Not stated below.
 // - Profile picture (#365): the wording under "What we store". It is kept until the person removes it.
-// - Unanswered questions screen (DESIGN.md): if Admins are later shown question text, the
-//   "Who can see it" section must change.
+// - Document requests (#390): the only way Admins see a question; "Who can see it" and "How long we
+//   keep it" say so. If they are ever shown other question text, those sections must change.
 
 export const NOTICE_IS_DRAFT = true;
 export const DRAFT_LABEL = "Draft, waiting for approval. This text may still change.";
@@ -52,7 +52,7 @@ export const NOTICE_SECTIONS: NoticeSection[] = [
   {
     title: "How long we keep it",
     paragraphs: [
-      "We keep your conversations and the numbers about each answer for 6 months, then delete them.",
+      "We keep your conversations and the numbers about each answer for 6 months, then delete them. A request for a document is deleted 6 months after you send it.",
       "You can delete a conversation yourself at any time from your chat history. Its messages and their numbers are deleted with it.",
     ],
   },
@@ -60,7 +60,7 @@ export const NOTICE_SECTIONS: NoticeSection[] = [
     title: "Who can see it",
     paragraphs: [
       "You see your own conversations. Other members cannot see them.",
-      "Admins see your account details and the numbers about each answer. They do not see your questions or the answers.",
+      "Admins see your account details and the numbers about each answer. They do not see your questions or the answers. If you request a document, Admins see your name, your question and your note.",
       "When an Admin creates or changes your account, the audit log records who did it and when. Only Admins can read the audit log.",
       "The club's technical team can reach the database to run and repair the service.",
     ],

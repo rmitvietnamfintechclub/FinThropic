@@ -26,6 +26,9 @@ The cases:
 - `rename_own_profile` (migration `20261222025007_rename_own_profile.sql`, #364): saves a person's own display name and
   no other column, called from `PATCH /api/account`. An update policy on `profiles` would let a member skip the API's
   rule for a name.
+- `create_document_request` (migration `20261228105934_document_requests.sql`, #390): creates a member's request for a
+  missing document from their own unanswered message, called from `POST /api/requests` (#391). An insert policy on
+  `document_requests` would let a member make up the question and skip the audit log.
 - The audit log, the same idea: `audit_logs` has no policy at all, so no token can write or read it, and the server
   writes each event with the secret key and the actor from the verified session. It inserts into the table rather
   than calling a function, and today only Admin requests write it (ADR 0005 already allows those).

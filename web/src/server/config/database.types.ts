@@ -136,6 +136,84 @@ export type Database = {
         };
         Relationships: [];
       };
+      document_requests: {
+        Row: {
+          asked_at: string;
+          closed_at: string | null;
+          created_at: string;
+          document_id: string | null;
+          handler: string | null;
+          id: string;
+          message_id: string | null;
+          note: string | null;
+          question: string;
+          reason: string | null;
+          requester: string;
+          status: string;
+          taken_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          asked_at: string;
+          closed_at?: string | null;
+          created_at?: string;
+          document_id?: string | null;
+          handler?: string | null;
+          id?: string;
+          message_id?: string | null;
+          note?: string | null;
+          question: string;
+          reason?: string | null;
+          requester: string;
+          status?: string;
+          taken_at?: string | null;
+        };
+        Update: {
+          asked_at?: string;
+          closed_at?: string | null;
+          created_at?: string;
+          document_id?: string | null;
+          handler?: string | null;
+          id?: string;
+          message_id?: string | null;
+          note?: string | null;
+          question?: string;
+          reason?: string | null;
+          requester?: string;
+          status?: string;
+          taken_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "document_requests_document_id_fkey";
+            columns: ["document_id"];
+            isOneToOne: false;
+            referencedRelation: "documents";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_requests_handler_fkey";
+            columns: ["handler"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["user_id"];
+          },
+          {
+            foreignKeyName: "document_requests_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: true;
+            referencedRelation: "messages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_requests_requester_fkey";
+            columns: ["requester"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["user_id"];
+          },
+        ];
+      };
       documents: {
         Row: {
           academic_year: string | null;
@@ -381,6 +459,13 @@ export type Database = {
       change_account_role: {
         Args: { p_actor_id: string; p_role: string; p_user_id: string };
         Returns: string;
+      };
+      create_document_request: {
+        Args: { p_note?: string; p_request_id: string; p_user_id: string };
+        Returns: {
+          id: string;
+          is_new: boolean;
+        }[];
       };
       deactivate_account: { Args: { p_actor_id: string; p_user_id: string }; Returns: string };
       immutable_unaccent: { Args: { input: string }; Returns: string };

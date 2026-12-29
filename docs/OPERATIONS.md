@@ -136,6 +136,7 @@ The database runs these itself with Supabase Cron (the `pg_cron` extension, enab
 | Job | Schedule (UTC) | What it does |
 | --- | --- | --- |
 | `delete-expired-chat-history` | `0 20 * * *` (03:00 in Vietnam) | deletes chat messages older than 6 months, and conversations left empty, as the privacy notice says (#328, `docs/MODELS.md`) |
+| `delete-expired-document-requests` | `10 20 * * *` | deletes requests for a missing document 6 months after they were sent (#390, `docs/MODELS.md`) |
 | `delete-old-cron-run-history` | `30 20 * * *` | deletes run history older than 30 days: pg_cron never deletes its own |
 
 To check the last runs, use the SQL editor (Studio locally, the dashboard on a hosted project):

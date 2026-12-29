@@ -161,13 +161,16 @@ The welcome page uses the mark of the **FinThropic logo**: in the header, and in
 | `finthropic-logo-reveal.mp4`                        | The orange-to-navy FinThropic logo, animated                       | The intro                                               |
 | `finthropic-logo.png`                               | Its last frame, white removed (624 x 477)                          | The sign-in page, floating; the chat and admin sidebars |
 | `finthropic-mark.png`                               | The mark alone, cut from the same file                             | The welcome header                                      |
+| `web/src/app/icon.svg`                              | The mark as an SVG, traced from `finthropic-mark.png`              | The browser tab                                         |
+| `web/src/app/favicon.ico`, `apple-icon.png`         | The same SVG as small pictures                                     | Older browsers; iPhone home screen                      |
 | `fintech-club-mark.png`                             | Club mark only, transparent (167 x 167)                            | Header of the sign-in pages, foot of the welcome page   |
 | `fintech-club-logo.png`                             | Club mark and "FINTECH CLUB", transparent                          | Not used now                                            |
 | `docs/design/assets/fintech-club-logo-original.png` | The club logo original, added by Frontend 3. Not served by the app | Source only                                             |
 
 - The logo keeps its own colours (orange and navy). They are not interface colours.
 - It was cut from a 1280 x 720 video. An SVG or large PNG would be sharper on high-density screens.
-- Do not redraw or trace either logo.
+- Do not redraw or trace either logo. One exception (Project Leader, 29 Dec 2026): the tab icon, because no vector file exists. Replace `icon.svg` when the club has the original.
+- **Tab icon in dark mode:** the navy part would disappear on a dark tab, so the SVG adds a white tile.
 - The product name in interface text is **FinThropic**; the header shows the club name instead.
 - **Open:** two marks still share the welcome page (FinThropic in the header, the club mark at the foot). The logo file spells it "Finthropic", next to "FinThropic" in text. Choose one identity and spelling.
 

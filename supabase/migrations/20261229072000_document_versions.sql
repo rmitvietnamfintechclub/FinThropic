@@ -30,6 +30,14 @@ create trigger documents_retire_superseded
   when (new.status = 'ready' and new.supersedes_id is not null)
   execute function public.retire_superseded_document();
 
+-- The trigger acts from now on, so replacements that were ready before it are applied here once.
+update public.documents old_version set is_current = false
+ where old_version.is_current
+   and exists (
+     select 1 from public.documents newer
+      where newer.supersedes_id = old_version.id and newer.status = 'ready'
+   );
+
 create function public.restore_superseded_document() returns trigger
 language plpgsql security invoker set search_path = ''
 as $$

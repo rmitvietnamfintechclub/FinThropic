@@ -10,8 +10,8 @@
 //   Confirm the length; changing it means a new migration as well as this text.
 // - The technical team's access: the secret key bypasses Row Level Security (ADR 0005).
 // - Gemini: whether the production key's terms let Google keep or train on prompts, and where data
-//   is processed (no region is written down). ADR 0018's other chat provider is not named: it is
-//   local only until approved; if it is approved, this notice must name it.
+//   is processed (no region is written down).
+// - OpenAI: named below because it may write the answers (docs/OPERATIONS.md, ADR 0044).
 // - Who answers questions about the notice (written here as the Head of Technology).
 // - Account details: how long they are kept after an account is deactivated. Not stated below.
 // - Profile picture (#365): the wording under "What we store". It is kept until the person removes it.
@@ -46,7 +46,7 @@ export const NOTICE_SECTIONS: NoticeSection[] = [
     title: "Where it is processed",
     paragraphs: [
       "FinThropic runs on Vercel. Your account and conversations are stored in Supabase, the database service FinThropic uses.",
-      "To answer, FinThropic sends your question, with earlier messages from the same conversation when they are needed to understand it, and the matching pieces of the club's documents to Google's Gemini AI service.",
+      "To answer, FinThropic sends your question, with earlier messages from the same conversation when they are needed to understand it, and the matching pieces of the club's documents to two AI services: Google's Gemini, which helps find the right documents, and OpenAI, which may be used to choose the best pieces and write the answer.",
     ],
   },
   {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readEnv } from "@/server/config/env";
+import { RERANK_SNIPPET_CHARS } from "../constants/gateway.constants";
 
 // The real openai-compatible provider with a fake fetch, to see the exact request body OpenAI would get.
 const mocks = vi.hoisted(() => ({ getEnv: vi.fn(), fetch: vi.fn() }));
@@ -113,4 +114,17 @@ it("throws a ProviderError after one call when OpenAI refuses the rerank", async
     kind: "failure",
   });
   expect(mocks.fetch).toHaveBeenCalledTimes(1);
+});
+
+it("never sends half an emoji when a passage is cut", async () => {
+  const { gatewayReranker } = await gatewayWith();
+  mocks.fetch.mockResolvedValueOnce(reply('{"top":[0]}'));
+
+  await gatewayReranker.rerank("q", [
+    `${"a".repeat(RERANK_SNIPPET_CHARS - 1)}✨🎉`,
+    "b",
+    `${"a".repeat(RERANK_SNIPPET_CHARS - 1)}🎉`,
+  ]);
+
+  expect(JSON.stringify(sentBody())).not.toMatch(/\\ud[89ab][0-9a-f]{2}/i);
 });

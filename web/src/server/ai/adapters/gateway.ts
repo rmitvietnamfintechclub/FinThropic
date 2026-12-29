@@ -216,8 +216,8 @@ function escapeRerankXml(value: string): string {
 function buildRerankPrompt(query: string, passages: readonly string[]): string {
   const candidates = passages
     .map((passage, index) => {
-      const snippet =
-        passage.length > RERANK_SNIPPET_CHARS ? passage.slice(0, RERANK_SNIPPET_CHARS) : passage;
+      // A cut in the middle of an emoji leaves half a character, and OpenAI refuses the whole request.
+      const snippet = passage.slice(0, RERANK_SNIPPET_CHARS).replace(/[\uD800-\uDBFF]$/, "");
       return `<c i="${index}">${escapeRerankXml(snippet)}</c>`;
     })
     .join("\n");

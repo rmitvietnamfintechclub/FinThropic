@@ -88,6 +88,7 @@ describe("ConsentNotice", () => {
     expect(text).toContain("6 months");
     expect(text).toContain("Supabase");
     expect(text).toContain("Gemini");
+    expect(text).toContain("OpenAI");
     expect(text).toContain("You see your own conversations");
     expect(text).toContain("They do not see your questions or the answers");
   });

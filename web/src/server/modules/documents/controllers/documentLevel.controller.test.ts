@@ -30,7 +30,10 @@ const stored: ListedDocument = {
 };
 
 /** The real controller and service over one document kept in memory (null: there is none). */
-function setup(start: ListedDocument | null = stored) {
+function setup(
+  start: ListedDocument | null = stored,
+  options: { auditFails?: boolean; goneBeforeChange?: boolean } = {},
+) {
   let document = start && { ...start };
   const events: AuditEvent[] = [];
   const reads: string[] = [];
@@ -39,12 +42,17 @@ function setup(start: ListedDocument | null = stored) {
       find: async (id) => (reads.push(id), document),
       changeLevel: async (id, level) => {
         reads.push(id);
-        if (!document || document.accessLevel === level) return null;
+        if (!document || options.goneBeforeChange) return null;
         document = { ...document, accessLevel: level };
         return document;
       },
     },
-    { record: async (event) => void events.push(event) },
+    {
+      record: async (event) => {
+        if (options.auditFails) throw new Error("audit is down");
+        events.push(event);
+      },
+    },
   );
   const { update } = createDocumentLevelController(service);
   // Through withErrorHandler, as the route runs it, so a thrown error becomes its real status.
@@ -52,7 +60,7 @@ function setup(start: ListedDocument | null = stored) {
     withErrorHandler((request, base) => update(request, { ...base, ...context }))(
       new Request(`http://localhost/api/documents/${id}`, { method: "PATCH", body }),
     );
-  return { patch, events, reads };
+  return { patch, events, reads, level: () => document?.accessLevel };
 }
 
 const to = (accessLevel: string) => JSON.stringify({ accessLevel });
@@ -75,7 +83,7 @@ describe("PATCH /api/documents/:id", () => {
         actorId: ADMIN,
         action: "document.reclassify",
         target: "Quy chế tài chính.pdf",
-        metadata: { accessLevel: "ebmb" },
+        metadata: { from: "member", to: "ebmb" },
       },
     ]);
   });
@@ -94,6 +102,17 @@ describe("PATCH /api/documents/:id", () => {
     expect(response.status).toBe(404);
     await expect(response.json()).resolves.toMatchObject({ error: "not_found" });
     expect(events).toEqual([]);
+  });
+
+  it("changes nothing when the audit event cannot be written", async () => {
+    const { patch, level } = setup(stored, { auditFails: true });
+    expect((await patch(to("ebmb"))).status).toBe(500);
+    expect(level()).toBe("member");
+  });
+
+  it("answers 404 when another Admin deletes the document a moment before the change", async () => {
+    const { patch } = setup(stored, { goneBeforeChange: true });
+    expect((await patch(to("ebmb"))).status).toBe(404);
   });
 
   it.each([

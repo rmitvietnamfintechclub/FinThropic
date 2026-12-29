@@ -46,7 +46,7 @@ reset role;
 
 -- The Admin changes the level (the route does this with the admin client).
 update public.documents set access_level = 'ebmb'
- where id = '00000000-0000-0000-0000-0000000000d1' and access_level <> 'ebmb';
+ where id = '00000000-0000-0000-0000-0000000000d1';
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000000a1"}', true);
@@ -71,7 +71,7 @@ reset role;
 
 -- Changed back, the member finds it again.
 update public.documents set access_level = 'member'
- where id = '00000000-0000-0000-0000-0000000000d1' and access_level <> 'member';
+ where id = '00000000-0000-0000-0000-0000000000d1';
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000000a1"}', true);

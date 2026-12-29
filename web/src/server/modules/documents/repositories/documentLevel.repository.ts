@@ -30,7 +30,6 @@ export class SupabaseDocumentLevelRepository implements DocumentLevelRepository 
       .from("documents")
       .update({ access_level: level })
       .eq("id", documentId)
-      .neq("access_level", level)
       .select(DOCUMENT_COLUMNS)
       .maybeSingle()
       .overrideTypes<DocumentRow, { merge: false }>();

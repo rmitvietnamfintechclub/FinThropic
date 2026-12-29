@@ -28,7 +28,7 @@ function fakeClient(answer: Answer) {
   const builder: Record<string, unknown> = {
     then: (resolve: (value: Answer) => unknown) => Promise.resolve(answer).then(resolve),
   };
-  for (const method of ["from", "select", "update", "eq", "neq", "maybeSingle", "overrideTypes"]) {
+  for (const method of ["from", "select", "update", "eq", "maybeSingle", "overrideTypes"]) {
     builder[method] = (...args: unknown[]) => {
       calls.push([method, ...args]);
       return builder;
@@ -39,7 +39,7 @@ function fakeClient(answer: Answer) {
 }
 
 describe("SupabaseDocumentLevelRepository", () => {
-  it("sets only the level, only on that document, only where it is different", async () => {
+  it("sets only the level, only on that document", async () => {
     const { repository, calls } = fakeClient({ data: row, error: null });
     await expect(repository.changeLevel(DOC, "ebmb")).resolves.toMatchObject({
       id: DOC,
@@ -50,14 +50,13 @@ describe("SupabaseDocumentLevelRepository", () => {
       ["from", "documents"],
       ["update", { access_level: "ebmb" }],
       ["eq", "id", DOC],
-      ["neq", "access_level", "ebmb"],
       ["select", DOCUMENT_COLUMNS],
       ["maybeSingle"],
       ["overrideTypes"],
     ]);
   });
 
-  it("answers null when nothing changed, and when there is no such document", async () => {
+  it("answers null when there is no such document", async () => {
     const { repository } = fakeClient({ data: null, error: null });
     await expect(repository.changeLevel(DOC, "ebmb")).resolves.toBeNull();
     await expect(repository.find(DOC)).resolves.toBeNull();

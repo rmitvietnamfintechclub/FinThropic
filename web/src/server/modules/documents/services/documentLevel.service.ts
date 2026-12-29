@@ -12,6 +12,9 @@ import type {
 // The level lives only on the documents row. Chunks hold no copy: Row Level Security reads the level
 // of their document on every query (0005_read_by_level.sql), so search, answers and citations follow
 // from the next request on, with nothing to re-index and no file to move.
+//
+// The order is refusals, audit event, change, as for an account's role (accounts.service.ts): if the
+// log cannot be written, nothing changes, so no level ever changes without an event.
 export class DefaultDocumentLevelService implements DocumentLevelService {
   constructor(
     private readonly repository: DocumentLevelRepository,
@@ -23,16 +26,18 @@ export class DefaultDocumentLevelService implements DocumentLevelService {
     documentId: string,
     level: AccessLevel,
   ): Promise<ListedDocument | null> {
-    const changed = await this.repository.changeLevel(documentId, level);
-    // Already at that level (a repeated click, or another Admin was first): not an event to log.
-    if (!changed) return this.repository.find(documentId);
+    const document = await this.repository.find(documentId);
+    if (!document) return null;
+    // Nothing to change, nothing to log.
+    if (document.accessLevel === level) return document;
 
     await this.audit.record({
       actorId: adminId,
       action: "document.reclassify",
-      target: changed.name,
-      metadata: { accessLevel: level },
+      target: document.name,
+      metadata: { from: document.accessLevel, to: level },
     });
-    return changed;
+    // Null: another Admin deleted it between the two calls.
+    return this.repository.changeLevel(documentId, level);
   }
 }

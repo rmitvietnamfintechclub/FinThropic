@@ -247,10 +247,7 @@ export interface DocumentRemovalService {
 /** Admin client: reached only from an Admin's request. */
 export interface DocumentLevelRepository {
   find(documentId: string): Promise<ListedDocument | null>;
-  /**
-   * Sets the level in one statement, only where it is different. Null: nothing changed, because the
-   * document already has that level or does not exist.
-   */
+  /** The document after the change; null when there is no such document. */
   changeLevel(documentId: string, level: AccessLevel): Promise<ListedDocument | null>;
 }
 

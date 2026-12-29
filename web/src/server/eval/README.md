@@ -91,6 +91,21 @@ An entry of `expectedFacts` can be a list of accepted wordings of one fact, for 
 {"id":"q-41","question":"Who won the 2018 World Cup?","gold":null}
 ```
 
+`category` says what a question tests, and each category gets its own line in the report:
+
+| Category        | `gold`             | Also needed                    | Passes when                                  |
+| --------------- | ------------------ | ------------------------------ | -------------------------------------------- |
+| `lookup`        | yes                |                                | cites the gold and states no wrong fact      |
+| `spreadsheet`   | with `row`         |                                | the same                                     |
+| `multi_turn`    | yes                | `history`                      | the same                                     |
+| `conflict`      | one of the sources | both values in `expectedFacts` | cites the gold and gives every value         |
+| `unanswerable`  | `null`             |                                | gives the fallback                           |
+| `clarification` | `null`             | no `history`                   | a person reads the reply: it should ask back |
+
+`audience` (`member` or `ebmb`) says who asks. A `member` question needs its gold in a chunk with `"accessLevel": "member"`, or the run stops. The runner does not filter by level: to measure what a member gets, pass a chunks file with member documents only.
+
+Synthetic examples: `example/category-chunks.jsonl` and `example/category-questions.jsonl`. Real questions, answers and passages stay in `fixtures/private/`, which git ignores.
+
 ## Export chunks from `ingest/` (with `EnrichStep`)
 
 From `ingest/` inside its virtual environment, export PDF/DOCX/XLSX/CSV chunks from `fixtures/private/docs/` with contextual enrichment matching production embeddings:

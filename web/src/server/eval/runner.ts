@@ -338,7 +338,13 @@ export async function runEvaluation(
         }),
         citationValid: citeScore.correct,
         citesGold: citeScore.citesGold,
-        fallbackCorrect: scoreFallback({ answerable, outcome, answer, citations }),
+        fallbackCorrect: scoreFallback({
+          answerable,
+          category: question.category,
+          outcome,
+          answer,
+          citations,
+        }),
         ...(question.expectedLanguage !== undefined
           ? {
               languageMatch: scoreAnswerLanguage({
@@ -354,6 +360,7 @@ export async function runEvaluation(
         id: question.id,
         gold: question.gold,
         answerable,
+        ...(question.category !== undefined ? { category: question.category } : {}),
         language: question.language,
         ...(question.pairId !== undefined ? { pairId: question.pairId } : {}),
         ...(question.expectedLanguage !== undefined

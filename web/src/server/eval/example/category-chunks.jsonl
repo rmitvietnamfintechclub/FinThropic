@@ -1,0 +1,5 @@
+{"chunkId": "syn-handbook-1", "documentName": "synthetic-handbook.pdf", "page": 1, "accessLevel": "member", "text": "The Lantern Club meets every second Tuesday at 18:00 in room A1.01."}
+{"chunkId": "syn-handbook-2", "documentName": "synthetic-handbook.pdf", "page": 2, "accessLevel": "member", "text": "Lantern Club members borrow a kite for at most 5 days."}
+{"chunkId": "syn-rules-old", "documentName": "synthetic-rules-2030.docx", "section": "Quorum", "accessLevel": "ebmb", "text": "A Lantern Club vote is valid when 12 members attend."}
+{"chunkId": "syn-rules-new", "documentName": "synthetic-rules-2031.docx", "section": "Quorum", "accessLevel": "ebmb", "text": "A Lantern Club vote is valid when 15 members attend."}
+{"chunkId": "syn-budget", "documentName": "synthetic-budget.xlsx", "sheet": "Kites", "row": 2, "rowEnd": 3, "accessLevel": "ebmb", "text": "[Kites, rows 2-3]\nItem | Quantity | Price\nRed kite | 4 | 90,000 VND\nBlue kite | 6 | 70,000 VND"}

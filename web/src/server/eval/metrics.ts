@@ -6,7 +6,7 @@ import {
   extractCitationNumbers,
   isFallbackReplyText,
 } from "@/server/modules/chat";
-import type { ExpectedFact } from "./inputs";
+import type { EvalCategory, ExpectedFact } from "./inputs";
 import { splitAnswerSentences } from "./sentenceSplit";
 import { rankingMetrics, type RankingMetrics } from "./retrieval/metrics";
 import { foldDiacritics } from "./text";
@@ -39,6 +39,7 @@ export interface FaithfulnessReview {
 export interface MetricInputs {
   id: string;
   answerable: boolean;
+  category?: EvalCategory;
   language?: "en" | "vi" | "mixed";
   pairId?: string;
   outcome: "answered" | "not_available";
@@ -63,6 +64,13 @@ export interface LanguageScore {
   correctFallbacks: number;
   /** Questions passed, answerable and no-answer together (see `passes`). */
   passed: number;
+}
+
+/** One category. A question that asks for a clarifying question back is counted, never auto-scored. */
+export interface CategoryScore {
+  total: number;
+  passed: number;
+  needsReview: number;
 }
 
 /** The same question in both languages (#467). `onlyEn` and `onlyVi` count the language gaps. */
@@ -96,6 +104,7 @@ export interface EvalMetricsReport {
   };
   byLanguage?: Record<"en" | "vi", LanguageScore>;
   languagePairs?: PairScore;
+  byCategory?: Partial<Record<EvalCategory, CategoryScore>>;
   ranking: RankingMetrics;
   keywordZeroResultRate: {
     zeroCount: number;
@@ -273,9 +282,10 @@ export function scoreCitations(
  * (English `FALLBACK_REPLY` or Vietnamese `FALLBACK_REPLY_VI`, #424) with zero citations.
  */
 export function scoreFallback(
-  item: Pick<MetricInputs, "answerable" | "outcome" | "answer" | "citations">,
+  item: Pick<MetricInputs, "answerable" | "category" | "outcome" | "answer" | "citations">,
 ): boolean | null {
-  if (item.answerable) return null;
+  // The right reply to a clarification question is a question, not the fallback: a person reads it.
+  if (item.answerable || item.category === "clarification") return null;
   return (
     item.outcome === "not_available" &&
     isFallbackReplyText(item.answer) &&
@@ -333,9 +343,21 @@ function scorePairs(items: readonly MetricInputs[]): PairScore {
   return score;
 }
 
+function scoreCategories(items: readonly MetricInputs[]): EvalMetricsReport["byCategory"] {
+  const scores: NonNullable<EvalMetricsReport["byCategory"]> = {};
+  for (const item of items) {
+    if (item.category === undefined) continue;
+    const score = (scores[item.category] ??= { total: 0, passed: 0, needsReview: 0 });
+    score.total += 1;
+    if (item.category === "clarification") score.needsReview += 1;
+    else if (passes(item)) score.passed += 1;
+  }
+  return scores;
+}
+
 export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsReport {
   const answerable = items.filter((i) => i.answerable);
-  const noAnswer = items.filter((i) => !i.answerable);
+  const noAnswer = items.filter((i) => !i.answerable && i.category !== "clarification");
   const share = (num: number, den: number) => (den === 0 ? 0 : num / den);
 
   let evaluableAnswers = 0;
@@ -452,6 +474,9 @@ export function computeEvalMetrics(items: readonly MetricInputs[]): EvalMetricsR
       : {}),
     ...(items.some((item) => item.pairId !== undefined)
       ? { languagePairs: scorePairs(items) }
+      : {}),
+    ...(items.some((item) => item.category !== undefined)
+      ? { byCategory: scoreCategories(items) }
       : {}),
     ranking,
     keywordZeroResultRate: {

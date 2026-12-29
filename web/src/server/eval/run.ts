@@ -170,6 +170,10 @@ export function formatEvalTerminalReport(summary: EvalRunSummary, header: string
           `  Language pairs     ${metrics.languagePairs.both}/${metrics.languagePairs.pairs} pass in both, only EN ${metrics.languagePairs.onlyEn}, only VI ${metrics.languagePairs.onlyVi}, neither ${metrics.languagePairs.neither}`,
         ]
       : []),
+    ...Object.entries(metrics.byCategory ?? {}).map(
+      ([category, score]) =>
+        `  ${category.padEnd(18)} passed ${score.passed}/${score.total - score.needsReview}${score.needsReview > 0 ? `, read by hand ${score.needsReview}` : ""}`,
+    ),
     ...Object.entries(metrics.ranking.recallAt).map(
       ([k, v]) => `  Recall${k.padEnd(13)}${v.toFixed(3)} (${pct(v)})`,
     ),

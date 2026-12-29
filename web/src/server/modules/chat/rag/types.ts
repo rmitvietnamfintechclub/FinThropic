@@ -18,6 +18,8 @@ export interface RagChunk {
   sheet?: string | null;
   row?: number | null;
   rowEnd?: number | null;
+  /** The effective date or academic year of the document, when it has one (#135). */
+  version?: string | null;
   score: number;
 }
 

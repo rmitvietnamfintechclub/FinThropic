@@ -15,7 +15,7 @@ select plan(18);
 -- The function itself --------------------------------------------------------
 select has_function('public', 'search_chunks_vector', 'search_chunks_vector exists');
 select is(
-  (select prosecdef from pg_proc where oid = 'public.search_chunks_vector(vector, integer)'::regprocedure),
+  (select prosecdef from pg_proc where oid = 'public.search_chunks_vector(vector, integer, boolean)'::regprocedure),
   false, 'it runs as the caller (security invoker), so the read rules apply');
 
 -- People and documents, inserted as the database owner -----------------------

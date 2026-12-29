@@ -31,6 +31,8 @@ export interface ChunkMatch {
   sheet?: string | null;
   row?: number | null;
   rowEnd?: number | null;
+  /** The effective date or academic year of the document, when it has one (#135). */
+  version?: string | null;
   score: number;
 }
 
@@ -48,6 +50,8 @@ export interface KeywordChunkMatch {
   sheet?: string | null;
   row?: number | null;
   rowEnd?: number | null;
+  /** The effective date or academic year of the document, when it has one (#135). */
+  version?: string | null;
   keywordRank: number;
 }
 
@@ -60,6 +64,11 @@ export interface BilingualSearchRepository extends SearchRepository {
     english: KeywordChunkMatch[];
     original: KeywordChunkMatch[];
   }>;
+}
+
+export interface SearchOptions {
+  /** Also find versions that a newer document replaced (#135). Default: current versions only. */
+  includeOld?: boolean;
 }
 
 /** Search queries. Give it the signed-in person's client, so Row Level Security picks the level. */

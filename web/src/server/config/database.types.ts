@@ -527,7 +527,12 @@ export type Database = {
         Returns: string;
       };
       search_chunks_bm25: {
-        Args: { english_query: string; original_query?: string; match_count?: number };
+        Args: {
+          english_query: string;
+          include_old?: boolean;
+          match_count?: number;
+          original_query?: string;
+        };
         Returns: {
           arm: string;
           chunk_id: string;
@@ -539,10 +544,11 @@ export type Database = {
           row: number;
           section: string;
           sheet: string;
+          version: string;
         }[];
       };
       search_chunks_keyword: {
-        Args: { match_count?: number; query: string };
+        Args: { include_old?: boolean; match_count?: number; query: string };
         Returns: {
           chunk_id: string;
           chunk_text: string;
@@ -553,10 +559,11 @@ export type Database = {
           row: number;
           section: string;
           sheet: string;
+          version: string;
         }[];
       };
       search_chunks_vector: {
-        Args: { match_count?: number; query_embedding: string };
+        Args: { include_old?: boolean; match_count?: number; query_embedding: string };
         Returns: {
           chunk_id: string;
           chunk_text: string;
@@ -567,6 +574,7 @@ export type Database = {
           section: string;
           sheet: string;
           similarity: number;
+          version: string;
         }[];
       };
       search_stop_words: { Args: Record<PropertyKey, never>; Returns: string[] };

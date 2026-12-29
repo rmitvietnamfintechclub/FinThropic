@@ -28,6 +28,7 @@ import { sessionStep } from "./steps/session.step";
 import { streamStep } from "./steps/stream.step";
 import { createThresholdStep, hasRelevantVectorMatch } from "./steps/threshold.step";
 import type { RagContext, RagStep } from "./types";
+import { wantsOlderVersions } from "./versions";
 
 export interface RagPipelineDeps {
   embedder: Embedder;
@@ -45,8 +46,11 @@ export interface RagPipelineDeps {
   rerankTimeoutMs?: number;
 }
 
-function searchRepositoryForContext(ctx: RagContext): SearchRepository {
-  return createSearchRepository(ctx.session?.accessToken ?? "");
+/** Reads as the signed-in person, current versions only unless the question asks for older ones (#135). */
+function searchRepositoryForContext(ctx: RagContext): BilingualSearchRepository {
+  return createSearchRepository(ctx.session?.accessToken ?? "", {
+    includeOld: wantsOlderVersions(ctx),
+  });
 }
 
 /** Build the Appendix G answering steps with caller-supplied AI and repository ports. */
@@ -181,7 +185,7 @@ export const bilingualSteps: RagStep[] = createBilingualSteps({
   embedder: gatewayEmbedder,
   expansionEmbedder,
   queryRewriter: gatewayQueryRewriter,
-  getSearchRepository: (ctx) => createSearchRepository(ctx.session?.accessToken ?? ""),
+  getSearchRepository: searchRepositoryForContext,
   translate: translateQuestion,
   languageModel: gatewayLanguageModel,
   reranker: gatewayReranker,

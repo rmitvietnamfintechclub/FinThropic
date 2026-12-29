@@ -300,7 +300,8 @@ const STRONG_EN_WORDS = new Set([
   "your",
 ]);
 
-function foldToAscii(value: string): string {
+/** Lower case without accents, so "Quy định cũ" and "quy dinh cu" read the same. */
+export function foldToAscii(value: string): string {
   return value
     .normalize("NFD")
     .replaceAll(/[\u0300-\u036f]/g, "")

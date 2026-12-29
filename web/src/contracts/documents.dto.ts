@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { pageOf, pageQueryShape } from "./paging";
 
-// Admin documents and batch upload. Every route is built except PATCH /api/documents/:id (#133), which
-// only the local mock serves.
+// Admin documents and batch upload.
 
 export const MAX_BATCH_FILES = 20;
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -116,3 +115,4 @@ export type BatchRequestDto = z.infer<typeof batchRequestDtoSchema>;
 export type BatchCreatedDto = z.infer<typeof batchCreatedDtoSchema>;
 export type BatchStatusDto = z.infer<typeof batchStatusDtoSchema>;
 export type DocumentQueryDto = z.infer<typeof documentQueryDtoSchema>;
+export type UpdateDocumentRequestDto = z.infer<typeof updateDocumentRequestDtoSchema>;

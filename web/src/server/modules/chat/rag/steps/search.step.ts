@@ -13,6 +13,7 @@ function pickPassageFields(match: {
   sheet?: string | null;
   row?: number | null;
   rowEnd?: number | null;
+  version?: string | null;
 }) {
   return {
     chunkId: match.chunkId,
@@ -24,6 +25,7 @@ function pickPassageFields(match: {
     ...(match.sheet !== undefined ? { sheet: match.sheet } : {}),
     ...(match.row !== undefined ? { row: match.row } : {}),
     ...(match.rowEnd !== undefined ? { rowEnd: match.rowEnd } : {}),
+    ...(match.version ? { version: match.version } : {}),
   };
 }
 

@@ -6,6 +6,7 @@ import type {
   ChunkMatch,
   KeywordChunkMatch,
   BilingualSearchRepository,
+  SearchOptions,
 } from "../interfaces/documents.interface";
 
 function baseMatchFields(row: {
@@ -17,6 +18,7 @@ function baseMatchFields(row: {
   section?: string | null;
   sheet?: string | null;
   row?: number | null;
+  version?: string | null;
 }) {
   return {
     chunkId: row.chunk_id,
@@ -27,6 +29,7 @@ function baseMatchFields(row: {
     ...(row.section !== undefined && row.section !== null ? { section: row.section } : {}),
     ...(row.sheet !== undefined && row.sheet !== null ? { sheet: row.sheet } : {}),
     ...(row.row !== undefined && row.row !== null ? { row: row.row } : {}),
+    ...(row.version ? { version: row.version } : {}),
   };
 }
 
@@ -35,13 +38,21 @@ function baseMatchFields(row: {
 // security invoker, so Row Level Security decides which chunks come back. The admin client
 // bypasses it and must never be passed here for a member's question.
 export class SupabaseSearchRepository implements BilingualSearchRepository {
-  constructor(private readonly db: SupabaseClient<Database>) {}
+  private readonly versions: { include_old?: true };
+
+  constructor(
+    private readonly db: SupabaseClient<Database>,
+    options: SearchOptions = {},
+  ) {
+    this.versions = options.includeOld ? { include_old: true } : {};
+  }
 
   async searchVector(embedding: number[], limit: number): Promise<ChunkMatch[]> {
     const { data, error } = await this.db.rpc("search_chunks_vector", {
       // pgvector reads a vector from its text form "[0.1,0.2,...]".
       query_embedding: JSON.stringify(embedding),
       match_count: limit,
+      ...this.versions,
     });
     if (error) throw new Error(`search_chunks_vector failed: ${error.message}`);
     return (data ?? []).map((row) => ({ ...baseMatchFields(row), score: row.similarity }));
@@ -52,6 +63,7 @@ export class SupabaseSearchRepository implements BilingualSearchRepository {
       english_query: english,
       original_query: original,
       match_count: limit,
+      ...this.versions,
     });
     if (error) throw new Error("BM25 search failed");
     const matches = (arm: string) =>
@@ -65,6 +77,7 @@ export class SupabaseSearchRepository implements BilingualSearchRepository {
     const { data, error } = await this.db.rpc("search_chunks_keyword", {
       query,
       match_count: limit,
+      ...this.versions,
     });
     if (error) throw new Error(`search_chunks_keyword failed: ${error.message}`);
     return (data ?? []).map((row) => ({ ...baseMatchFields(row), keywordRank: row.keyword_rank }));
@@ -75,10 +88,13 @@ export class SupabaseSearchRepository implements BilingualSearchRepository {
  * Build a search repository authenticated as the signed-in caller so Postgres RLS applies.
  * Fails closed when the access token is blank; never uses createAdminClient().
  */
-export function createSearchRepository(accessToken: string): BilingualSearchRepository {
+export function createSearchRepository(
+  accessToken: string,
+  options?: SearchOptions,
+): BilingualSearchRepository {
   const token = accessToken.trim();
   if (!token) {
     throw new Error("search requires a non-empty caller access token");
   }
-  return new SupabaseSearchRepository(createUserClient(token));
+  return new SupabaseSearchRepository(createUserClient(token), options);
 }

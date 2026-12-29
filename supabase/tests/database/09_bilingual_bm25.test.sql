@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(17);
-select ok(not has_function_privilege('anon','public.search_chunks_bm25(text,text,integer)','execute'),
+select ok(not has_function_privilege('anon','public.search_chunks_bm25(text,text,integer,boolean)','execute'),
           'anonymous callers cannot run the bilingual search');
 
 insert into auth.users(id,email) values

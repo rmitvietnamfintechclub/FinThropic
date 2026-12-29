@@ -15,7 +15,15 @@ const SHEET_ROWS_HEADER_REGEX = /^\[[^\]\n]+,\s*rows\s+(\d+)-(\d+)\]/;
 
 export type CitationChunkInput = Pick<
   RagChunk,
-  "chunkId" | "documentId" | "documentName" | "page" | "section" | "sheet" | "row" | "rowEnd"
+  | "chunkId"
+  | "documentId"
+  | "documentName"
+  | "page"
+  | "section"
+  | "sheet"
+  | "row"
+  | "rowEnd"
+  | "version"
 > & { text?: string };
 
 export type BuiltCitation = Omit<RagCitation, "number">;
@@ -314,13 +322,22 @@ function formatRowRange(startRow: number, endRow: number | null): string {
 }
 
 /**
- * Format the human-readable Citation Label for a chunk per file type (#87):
+ * The human-readable Citation Label: the place, then the document's date or academic year when it has
+ * one (#135), for example `"page 3, version 2025-10-01"`.
+ */
+export function formatCitationLabel(chunk: CitationChunkInput): string | undefined {
+  const version = chunk.version ? `version ${chunk.version}` : undefined;
+  return [formatPlace(chunk), version].filter(Boolean).join(", ") || undefined;
+}
+
+/**
+ * Format the place of a chunk per file type (#87):
  * - PDF (`page`): `"page 3"`
  * - DOCX (`section`): `"section 3.2 Budget"` (never doubles an existing `"section "` prefix)
  * - XLSX (`sheet` + `row`): `"sheet Events, rows 4 to 9"` or `"sheet Events, row 4"`
  * - CSV (`row` without `sheet`): `"rows 4 to 9"` or `"row 4"`
  */
-export function formatCitationLabel(chunk: CitationChunkInput): string | undefined {
+function formatPlace(chunk: CitationChunkInput): string | undefined {
   if (typeof chunk.page === "number") {
     return `page ${chunk.page}`;
   }

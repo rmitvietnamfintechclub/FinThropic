@@ -64,6 +64,31 @@ describe("SupabaseSearchRepository.searchVector", () => {
   });
 });
 
+describe("versions (#135)", () => {
+  it("asks for older versions in every search only when told to, and passes the version on", async () => {
+    const row = {
+      chunk_id: "c1",
+      document_id: "d1",
+      document_name: "Guideline",
+      chunk_text: "Two weeks.",
+      page: 1,
+      similarity: 0.8,
+      version: "2025-10-01",
+    };
+    const { client, calls } = fakeClient({ data: [row], error: null });
+    const older = new SupabaseSearchRepository(client, { includeOld: true });
+    expect((await older.searchVector([1], 5))[0]?.version).toBe("2025-10-01");
+    await older.searchKeyword("rule", 5);
+    await older.searchBm25("rule", "", 5);
+    expect(calls).toHaveLength(3);
+    for (const call of calls) expect(call.args).toMatchObject({ include_old: true });
+
+    const current = fakeClient({ data: [], error: null });
+    await new SupabaseSearchRepository(current.client).searchBm25("rule", "", 5);
+    expect(current.calls[0]?.args).not.toHaveProperty("include_old");
+  });
+});
+
 describe("SupabaseSearchRepository.searchKeyword", () => {
   it("sends the query text and the limit", async () => {
     const { client, calls } = fakeClient({ data: [], error: null });

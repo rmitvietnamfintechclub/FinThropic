@@ -13,10 +13,10 @@ create extension if not exists pgtap with schema extensions;
 select plan(32);
 
 -- The function itself --------------------------------------------------------
-select has_function('public', 'search_chunks_keyword', array['text', 'integer'],
+select has_function('public', 'search_chunks_keyword', array['text', 'integer', 'boolean'],
   'search_chunks_keyword(query, match_count) exists');
 select is(
-  (select prosecdef from pg_proc where oid = 'public.search_chunks_keyword(text, integer)'::regprocedure),
+  (select prosecdef from pg_proc where oid = 'public.search_chunks_keyword(text, integer, boolean)'::regprocedure),
   false, 'it runs as the caller (security invoker), so the read rules apply');
 
 -- People and documents, inserted as the database owner -----------------------

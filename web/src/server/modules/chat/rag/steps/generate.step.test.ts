@@ -229,11 +229,24 @@ describe("generate step", () => {
     );
   });
 
-  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v3)", () => {
-    expect(PROMPT_VERSION).toBe("answer-v3");
+  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v4)", () => {
+    expect(PROMPT_VERSION).toBe("answer-v4");
     expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY);
     expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY_VI);
     expect(SYSTEM_PROMPT).toContain("language of the Question");
+  });
+
+  it("gives a passage its document's date and says how to use it, only when a passage has one (#135)", () => {
+    const plain = buildPrompt("When is the report due?", chunks);
+    expect(plain).not.toContain("date=");
+    expect(plain).not.toContain("date attribute");
+    const dated = buildPrompt("When is the report due?", [
+      { ...chunks[0], version: "2025-10-01" },
+      chunks[1],
+    ]);
+    expect(dated).toContain('page="4" date="2025-10-01">');
+    expect(dated).toContain('page="9">');
+    expect(dated).toContain("answer from the most recent date");
   });
 
   it("throws ProviderError failure when the model returns only whitespace", async () => {

@@ -77,6 +77,13 @@ const schema = z
       .enum(["true", "false"])
       .default("false")
       .transform((value) => value === "true"),
+    // Saves numbers about each answer, never its text (ADR 0046). Off unless set to "true".
+    CHAT_TELEMETRY_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    /** The deployed commit, set by Vercel. Names the pipeline version in the telemetry. */
+    VERCEL_GIT_COMMIT_SHA: z.string().optional(),
     // TEMPORARY mock sign-in for testing the screens until the real routes exist (#107, #108).
     // Only works outside production (see server/mock/config.ts). Accounts are a JSON array of
     // {email, password, role}; keep them in .env.local, never in the repository.

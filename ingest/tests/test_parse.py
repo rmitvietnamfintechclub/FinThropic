@@ -4,10 +4,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pymupdf
 import pytest
 
+import steps.parse as parse_module
 from models.chunk import Context
-from steps.parse import NoReadableTextError, ParseStep, PdfParseError, parse, read_raw_pages
+from steps.parse import (
+    NoReadableTextError,
+    OcrUnavailableError,
+    ParseStep,
+    PdfParseError,
+    parse,
+    read_raw_pages,
+)
 from tests.pdf_factory import (
     corrupt_pdf,
     footer_pdf,
@@ -15,6 +24,7 @@ from tests.pdf_factory import (
     image_only_pdf,
     middle_footer_pdf,
     mixed_pdf,
+    outlined_pdf,
     partly_repeated_pdf,
     printed_number_pdf,
     single_printed_number_pdf,
@@ -123,3 +133,40 @@ def test_parse_trims_blank_lines_at_page_edges(tmp_path: Path) -> None:
     for page in pages:
         assert page.text == page.text.strip("\n")
         assert "\n\n\n" not in page.text
+
+
+def test_words_drawn_as_shapes_are_read_with_ocr(tmp_path: Path) -> None:
+    path = outlined_pdf(str(tmp_path / "printed.pdf"))
+    with pymupdf.open(path) as doc:  # type: ignore[no-untyped-call]
+        assert not doc[0].get_text().strip()
+
+    text = " ".join(parse(path)[0].text.split())
+
+    assert "every purchase above two hundred thousand dong" in text
+
+
+def test_a_page_with_its_own_text_is_never_sent_to_ocr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(page: object) -> list[object]:
+        raise AssertionError("OCR was called")
+
+    monkeypatch.setattr(parse_module, "_ocr_blocks", refuse)
+    assert len(parse(text_pdf(str(tmp_path / "deck.pdf")))) == 5
+
+
+def test_a_short_caption_keeps_its_exact_text(tmp_path: Path) -> None:
+    text = parse(mixed_pdf(str(tmp_path / "mixed.pdf")))[0].text
+    assert "Slide with a screenshot" in text
+    assert "short caption" in text
+
+
+def test_a_machine_without_ocr_fails_the_file_instead_of_indexing_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("No tessdata specified and Tesseract is not installed")
+
+    monkeypatch.setattr(pymupdf.Page, "get_textpage_ocr", missing)
+    with pytest.raises(OcrUnavailableError, match="needs OCR"):
+        parse(outlined_pdf(str(tmp_path / "printed.pdf")))

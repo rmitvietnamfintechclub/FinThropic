@@ -7,6 +7,7 @@ PBI-003.5 (#64) still owns the realistic corpus, so nothing here tries to replac
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pymupdf
@@ -68,6 +69,16 @@ def image_only_pdf(path: str) -> str:
     pixmap.clear_with(200)  # type: ignore[no-untyped-call]
     page.insert_image(_rect(72, 72, 400, 400), pixmap=pixmap)  # type: ignore[no-untyped-call]
     doc.save(path)  # type: ignore[no-untyped-call]
+    return path
+
+
+def outlined_pdf(path: str, text: str = BODY) -> str:
+    """Words drawn as shapes with no text layer, as "Microsoft Print to PDF" saves them."""
+    source = pymupdf.open()  # type: ignore[no-untyped-call]
+    source.new_page().insert_textbox(_rect(72, 110, 520, 700), text, fontsize=12)
+    svg = source[0].get_svg_image(text_as_path=True)  # type: ignore[no-untyped-call]
+    drawn = pymupdf.open("svg", svg.encode())  # type: ignore[no-untyped-call]
+    Path(path).write_bytes(drawn.convert_to_pdf())  # type: ignore[no-untyped-call]
     return path
 
 

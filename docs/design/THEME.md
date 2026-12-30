@@ -350,6 +350,7 @@ The pieces used by both the welcome and sign-in pages live in `web/src/common/ui
 
 - **White:** the page, the answers, the panels and the question box.
 - **Gold, with ink text:** the question bubble, the open conversation, the source card, the "switched off" line and the chosen rating.
+- **Cited passage in the source panel:** gold at 35% on the page, with full ink, and the text around it in ink muted, so the highlight is not told by colour alone. Pale because it can be a long passage; the solid gold stays with the source card above it.
 - **Navy, buttons only:** send and stop, "New chat", and the citation chips. Chips have white text and a gold document icon, so they look pressable and differ from the gold question; a gold ring marks the open one.
 - **Red:** the border and icon of an error note, and the Delete button in its dialog. Words and an icon go with it.
 - **Code blocks:** neutral fill, 12 px radius. A quiet copy icon sits in the top-right corner, outside the scrolling part: muted ink, 44 px target, neutral hover, ink focus outline; a tick for 2 seconds after copying.

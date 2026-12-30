@@ -1,7 +1,7 @@
 import { FileSpreadsheet, FileText, Lock, type LucideIcon } from "lucide-react";
 import type { CitationPlaceDto } from "@/contracts/citations.dto";
-import { splitPassage } from "../passageBlocks";
 import type { useCitationViewer } from "../hooks/useCitationViewer.hook";
+import { SourceText } from "./SourceText";
 
 const KINDS: Record<CitationPlaceDto["type"], { name: string; icon: LucideIcon }> = {
   pdf: { name: "PDF", icon: FileText },
@@ -15,37 +15,6 @@ function describePlace(place: CitationPlaceDto): string {
   if (place.type === "docx") return `Section ${place.section}`;
   if (place.type === "xlsx") return `Sheet ${place.sheet}, row ${place.row}`;
   return `Row ${place.row}`;
-}
-
-/** The passage as stored, with its table rows shown as a table (#456). */
-function Passage({ text }: { text: string }) {
-  return splitPassage(text).map((block, index) =>
-    block.type === "text" ? (
-      <span key={index}>{block.text}</span>
-    ) : (
-      <div
-        key={index}
-        role="region"
-        aria-label="Table in the source"
-        tabIndex={0}
-        className="scroll-cue-x my-2 overflow-x-auto rounded-xl border border-neutral-200 whitespace-normal focus-visible:outline-2 focus-visible:outline-ink"
-      >
-        <table className="w-max min-w-full border-collapse text-sm leading-6">
-          <tbody>
-            {block.rows.map((cells, row) => (
-              <tr key={row} className="border-b border-neutral-200 last:border-b-0">
-                {cells.map((cell, column) => (
-                  <td key={column} className="max-w-80 min-w-24 px-3 py-2 align-top">
-                    {cell}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    ),
-  );
 }
 
 export function SourceContent({ viewer }: { viewer: ReturnType<typeof useCitationViewer> }) {
@@ -89,7 +58,7 @@ export function SourceContent({ viewer }: { viewer: ReturnType<typeof useCitatio
     );
   }
 
-  const { documentName, place, passage } = viewer.source;
+  const { documentName, place, passage, context } = viewer.source;
   const { name, icon: Icon } = KINDS[place.type];
   return (
     <div className="flex flex-col gap-4">
@@ -102,12 +71,7 @@ export function SourceContent({ viewer }: { viewer: ReturnType<typeof useCitatio
           </p>
         </div>
       </div>
-      <figure className="flex flex-col gap-2">
-        <figcaption className="text-sm text-ink-muted">Cited passage</figcaption>
-        <blockquote className="rounded-2xl border border-neutral-200 p-4 text-[0.9375rem] leading-7 [overflow-wrap:anywhere] whitespace-pre-wrap">
-          <Passage text={passage} />
-        </blockquote>
-      </figure>
+      <SourceText passage={passage} context={context} />
     </div>
   );
 }

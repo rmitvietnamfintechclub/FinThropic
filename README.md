@@ -8,18 +8,9 @@
 
 Answers grounded in club documents, with traceable citations.
 
-[![Explore FinThropic](https://img.shields.io/badge/EXPLORE_FINTHROPIC-FF9838?style=for-the-badge&logo=vercel&logoColor=061E5C)](https://finthropic.vercel.app)
-
 </div>
-<img src="web/src/app/icon.svg" width="84" alt="FinThropic Logo" />
 
-# FinThropic
-
-**AI-powered knowledge assistant for RMIT Vietnam FinTech Club.**
-
-Ask in English or Vietnamese. Get answers grounded in club documents, with traceable citations.
-
-[![Explore FinThropic](https://img.shields.io/badge/EXPLORE_FINTHROPIC-FF9838?style=for-the-badge&logo=vercel&logoColor=061E5C)](https://finthropic.vercel.app)
+[![Explore FinThropic](https://img.shields.io/badge/EXPLORE_FINTHROPIC-FF9838?style=for-the-badge&logo=vercel&logoColor=061E5C)](https://finthropic.rmitvietnamfintechclub.com)
 [![Contributing](https://img.shields.io/badge/Contributing-061E5C?style=for-the-badge&logo=github)](CONTRIBUTING.md)
 [![Security](https://img.shields.io/badge/Security-061E5C?style=for-the-badge&logo=github)](SECURITY.md)
 

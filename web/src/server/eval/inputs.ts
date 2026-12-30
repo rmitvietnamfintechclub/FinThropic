@@ -6,6 +6,18 @@ import { InputError, parseJsonl } from "./retrieval/inputs";
 
 export { InputError, parseJsonl };
 
+/** What a question tests, so each kind gets its own score. */
+export const EVAL_CATEGORIES = [
+  "lookup",
+  "spreadsheet",
+  "multi_turn",
+  "clarification",
+  "unanswerable",
+  "conflict",
+] as const;
+export type EvalCategory = (typeof EVAL_CATEGORIES)[number];
+
+const accessLevel = z.enum(["member", "ebmb"]);
 const positiveInt = z.int().positive();
 const nonEmptyText = z.string().trim().min(1);
 
@@ -16,6 +28,8 @@ const nonEmptyText = z.string().trim().min(1);
 export const evalChunkRowSchema = z.object({
   chunkId: z.string().min(1),
   documentName: z.string().min(1),
+  /** Tells apart two documents with the same name. Without it the name is the id. */
+  documentId: z.uuid().optional(),
   text: nonEmptyText,
   embedText: nonEmptyText.optional(),
   page: positiveInt.nullable().optional(),
@@ -23,6 +37,12 @@ export const evalChunkRowSchema = z.object({
   sheet: nonEmptyText.nullable().optional(),
   row: positiveInt.nullable().optional(),
   rowEnd: positiveInt.nullable().optional(),
+  /** Who may read the document. Needed only for questions that name an `audience`. */
+  accessLevel: accessLevel.optional(),
+  /** The stored fingerprint that marks copies of one passage. Without it, the SQL rule computes it. */
+  textHash: nonEmptyText.optional(),
+  /** The vector stored for this passage. When every chunk has one, no chunk is embedded again. */
+  embedding: z.array(z.number()).min(1).optional(),
 });
 
 /**
@@ -59,7 +79,12 @@ export const evalQuestionRowSchema = z.object({
   id: z.string().min(1),
   question: nonEmptyText,
   history: z.array(evalHistoryTurnSchema).optional(),
-  /** null marks a no-answer question where only FALLBACK_REPLY passes. */
+  category: z.enum(EVAL_CATEGORIES).optional(),
+  /** Free labels, such as the set a question comes from. The report gives each its own score. */
+  tags: z.array(nonEmptyText).optional(),
+  /** Who asks it: the search returns only what this level may read. Without it, EBMB asks. */
+  audience: accessLevel.optional(),
+  /** null marks a no-answer question where only FALLBACK_REPLY passes, or a clarification question. */
   gold: evalGoldSchema.nullable(),
   language: z.enum(["en", "vi", "mixed"]).optional(),
   /** The same question in English and Vietnamese shares one pairId (#467). */
@@ -173,8 +198,36 @@ export function checkEvalInputs(chunks: EvalChunkRow[], questions: EvalQuestionR
       problems.push(`questions: "${id}": gold ${formatGoldLocation(gold)} matches no chunk`);
     }
   }
+  problems.push(...questions.flatMap((question) => findCategoryProblems(question, chunks)));
   problems.push(...findPairProblems(questions));
   if (problems.length > 0) throw new InputError(problems);
+}
+
+/** A row whose shape does not fit its category would be scored as something it does not test. */
+function findCategoryProblems(question: EvalQuestionRow, chunks: EvalChunkRow[]): string[] {
+  const { id, category, audience, gold, history, expectedFacts } = question;
+  const problems: string[] = [];
+  const need = (ok: boolean, rule: string) => {
+    if (!ok) problems.push(`questions: "${id}": ${rule}`);
+  };
+  if (category === "clarification" || category === "unanswerable") {
+    need(gold === null, `${category} needs a null gold`);
+  } else if (category !== undefined) {
+    need(gold !== null, `${category} needs a gold`);
+  }
+  if (category === "multi_turn") need(Boolean(history?.length), "multi_turn needs history");
+  if (category === "clarification") need(!history?.length, "clarification must have no history");
+  if (category === "spreadsheet") need(gold?.row !== undefined, "spreadsheet needs a gold row");
+  if (category === "conflict") {
+    need((expectedFacts?.length ?? 0) >= 2, "conflict needs both values in expectedFacts");
+  }
+  if (audience === "member" && gold) {
+    const readable = chunks.some(
+      (chunk) => chunk.accessLevel === "member" && matchesGold(chunk, gold),
+    );
+    need(readable, "a member question needs its gold in a member document");
+  }
+  return problems;
 }
 
 /** A pair is one English and one Vietnamese row with the same gold, or its score means nothing. */

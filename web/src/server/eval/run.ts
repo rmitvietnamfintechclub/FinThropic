@@ -1,11 +1,13 @@
 import "server-only";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Embedder, LanguageModel, Reranker } from "@/server/ai/ports";
 import { getEnv, type Env } from "@/server/config/env";
 import { PROMPT_VERSION } from "@/server/modules/chat";
+import { CallMeter, duringStage, summarizeCalls } from "./callMeter";
 import { evaluateCitationSupport, type JudgeSentenceInput } from "./citationSupport";
 import {
   InputError,
@@ -15,6 +17,7 @@ import {
   parseJsonl,
   type EvalQuestionRow,
 } from "./inputs";
+import { openProgress } from "./progress";
 import { EmbeddingCache, cachedEmbedder } from "./retrieval/embeddingCache";
 import {
   extractiveFakeLanguageModel,
@@ -170,6 +173,10 @@ export function formatEvalTerminalReport(summary: EvalRunSummary, header: string
           `  Language pairs     ${metrics.languagePairs.both}/${metrics.languagePairs.pairs} pass in both, only EN ${metrics.languagePairs.onlyEn}, only VI ${metrics.languagePairs.onlyVi}, neither ${metrics.languagePairs.neither}`,
         ]
       : []),
+    ...Object.entries(metrics.byCategory ?? {}).map(
+      ([category, score]) =>
+        `  ${category.padEnd(18)} passed ${score.passed}/${score.total - score.needsReview}${score.needsReview > 0 ? `, read by hand ${score.needsReview}` : ""}`,
+    ),
     ...Object.entries(metrics.ranking.recallAt).map(
       ([k, v]) => `  Recall${k.padEnd(13)}${v.toFixed(3)} (${pct(v)})`,
     ),
@@ -191,6 +198,38 @@ export function formatEvalTerminalReport(summary: EvalRunSummary, header: string
     }),
   ];
   return lines.join("\n");
+}
+
+/** Names each step in the call log. The ports stay the ones of the live chat. */
+function withStages(adapters: ModeAdapters): ModeAdapters {
+  const embedder = (inner: Embedder): Embedder => ({
+    embed: (texts, task) => duringStage("embed", () => inner.embed(texts, task)),
+  });
+  const model = (stage: "rewrite" | "answer", inner: LanguageModel): LanguageModel => ({
+    generate: (input) => duringStage(stage, () => inner.generate(input)),
+  });
+  return {
+    ...adapters,
+    embedder: embedder(adapters.embedder),
+    languageModel: model("answer", adapters.languageModel),
+    reranker: {
+      rerank: (...input) => duringStage("rerank", () => adapters.reranker.rerank(...input)),
+    },
+    bilingual: {
+      ...adapters.bilingual,
+      expansionEmbedder: embedder(adapters.bilingual.expansionEmbedder),
+      queryRewriter: model("rewrite", adapters.bilingual.queryRewriter),
+    },
+  };
+}
+
+const sha256 = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
+
+function parseBudget(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const maxVnd = Number(value);
+  if (!Number.isFinite(maxVnd) || maxVnd < 0) throw new Error("--max-vnd must be an amount in VND");
+  return maxVnd;
 }
 
 function loadQuestions(primaryPath: string, extraNoAnswerPath?: string): EvalQuestionRow[] {
@@ -219,6 +258,8 @@ async function main(): Promise<number> {
       "no-rerank": { type: "boolean", default: false },
       search: { type: "string", default: "bilingual" },
       "judge-support": { type: "boolean", default: false },
+      "max-vnd": { type: "string" },
+      resume: { type: "boolean", default: false },
     },
   });
 
@@ -255,7 +296,50 @@ async function main(): Promise<number> {
     values.force,
   );
 
-  const adapters = await load();
+  const maxVnd = parseBudget(values["max-vnd"]);
+  if (maxVnd !== undefined && values["judge-support"]) {
+    throw new Error(
+      "--judge-support cannot run with --max-vnd: a stop there would lose the result",
+    );
+  }
+  const adapters = withStages(await load());
+  const inputHashes = {
+    chunksSha256: sha256(readFileSync(chunksPath)),
+    questionsSha256: sha256(JSON.stringify(questions)),
+  };
+  const reasoningEffort =
+    values.mode === "gateway" ? (getEnv().AI_CHAT_REASONING_EFFORT ?? null) : null;
+  const sibling = (ending: string) => outPath.replace(/(\.json)?$/, ending);
+  const callsPath = sibling(".calls.jsonl");
+  const meter = maxVnd === undefined ? undefined : new CallMeter(fetch, callsPath, maxVnd);
+  if (meter) {
+    mkdirSync(dirname(outPath), { recursive: true });
+    globalThis.fetch = meter.fetch as typeof fetch;
+  }
+  const runIdentity = {
+    commit,
+    dirty,
+    promptVersion: PROMPT_VERSION,
+    reasoningEffort,
+    ...inputHashes,
+    models: [
+      adapters.embeddingModel,
+      adapters.chatModel,
+      adapters.rewriteModel,
+      adapters.rerankModel,
+    ],
+    search: values.search,
+    rewrite: !values["no-rewrite"],
+    rerank: !values["no-rerank"],
+  };
+  const progress =
+    meter &&
+    openProgress(
+      sibling(".progress.jsonl"),
+      sha256(JSON.stringify(runIdentity)),
+      meter,
+      values.resume,
+    );
   const cache = new EmbeddingCache(values["no-cache"] ? null : resolve(values.cache));
   const embedder = cachedEmbedder(adapters.embedder, adapters.embeddingModel, cache);
 
@@ -268,7 +352,14 @@ async function main(): Promise<number> {
     rewrite: rewriteEnabled,
     rerank: rerankEnabled,
     ...(values.search === "bilingual" ? { bilingual: adapters.bilingual } : {}),
+    ...(progress ? { progress } : {}),
   });
+  if (summary.stopped) {
+    process.stderr.write(
+      `Stopped after ${summary.questionCount} of ${questions.length} questions: ${summary.stopped}\nNo result file was written. The finished questions are kept; --resume continues.\n`,
+    );
+    return 1;
+  }
 
   // Judge results stay isolated in `citationSupportJudge` so automatic verdicts never overwrite
   // hand-labelled `metrics.faithfulness.supportedShare` during `eval:compare`.
@@ -350,9 +441,14 @@ async function main(): Promise<number> {
     inputs: {
       chunks: relative(REPO_ROOT, chunksPath),
       questions: relative(REPO_ROOT, questionsPath),
+      ...inputHashes,
       ...(noAnswerPath ? { noAnswerQuestions: relative(REPO_ROOT, noAnswerPath) } : {}),
     },
+    reasoningEffort,
     embeddings: embedder.stats,
+    ...(meter
+      ? { cost: { maxVnd, spentVnd: meter.spentVnd, byStage: summarizeCalls(callsPath) } }
+      : {}),
     ...(citationSupportJudge ? { citationSupportJudge } : {}),
     ...summary,
   };
@@ -374,6 +470,14 @@ async function main(): Promise<number> {
   process.stdout.write(
     `Embeddings: ${embedder.stats.fromCache} from cache, ${embedder.stats.embedded} new\n`,
   );
+  if (meter) {
+    process.stdout.write(`Cost: at most ${meter.spentVnd.toFixed(0)} of ${maxVnd} VND\n`);
+  }
+  if (summary.failures.length > 0) {
+    process.stdout.write(
+      `Technical errors, not scored: ${summary.failures.map(({ id }) => id).join(", ")}\n`,
+    );
+  }
   process.stdout.write(`Results: ${outPath}\n`);
   return 0;
 }

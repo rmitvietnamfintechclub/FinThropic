@@ -219,4 +219,49 @@ describe("eval CLI config checks", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 20_000);
+
+  it("logs a run with a budget, and continues it only when asked", () => {
+    const dir = mkdtempSync(join(tmpdir(), "eval-cli-budget-"));
+    const outPath = join(dir, "out.json");
+    const run = (...extra: string[]) =>
+      spawnSync(
+        "bun",
+        [
+          "--no-env-file",
+          "--conditions=react-server",
+          "src/server/eval/run.ts",
+          "--chunks",
+          "src/server/eval/example/chunks.jsonl",
+          "--questions",
+          "src/server/eval/example/questions.jsonl",
+          "--no-cache",
+          "--out",
+          outPath,
+          ...extra,
+        ],
+        {
+          cwd: WEB_DIR,
+          encoding: "utf8",
+          env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", NODE_ENV: "test" },
+        },
+      );
+    try {
+      expect(run("--max-vnd", "1", "--judge-support").stderr).toContain("cannot run with");
+      expect(run("--max-vnd", "much").stderr).toContain("must be an amount");
+
+      // Fake mode makes no call, so a budget of zero is enough.
+      expect(run("--max-vnd", "0").status).toBe(0);
+      const payload = JSON.parse(readFileSync(outPath, "utf8"));
+      expect(payload.cost).toEqual({ maxVnd: 0, spentVnd: 0, byStage: {} });
+      expect(payload.inputs.chunksSha256).toMatch(/^[0-9a-f]{64}$/);
+
+      rmSync(outPath);
+      expect(run("--max-vnd", "0").stderr).toContain("Pass --resume");
+      expect(run("--max-vnd", "5", "--resume").status).toBe(0);
+      const resumed = JSON.parse(readFileSync(outPath, "utf8"));
+      expect(resumed.questions).toEqual(payload.questions);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

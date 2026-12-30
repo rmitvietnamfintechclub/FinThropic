@@ -35,6 +35,8 @@ bun run eval --mode gateway
 | `--search`        | `bilingual`                                                                                                         | `bilingual` runs the steps of the live chat (ADR 0040: vectors, BM25 in two languages, one optional query rewrite). `hybrid` runs the older search, which the live site uses only with `CHAT_BILINGUAL_SEARCH=false`. Results before 24 Dec 2026 were all `hybrid` |
 | `--no-rerank`     | off                                                                                                                 | Bypass `rerank` and slice merged candidates directly to `MERGED_CONTEXT_LIMIT` (6) for A/B benchmarking                                                                                                                                                            |
 | `--judge-support` | off                                                                                                                 | Run the automatic per-sentence citation-support judge (1 chat-model call per cited sentence) and write isolated triage/token/latency/`costAtFlashLitePricesUsd` telemetry into `citationSupportJudge` without overwriting hand-labelled `supportedShare`           |
+| `--max-vnd`       | none                                                                                                                | Hard budget in VND. Before each provider call, retries included, the highest price it can have must fit in what is left, or the run stops                                                                                                                          |
+| `--resume`        | off                                                                                                                 | Continue a stopped run of the same code, inputs and models. Finished questions are not asked again and the earlier bill counts                                                                                                                                     |
 
 Terminal stdout reports IDs and numeric measurements only, never question or chunk prose. Each run outputs the six PBI-013 metrics (`correctAnswers`, `correctCitations`, `correctFallbacks`, `Recall@1`/`@5`/`@6`, `MRR`, and `keywordZeroResultRate`) plus `Supported share` (`faithfulnessReview.supportedSentences / citedSentences`, left pending until manual review or `eval:rescore --support-labels`) to track citation attribution across 20 to 30 answers.
 
@@ -69,6 +71,13 @@ Derive `eval/baseline.json` from a clean `pipeline-eval` result file without com
 bun run eval:baseline ../fixtures/private/eval/results/<commit>.json --out ../eval/baseline.json
 ```
 
+## Rights, cost log and groups
+
+- **Rights:** a question is asked with the role in its `audience` (`member` or `ebmb`, EBMB without one). The search runs under the read rule of the live site, `supabase/migrations/0005_read_by_level.sql`, so a chunk needs its `accessLevel`; without one only EBMB finds it. The run ends if a member question ever finds an EBMB passage.
+- **Same passages as the live site:** export the stored `chunkId`, `documentId`, `textHash` and `embedding` with each chunk. Then no chunk is embedded again, and copies and documents with the same name are told apart as on the live site.
+- **Cost log:** with `--max-vnd`, `<out>.calls.jsonl` has a start and an end line for each provider call: question id, step, model, provider request id, tokens, price and status. A call that never reports its tokens stays booked at its highest price. `<out>.progress.jsonl` has the finished questions. Keep both private.
+- **Groups:** `bun run eval:groups <result.json>` scores each `tags` value, category, audience, language and document type. Clarification questions, questions tagged `read_by_hand` and cited answers with no `expectedFacts` wait for `manualCorrect`.
+
 ## Unified `camelCase` JSONL schema
 
 Every chunk line provides `chunkId`, `documentName`, `text`, optional `embedText` (enriched text with document/section prefix from `EnrichStep`), and its location (`page`, `section`, `sheet` + `row`/`rowEnd`). A short letter or minutes file has none, and its `gold` is then the document name alone. Use `fixtures/private/eval/chunks.jsonl` for the multi-format export read by `bun run eval` (PDF, DOCX, XLSX, and CSV, where `page` is 1-based for PDFs); the page-only smoke runner `bun run eval:retrieval` reads `fixtures/private/eval/retrieval-chunks.jsonl` instead (`retrieval/README.md`).
@@ -90,6 +99,21 @@ An entry of `expectedFacts` can be a list of accepted wordings of one fact, for 
 {"id":"f-01","question":"How much is it per semester?","history":[{"role":"user","text":"Tell me about club membership."},{"role":"assistant","text":"Members pay a semester fee."}],"language":"en","gold":{"documentName":"handbook.pdf","page":2}}
 {"id":"q-41","question":"Who won the 2018 World Cup?","gold":null}
 ```
+
+`category` says what a question tests, and each category gets its own line in the report:
+
+| Category        | `gold`             | Also needed                    | Passes when                                  |
+| --------------- | ------------------ | ------------------------------ | -------------------------------------------- |
+| `lookup`        | yes                |                                | cites the gold and states no wrong fact      |
+| `spreadsheet`   | with `row`         |                                | the same                                     |
+| `multi_turn`    | yes                | `history`                      | the same                                     |
+| `conflict`      | one of the sources | both values in `expectedFacts` | cites the gold and gives every value         |
+| `unanswerable`  | `null`             |                                | gives the fallback                           |
+| `clarification` | `null`             | no `history`                   | a person reads the reply: it should ask back |
+
+`audience` (`member` or `ebmb`) says who asks. A `member` question needs its gold in a chunk with `"accessLevel": "member"`, or the run stops. The runner does not filter by level: to measure what a member gets, pass a chunks file with member documents only.
+
+Synthetic examples: `example/category-chunks.jsonl` and `example/category-questions.jsonl`. Real questions, answers and passages stay in `fixtures/private/`, which git ignores.
 
 ## Export chunks from `ingest/` (with `EnrichStep`)
 

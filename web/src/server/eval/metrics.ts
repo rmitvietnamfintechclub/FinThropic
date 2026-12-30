@@ -67,7 +67,7 @@ export interface LanguageScore {
   passed: number;
 }
 
-/** One category. A question that asks for a clarifying question back is counted, never auto-scored. */
+/** One category. A question read by hand (clarification, `read_by_hand`, or cited with no expected facts) counts in `needsReview`, never auto-scored. */
 export interface CategoryScore {
   total: number;
   passed: number;

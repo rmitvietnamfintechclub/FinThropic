@@ -2,7 +2,6 @@ import "server-only";
 import { consentResponseDtoSchema } from "@/contracts/accounts.dto";
 import { signInRequestDtoSchema, signInResponseDtoSchema } from "@/contracts/auth.dto";
 import type { Handler } from "@/server/middlewares/withErrorHandler";
-import { passwordOf, resetMockAccounts } from "./accountStore";
 import { isDeactivated, resetMockAdmin } from "./adminStore";
 import { resetMockChat } from "./chatStore";
 import { mockAccounts, mockEnabled } from "./config";
@@ -38,7 +37,7 @@ export const mockSignIn = onlyWhenEnabled(async (request, { requestId }) => {
   const input = signInRequestDtoSchema.parse(await request.json().catch(() => undefined));
   const account = mockAccounts().find(
     (candidate) =>
-      candidate.email === input.email.toLowerCase() && passwordOf(candidate) === input.password,
+      candidate.email === input.email.toLowerCase() && candidate.password === input.password,
   );
   // The same answer for an unknown email and a wrong password.
   if (!account) return refuse(requestId);
@@ -69,7 +68,6 @@ export const mockConsent = onlyWhenEnabled(async (request, { requestId }) => {
 /** Open in the browser to start again: signed out, with nothing accepted. */
 export const mockReset = onlyWhenEnabled(async () => {
   resetMockChat();
-  resetMockAccounts();
   resetMockAdmin();
   const headers = new Headers({ Location: "/sign-in" });
   headers.append("Set-Cookie", clearCookie(SESSION_COOKIE));

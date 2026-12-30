@@ -5,7 +5,6 @@ import { callAs } from "@/test/permissions";
 // The route file with the real controller and limit; only the service's work is faked.
 const fakes = vi.hoisted(() => ({ changes: [] as string[] }));
 
-vi.mock("@/server/mock/config", () => ({ mockEnabled: () => false }));
 vi.mock("@/server/modules/auth", async () => {
   const { createOwnPasswordController } = await vi.importActual<typeof ControllerModule>(
     "@/server/modules/auth/controllers/ownPassword.controller",

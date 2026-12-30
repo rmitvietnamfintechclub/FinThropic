@@ -3,6 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNT_NAME_MAX_LENGTH,
+  accountDtoSchema,
+  avatarRequestDtoSchema,
   changePasswordRequestDtoSchema,
   countPasswordBytes,
   countPasswordCharacters,
@@ -193,5 +195,25 @@ describe("changePasswordRequestDtoSchema", () => {
   it("still refuses a new password equal to the current one", () => {
     const same = { currentPassword, newPassword: currentPassword };
     expect(changePasswordRequestDtoSchema.safeParse(same).success).toBe(false);
+  });
+});
+
+describe("the profile picture", () => {
+  it.each([
+    ["an SVG", "data:image/svg+xml;base64,PHN2Zz4="],
+    ["a web address", "https://example.com/me.png"],
+    ["a path on this site", "/api/x"],
+    ["a picture that is too large", `data:image/png;base64,${"A".repeat(200_000)}`],
+  ])("is refused in a request when it is %s", (_label, image) => {
+    expect(avatarRequestDtoSchema.safeParse({ image }).success).toBe(false);
+  });
+
+  it("is never read from another site", () => {
+    const account = { name: "A", email: "a@example.com", role: "member" };
+    const reads = (avatarUrl: string) =>
+      accountDtoSchema.safeParse({ ...account, avatarUrl }).success;
+    expect(reads("/api/account/avatar/me?v=1")).toBe(true);
+    expect(reads("//evil.test/a")).toBe(false);
+    expect(reads("https://evil.test/a")).toBe(false);
   });
 });

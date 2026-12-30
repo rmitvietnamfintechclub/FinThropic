@@ -1,8 +1,6 @@
 import { withAuth } from "@/server/middlewares/withAuth";
 import { withErrorHandler } from "@/server/middlewares/withErrorHandler";
 import { withRateLimit } from "@/server/middlewares/withRateLimit";
-import { mockChangePassword } from "@/server/mock/accountHandlers";
-import { mockEnabled } from "@/server/mock/config";
 import { CHANGE_PASSWORD_LIMIT, ownPasswordController } from "@/server/modules/auth";
 
 // POST /api/account/password (#363). The signed-in person changes their own password: 204, and every
@@ -16,7 +14,4 @@ const change = withAuth((request, context) =>
   )(request, context),
 );
 
-// TEMPORARY (ADR 0020): with MOCK_AUTH_ENABLED=true outside production, the mock answers instead.
-export const POST = withErrorHandler((request, context) =>
-  mockEnabled() ? mockChangePassword(request, context) : change(request, context),
-);
+export const POST = withErrorHandler(change);

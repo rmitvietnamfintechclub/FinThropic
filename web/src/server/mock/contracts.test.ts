@@ -2,8 +2,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
-  accountDtoSchema,
-  changePasswordResponseDtoSchema,
   consentResponseDtoSchema,
   rosterPreviewDtoSchema,
   rosterResultDtoSchema,
@@ -26,8 +24,6 @@ import {
   noContentDtoSchema,
 } from "@/contracts/documents.dto";
 import { withErrorHandler, type Handler } from "@/server/middlewares/withErrorHandler";
-import * as account from "./accountHandlers";
-import { resetMockAccounts } from "./accountStore";
 import * as admin from "./adminHandlers";
 import { adminState, mockIndexing, resetMockAdmin } from "./adminStore";
 import * as chat from "./chatHandlers";
@@ -146,8 +142,6 @@ async function makeFixtures(): Promise<Fixtures> {
 // One success and at least one error per mocked response ----------------------
 
 const UNKNOWN = "00000000-0000-4000-8000-000000000000";
-/** The 8 bytes every PNG starts with, which is all the mock checks. */
-const PNG = `data:image/png;base64,${Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0]).toString("base64")}`;
 
 interface Case {
   route: string;
@@ -265,50 +259,6 @@ const success: Case[] = [
     body: (fx: Fixtures) => ({ requestId: fx.answerRequestId, rating: "up" }),
     status: 204,
     schema: ratingResponseDtoSchema,
-  },
-  // The signed-in person's account
-  {
-    route: "GET /api/account",
-    handler: account.mockGetAccount,
-    who: "member",
-    path: "/api/account",
-    status: 200,
-    schema: accountDtoSchema,
-  },
-  {
-    route: "PATCH /api/account",
-    handler: account.mockUpdateAccount,
-    who: "member",
-    path: "/api/account",
-    body: { name: "Renamed Member" },
-    status: 200,
-    schema: accountDtoSchema,
-  },
-  {
-    route: "POST /api/account/avatar",
-    handler: account.mockSaveAvatar,
-    who: "member",
-    path: "/api/account/avatar",
-    body: { image: PNG },
-    status: 200,
-    schema: accountDtoSchema,
-  },
-  {
-    route: "DELETE /api/account/avatar",
-    handler: account.mockRemoveAvatar,
-    who: "member",
-    path: "/api/account/avatar",
-    status: 200,
-    schema: accountDtoSchema,
-  },
-  {
-    route: "POST /api/account/password",
-    handler: account.mockChangePassword,
-    who: "member",
-    path: "/api/account/password",
-    body: { currentPassword: "member-test-pass", newPassword: "a-new-test-pass" },
-    status: 204,
-    schema: changePasswordResponseDtoSchema,
   },
   // Documents and batches
   {
@@ -494,44 +444,6 @@ const errors: Case[] = [
     status: 400,
   },
   {
-    route: "GET /api/account, guest",
-    handler: account.mockGetAccount,
-    who: "guest",
-    path: "/api/account",
-    status: 401,
-  },
-  {
-    route: "PATCH /api/account, empty name",
-    handler: account.mockUpdateAccount,
-    who: "member",
-    path: "/api/account",
-    body: { name: " " },
-    status: 400,
-  },
-  {
-    route: "POST /api/account/avatar, bytes are not a picture",
-    handler: account.mockSaveAvatar,
-    who: "member",
-    path: "/api/account/avatar",
-    body: { image: "data:image/png;base64,aGVsbG8=" },
-    status: 400,
-  },
-  {
-    route: "DELETE /api/account/avatar, guest",
-    handler: account.mockRemoveAvatar,
-    who: "guest",
-    path: "/api/account/avatar",
-    status: 401,
-  },
-  {
-    route: "POST /api/account/password, wrong current password",
-    handler: account.mockChangePassword,
-    who: "member",
-    path: "/api/account/password",
-    body: { currentPassword: "wrong-pass", newPassword: "a-new-test-pass" },
-    status: 400,
-  },
-  {
     route: "GET /api/documents, member",
     handler: admin.mockListDocuments,
     who: "member",
@@ -611,7 +523,6 @@ beforeEach(async () => {
   chat.mockDelays.answer = 0;
   chat.mockDelays.word = 0;
   mockIndexing.perFileMs = 0;
-  resetMockAccounts();
   resetMockAdmin();
   resetMockChat();
   fx = await makeFixtures();
@@ -656,7 +567,7 @@ describe("every mocked error is the shared error body (#268)", () => {
 
 // Every handler a route file can call. mockReset is a developer helper that redirects to
 // /sign-in; mockOr only chooses between the mock and the real chat.
-const handlers = Object.entries({ ...auth, ...chat, ...account, ...admin }).filter(
+const handlers = Object.entries({ ...auth, ...chat, ...admin }).filter(
   (entry): entry is [string, Handler] =>
     entry[0].startsWith("mock") && typeof entry[1] === "function" && entry[0] !== "mockOr",
 );

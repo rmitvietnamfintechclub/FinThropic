@@ -21,12 +21,14 @@ Prompt `answer-v7`:
 - Rule 9: a fact question gets the fact in one or two sentences; a how-to question gets the steps in order, each with its
   deadline, form and contact when the passages name them; an asker who describes their situation gets an answer for it.
   No step, deadline or form beyond the passages.
-- Rule 5 ends a list of disagreeing values with one sentence on whom to ask: the club's EBMB for a member, Student Life
-  for the board.
+- Rule 5 ends a list of disagreeing values for the same item with one sentence on whom to ask: the club's EBMB for a
+  member; Student Life for a university rule, or the board itself for a club matter, when the board asks. Separate events,
+  invoices, letters or sponsors are listed as items, not as a disagreement, so the sentence does not follow them.
 - Rule 4 names a gap only for a part of the question that no passage answers.
 - Rule 8 names the asker's role, taken from the server-side access level, never from the question.
 
 ## Consequences
 - Two system prompts instead of one; the eval asks each question with its own role, so both are measured.
 - Answers to how-to questions get longer, so the answer step costs a little more.
+- The year rule says the date attribute dates the whole document, so a letter inside it keeps only the year it shows.
 - Not measured yet: it needs a paid run.

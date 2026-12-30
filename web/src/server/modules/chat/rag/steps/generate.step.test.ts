@@ -241,13 +241,15 @@ describe("generate step", () => {
     await createGenerateStep(member.model).run({ ...contextFor("q"), accessLevel: "member" });
     expect(member.inputs[0].system).toBe(SYSTEM_PROMPT);
     expect(SYSTEM_PROMPT).toContain("The asker is a club member.");
-    expect(SYSTEM_PROMPT).toContain("check with the club's EBMB which one applies");
+    expect(SYSTEM_PROMPT).toContain("which one applies now with the club's EBMB.");
 
     const board = modelReplying("Answer [1].");
     await createGenerateStep(board.model).run({ ...contextFor("q"), accessLevel: "ebmb" });
     expect(board.inputs[0].system).toBe(BOARD_SYSTEM_PROMPT);
     expect(BOARD_SYSTEM_PROMPT).toContain("The asker is on the club's board (EBMB).");
-    expect(BOARD_SYSTEM_PROMPT).toContain("check with Student Life which one applies");
+    expect(BOARD_SYSTEM_PROMPT).toContain(
+      "which one applies now with Student Life for a university rule, or within the board for a club matter.",
+    );
   });
 
   it("asks for steps in order for a how-to question and forbids a gap a passage fills", () => {
@@ -257,6 +259,9 @@ describe("generate step", () => {
       "never say the documents do not state something that a passage states",
     );
     expect(SYSTEM_PROMPT).toContain("give a passage only the year it shows itself");
+    expect(SYSTEM_PROMPT).toContain(
+      "Different events, invoices, letters or sponsors are not a disagreement",
+    );
   });
 
   it("gives a passage its document's date and says how to use it, only when a passage has one (#135)", () => {

@@ -101,7 +101,8 @@ describe("sqlEvalSearchRepository (Postgres 0006_search_keyword)", () => {
     } finally {
       await local.close();
     }
-  });
+    // Boots its own database, which passes the default 5 seconds on a busy machine.
+  }, 30_000);
 
   it("returns no keyword hits for blank or stop-word-only queries", async () => {
     expect(await repo.searchKeyword("là của và những được không", 5)).toEqual([]);

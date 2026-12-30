@@ -7,6 +7,7 @@ import {
   MERGED_CONTEXT_LIMIT,
   REWRITE_TIMEOUT_MS,
   SELECTIVE_REWRITE_COSINE,
+  SHORT_QUESTION_WORDS,
   VECTOR_SEARCH_LIMIT,
 } from "../../constants/chat.constants";
 import { fuseSearch, parseExpansion, SEARCH_PROMPT } from "../bilingual";
@@ -87,6 +88,10 @@ async function expand(
       errorName: error instanceof Error ? error.name : "UnknownError",
     };
   }
+}
+
+function isShortQuestion(question: string): boolean {
+  return (question.match(/[\p{L}\p{N}]+/gu) ?? []).length <= SHORT_QUESTION_WORDS;
 }
 
 export function createBilingualSearchStep(deps: BilingualDeps): RagStep {
@@ -171,12 +176,13 @@ export function createBilingualSearchStep(deps: BilingualDeps): RagStep {
               alternate,
               lists.english,
               lists.original,
-              "rewritten",
+              isShortQuestion(raw) ? "shortRewritten" : "rewritten",
               limit,
             );
             return {
               ...ctx,
               previousQuestion: previous,
+              searchQuestion: rewrite.semantic,
               chunks,
               vectorMatches: [...original, ...alternate],
             };

@@ -249,6 +249,21 @@ describe("rerank step (#466)", () => {
     }
   });
 
+  it("shows the reranker the search wording next to a short question, once", async () => {
+    const candidates = Array.from({ length: 8 }, (_, idx) => makeChunk(`w-${idx}`, 0.8));
+    const queries: string[] = [];
+    const step = createRerankStep({
+      async rerank(query) {
+        queries.push(query);
+        return [{ index: 0, score: 1 }];
+      },
+    });
+    const wording = "What is the club's phone number?";
+    await step.run(makeCtx(candidates, { question: "phone ?", searchQuestion: wording }));
+    await step.run(makeCtx(candidates, { question: wording, searchQuestion: wording }));
+    expect(queries).toEqual([`phone ?\nSearched as: ${wording}`, wording]);
+  });
+
   it("logs ProviderError timeout as timeout, passes previousQuestion when rewritten is unset, formats sheet without null row, and respects signal abort", async () => {
     process.env.LOG_LEVEL = "info";
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});

@@ -100,8 +100,22 @@ describe("selective bilingual retrieval", () => {
     ]);
     expect(t.searchBm25).toHaveBeenCalledWith(expanded.en, expanded.vi, 20);
     expect(result.chunks.map((c) => c.chunkId)).toEqual(["first", "second"]);
+    expect(result.searchQuestion).toBe(expanded.semantic);
     expect(t.answer.mock.calls[0][0].prompt).toContain("Question: " + query);
     expect(t.generate).toHaveBeenCalledTimes(1);
+  });
+  it("lets the rewrite lead for a question of up to three words, not for a longer one", async () => {
+    const order = async (question: string) => {
+      const t = setup(0.6);
+      const originals = [hit("a", 0.6), hit("b", 0.59)];
+      const rewritten = [hit("x", 0.8), hit("y", 0.79)];
+      t.searchVector.mockReset().mockResolvedValueOnce(originals).mockResolvedValueOnce(rewritten);
+      const result = await runPipeline({ session, question, history: [] }, [sessionStep, t.step]);
+      return result.chunks.map((c) => c.chunkId);
+    };
+    expect(await order("budget ?")).toEqual(["x", "y", "a", "b"]);
+    expect(await order("hạn ngân sách")).toEqual(["x", "y", "a", "b"]);
+    expect(await order("khi nào nộp ngân sách")).toEqual(["a", "b", "x", "y"]);
   });
   it("keeps the only relevant rewrite hit in the prompt when six weak originals outrank it", async () => {
     const t = setup(0.49);

@@ -71,7 +71,10 @@ export const RETRIEVAL_WEIGHTS = {
   english: [70, 0, 30, 0],
   bilingual: [70, 0, 22.5, 7.5],
   rewritten: [51, 29, 15, 5],
+  shortRewritten: [29, 51, 15, 5],
 } as const;
+/** Up to this many words the question itself says too little, so its rewrite weighs more (ADR 0048). */
+export const SHORT_QUESTION_WORDS = 3;
 
 /** How long saving the telemetry of one answer may take, after the reply was sent (ADR 0046). */
 export const TELEMETRY_SAVE_TIMEOUT_MS = 3_000;

@@ -104,7 +104,11 @@ function buildRerankQuery(ctx: RagContext): string {
   if (rewritten) return rewritten;
   const previous = ctx.previousQuestion?.trim();
   const question = ctx.question.trim();
-  return previous ? `Previous question: ${previous}\nFollow-up question: ${question}` : question;
+  const asked = previous
+    ? `Previous question: ${previous}\nFollow-up question: ${question}`
+    : question;
+  const search = ctx.searchQuestion?.trim();
+  return search && search !== question ? `${asked}\nSearched as: ${search}` : asked;
 }
 
 function buildFallbackChunks(ctx: RagContext, limit: number): RagChunk[] {

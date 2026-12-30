@@ -14,5 +14,7 @@ export default defineConfig({
     environment: "happy-dom",
     setupFiles: ["./vitest.setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
+    // Several files boot a real Postgres or a second process, which passes the default 5 seconds on a busy machine.
+    testTimeout: 20_000,
   },
 });

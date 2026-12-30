@@ -14,6 +14,21 @@ describe("getJson", () => {
     expect(failure).toBeInstanceOf(HttpError);
     expect((failure as HttpError).requestId).toBe("req-7");
   });
+
+  it.each([
+    ['{"error":"password_refused"}', "password_refused"],
+    ['{"error":{"code":1}}', undefined],
+    ["{}", undefined],
+    ["null", undefined],
+    ["<html>Bad Request</html>", undefined],
+  ])("keeps the error code of the body %s", async (body, code) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(body, { status: 400 })),
+    );
+    const failure = await getJson("/api/x", z.object({})).catch((error: unknown) => error);
+    expect((failure as HttpError).code).toBe(code);
+  });
 });
 
 describe("getJson and a 503", () => {

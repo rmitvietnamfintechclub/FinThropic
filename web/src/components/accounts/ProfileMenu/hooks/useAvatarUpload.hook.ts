@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { toast } from "@/common/ui/toast/toastStore";
 import { AVATAR_SOURCE_MAX_BYTES, AVATAR_SOURCE_TYPES } from "@/contracts/accounts.dto";
+import { HttpError } from "@/utils/http";
 import { leaveIfSignedOut } from "@/utils/leaveIfSignedOut";
 import { useProfileStore } from "../profile.store";
 import { removeAvatar, uploadAvatar } from "../services/profileMenu.service";
@@ -25,7 +26,10 @@ export function useAvatarUpload() {
     try {
       await task();
     } catch (error) {
-      if (!leaveIfSignedOut(error)) say("error", failed);
+      if (leaveIfSignedOut(error)) return;
+      // The server looks at the bytes, so it can refuse what the browser could read.
+      const refused = kind === "upload" && error instanceof HttpError && error.status === 400;
+      say("error", refused ? "We could not use this picture. Choose another one." : failed);
     } finally {
       working.current = false;
       setBusy(null);

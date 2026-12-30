@@ -1,4 +1,5 @@
 import { HttpError } from "@/utils/http";
+import { waitMessage } from "@/utils/waitMessage";
 
 // The words on the screen, from the team's sign-in wireframe. The server sends status codes; the
 // screen chooses the words (docs/ENDPOINTS.md).
@@ -15,12 +16,6 @@ export interface SignInProblem {
   message: string;
   /** Set when the form must wait before another attempt. */
   waitSeconds?: number;
-}
-
-function lockedMessage(seconds: number | undefined): string {
-  if (seconds === undefined) return "Too many attempts. Try again in a few minutes.";
-  const minutes = Math.ceil(seconds / 60);
-  return `Too many attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
 }
 
 /**
@@ -42,7 +37,11 @@ export function problemFrom(error: unknown): SignInProblem {
   }
   if (status === 429) {
     const seconds = (error as HttpError).retryAfterSeconds;
-    return { kind: "locked", message: lockedMessage(seconds), waitSeconds: seconds };
+    return {
+      kind: "locked",
+      message: waitMessage("Too many attempts.", seconds),
+      waitSeconds: seconds,
+    };
   }
   return {
     kind: "down",

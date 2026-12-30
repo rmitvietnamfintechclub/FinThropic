@@ -282,7 +282,7 @@ describe("evaluation runner", () => {
 
   it("promotes a specific club email chunk above generic contact templates when rerank is enabled (#466)", async () => {
     const emailChunks: EvalChunkRow[] = [
-      ...Array.from({ length: 7 }, (_, i) => ({
+      ...Array.from({ length: 13 }, (_, i) => ({
         chunkId: `tpl-${i + 1}`,
         documentName: `template-${i + 1}.docx`,
         section: "Contact Template",

@@ -717,6 +717,42 @@ describe("gatewayLanguageModel.stream (PBI-028.1 #405)", () => {
     expect(mocks.google.doStream).toHaveBeenCalledTimes(1);
   });
 
+  it("tries the same model once more when it fails before any delta and no fallback is set", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mocks.google.doStream
+      .mockRejectedValueOnce(apiError(503))
+      .mockResolvedValueOnce(streamResult(["Second ", "try [1]."]));
+    const received: string[] = [];
+    for await (const delta of gatewayLanguageModel.stream!({ system: SYSTEM, prompt: QUESTION })) {
+      received.push(delta);
+    }
+    expect(received).toEqual(["Second ", "try [1]."]);
+    expect(mocks.google.doStream).toHaveBeenCalledTimes(2);
+    warnSpy.mockRestore();
+  });
+
+  it.each([
+    ["a refused request, which fails the same way again", 400, [] as string[]],
+    ["an answer that already started", 503, ["Partial "]],
+  ])("does not repeat the call for %s", async (_case, status, sent) => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    if (sent.length)
+      mocks.google.doStream.mockResolvedValueOnce(streamResult(sent, apiError(status)));
+    else mocks.google.doStream.mockRejectedValueOnce(apiError(status));
+    const received: string[] = [];
+    await expect(async () => {
+      for await (const delta of gatewayLanguageModel.stream!({
+        system: SYSTEM,
+        prompt: QUESTION,
+      })) {
+        received.push(delta);
+      }
+    }).rejects.toBeInstanceOf(ProviderError);
+    expect(received).toEqual(sent);
+    expect(mocks.google.doStream).toHaveBeenCalledTimes(1);
+    warnSpy.mockRestore();
+  });
+
   it("never splices the fallback model if primary fails mid-stream after emitting a delta, and logs the failure", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     mocks.getEnv.mockReturnValue(compatWithFallbackEnv);
@@ -977,7 +1013,6 @@ describe("gatewayReranker", () => {
 
     for (const bad of [
       "not json",
-      JSON.stringify({ top: [] }),
       JSON.stringify({ top: [0, 0] }),
       JSON.stringify({ top: [5] }),
       JSON.stringify({ top: [0.5] }),
@@ -992,6 +1027,12 @@ describe("gatewayReranker", () => {
         kind: "failure",
       });
     }
+  });
+
+  it("returns an empty ranking when the model finds no fitting passage", async () => {
+    const { gatewayReranker } = await import("./gateway");
+    mocks.google.doGenerate.mockResolvedValueOnce(generateResult(JSON.stringify({ top: [] }), 10));
+    expect(await gatewayReranker.rerank("q", ["a", "b"])).toEqual([]);
   });
 
   it("throws ProviderError timeout when rerank exceeds timeout without retry", async () => {

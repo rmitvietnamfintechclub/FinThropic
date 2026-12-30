@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProviderError } from "@/server/ai/errors";
 import type { Reranker } from "@/server/ai/ports";
-import { MERGED_CONTEXT_LIMIT, RELEVANCE_THRESHOLD } from "../../constants/chat.constants";
+import {
+  MERGED_CONTEXT_LIMIT,
+  RELEVANCE_THRESHOLD,
+  RERANKED_CONTEXT_LIMIT,
+} from "../../constants/chat.constants";
 import type { RagChunk, RagContext } from "../types";
-import { createRerankStep, rerankStep } from "./rerank.step";
+import { createRerankStep as createStep, type RerankStepOptions } from "./rerank.step";
 
 const ORIGINAL_LOG_LEVEL = process.env.LOG_LEVEL;
 
@@ -38,7 +42,36 @@ function makeCtx(chunks: RagChunk[], overrides: Partial<RagContext> = {}): RagCo
   };
 }
 
+/** The mechanics are tested with a cut of 6, so the candidate lists stay short. */
+const createRerankStep = (
+  reranker: Parameters<typeof createStep>[0],
+  options?: RerankStepOptions,
+) => createStep(reranker, { limit: MERGED_CONTEXT_LIMIT, ...options });
+
 describe("rerank step (#466)", () => {
+  it("keeps 12 passages by default: the reranker's picks first, then the search order (ADR 0047)", async () => {
+    const candidates = Array.from({ length: 20 }, (_, i) => makeChunk(`c${i}`, 0.8 - i * 0.01));
+    const picks: Reranker = { rerank: async () => [{ index: 15, score: 1 }] };
+    const out = await createStep(picks).run(makeCtx(candidates, { vectorMatches: candidates }));
+    expect(out.chunks).toHaveLength(RERANKED_CONTEXT_LIMIT);
+    expect(out.chunks.map((c) => c.chunkId)).toEqual([
+      "c15",
+      ...candidates.slice(0, RERANKED_CONTEXT_LIMIT - 1).map((c) => c.chunkId),
+    ]);
+  });
+
+  it("reads an empty ranking as 'no passage fits', not as a failure", async () => {
+    process.env.LOG_LEVEL = "info";
+    const info = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const candidates = Array.from({ length: 20 }, (_, i) => makeChunk(`c${i}`, 0.8 - i * 0.01));
+    const none: Reranker = { rerank: async () => [] };
+    const out = await createStep(none).run(makeCtx(candidates, { vectorMatches: candidates }));
+    expect(out.chunks).toEqual(candidates.slice(0, RERANKED_CONTEXT_LIMIT));
+    expect(warn).not.toHaveBeenCalled();
+    expect(JSON.parse(String(info.mock.calls[0][0]))).toMatchObject({ ran: true, outcome: "none" });
+  });
+
   it("reorders >6 candidates best-first, promotes an email chunk over templates, and preserves cosine score", async () => {
     const candidates = [
       ...Array.from({ length: 8 }, (_, idx) =>
@@ -136,7 +169,7 @@ describe("rerank step (#466)", () => {
       lowScore.slice(0, MERGED_CONTEXT_LIMIT).map((c) => c.chunkId),
     );
 
-    const noopOut = await rerankStep.run(
+    const noopOut = await createRerankStep(null).run(
       makeCtx(Array.from({ length: 8 }, (_, i) => makeChunk(`n${i}`, 0.8))),
     );
     expect(noopOut.chunks).toHaveLength(MERGED_CONTEXT_LIMIT);

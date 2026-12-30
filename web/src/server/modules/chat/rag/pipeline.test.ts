@@ -124,13 +124,13 @@ describe("answering pipeline", () => {
     );
   });
 
-  it("merges RERANK_CANDIDATE_LIMIT candidates and lets rerank promote chunk #9 into the top 6 passed to generate", async () => {
-    const vectorMatches = Array.from({ length: 12 }, (_, idx) => ({
+  it("merges RERANK_CANDIDATE_LIMIT candidates and lets rerank promote chunk #15 into the 12 passed to generate", async () => {
+    const vectorMatches = Array.from({ length: 20 }, (_, idx) => ({
       chunkId: `c-${idx + 1}`,
       documentId: `d-${idx + 1}`,
-      documentName: idx === 8 ? "Handbook.pdf" : `Template-${idx + 1}.docx`,
-      text: idx === 8 ? "Club email: fintechclub.sgs@rmit.edu.vn" : "Generic contact template",
-      page: idx === 8 ? 2 : 1,
+      documentName: idx === 14 ? "Handbook.pdf" : `Template-${idx + 1}.docx`,
+      text: idx === 14 ? "Club email: fintechclub.sgs@rmit.edu.vn" : "Generic contact template",
+      page: idx === 14 ? 2 : 1,
       score: 0.88 - idx * 0.01,
     }));
     const embedder: Embedder = { embed: vi.fn().mockResolvedValue([[0.8, 0.6]]) };
@@ -142,7 +142,7 @@ describe("answering pipeline", () => {
       }),
     };
     const reranker: Reranker = {
-      rerank: vi.fn(async () => [{ index: 8, score: 0.99 }]),
+      rerank: vi.fn(async () => [{ index: 14, score: 0.99 }]),
     };
     const searchRepo: SearchRepository = {
       searchVector: vi.fn().mockResolvedValue(vectorMatches),
@@ -161,8 +161,8 @@ describe("answering pipeline", () => {
     );
 
     expect(reranker.rerank).toHaveBeenCalledTimes(1);
-    expect(withRerank.chunks).toHaveLength(6);
-    expect(withRerank.chunks[0].chunkId).toBe("c-9");
+    expect(withRerank.chunks).toHaveLength(12);
+    expect(withRerank.chunks[0].chunkId).toBe("c-15");
     expect(seenAnswerPrompts[0]).toContain("fintechclub.sgs@rmit.edu.vn");
 
     const withoutRerank = await runPipeline(
@@ -175,7 +175,7 @@ describe("answering pipeline", () => {
       }),
     );
     expect(withoutRerank.chunks).toHaveLength(6);
-    expect(withoutRerank.chunks.some((chunk) => chunk.chunkId === "c-9")).toBe(false);
+    expect(withoutRerank.chunks.some((chunk) => chunk.chunkId === "c-15")).toBe(false);
   });
 
   it("preserves best vector rescue on rerank fallback and invokes rerank inside retryRetrieval", async () => {
@@ -187,7 +187,7 @@ describe("answering pipeline", () => {
         page: 1,
         score: 0.9,
       },
-      ...Array.from({ length: 7 }, (_, i) => ({
+      ...Array.from({ length: 15 }, (_, i) => ({
         chunkId: `weak-${i}`,
         documentName: `Tpl-${i}.docx`,
         text: "Weak template",
@@ -195,7 +195,7 @@ describe("answering pipeline", () => {
         score: 0.3,
       })),
     ];
-    const firstKeyword = Array.from({ length: 6 }, (_, i) => ({
+    const firstKeyword = Array.from({ length: 14 }, (_, i) => ({
       chunkId: `weak-${i}`,
       documentName: `Tpl-${i}.docx`,
       text: "Weak template",
@@ -230,7 +230,7 @@ describe("answering pipeline", () => {
     };
     const session = { userId: "u-member", role: "member" as const, accessToken: "member-jwt" };
 
-    // Fallback when best-vec was pushed past slot 6 in mergeRrf(30)
+    // Fallback when best-vec was pushed past slot 12 in mergeRrf(30)
     const fallbackRun = await runPipeline(
       { question: "Specific rule?", history: [], session },
       createRagSteps({
@@ -242,7 +242,7 @@ describe("answering pipeline", () => {
         reranker,
       }),
     );
-    expect(fallbackRun.chunks).toHaveLength(6);
+    expect(fallbackRun.chunks).toHaveLength(12);
     expect(fallbackRun.chunks).toContainEqual(
       expect.objectContaining({ chunkId: "best-vec", score: 0.9 }),
     );
@@ -255,7 +255,7 @@ describe("answering pipeline", () => {
           { chunkId: "miss", documentName: "A.pdf", text: "Unrelated", page: 1, score: 0.2 },
         ])
         .mockResolvedValueOnce(
-          Array.from({ length: 8 }, (_, i) => ({
+          Array.from({ length: 14 }, (_, i) => ({
             chunkId: `r-${i}`,
             documentName: "H.pdf",
             text: i === 7 ? "Official retry fact." : "Template",

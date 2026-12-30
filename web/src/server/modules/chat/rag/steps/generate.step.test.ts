@@ -229,8 +229,8 @@ describe("generate step", () => {
     );
   });
 
-  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v4)", () => {
-    expect(PROMPT_VERSION).toBe("answer-v4");
+  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v5)", () => {
+    expect(PROMPT_VERSION).toBe("answer-v5");
     expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY);
     expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY_VI);
     expect(SYSTEM_PROMPT).toContain("language of the Question");

@@ -3,16 +3,16 @@ import { ProviderError } from "@/server/ai/errors";
 import type { Reranker } from "@/server/ai/ports";
 import { logger } from "@/server/utils/logger";
 import {
-  MERGED_CONTEXT_LIMIT,
   RERANK_CANDIDATE_LIMIT,
   RERANK_RRF_QUOTA,
   RERANK_TIMEOUT_MS,
+  RERANKED_CONTEXT_LIMIT,
 } from "../../constants/chat.constants";
 import type { RagChunk, RagContext, RagStep } from "../types";
 import { withTimeout } from "./rewriteFollowUp.step";
 import { hasRelevantVectorMatch } from "./threshold.step";
 
-export type RerankOutcome = "skipped" | "used" | "fallback" | "timeout";
+export type RerankOutcome = "skipped" | "used" | "none" | "fallback" | "timeout";
 
 export interface RerankStepOptions {
   limit?: number;
@@ -92,7 +92,7 @@ function reorderCandidates(
 }
 
 /**
- * Re-score merged candidates with a `Reranker` before slicing down to `limit` (`MERGED_CONTEXT_LIMIT`).
+ * Re-score merged candidates with a `Reranker` before slicing down to `limit` (`RERANKED_CONTEXT_LIMIT`).
  * Skips when no reranker is configured, candidate count already fits within `limit`, or no vector
  * candidate meets `RELEVANCE_THRESHOLD`; falls back to merged RRF order on timeout, error, or invalid
  * output, always preserving each chunk's original cosine `score`.
@@ -104,7 +104,11 @@ function buildRerankQuery(ctx: RagContext): string {
   if (rewritten) return rewritten;
   const previous = ctx.previousQuestion?.trim();
   const question = ctx.question.trim();
-  return previous ? `Previous question: ${previous}\nFollow-up question: ${question}` : question;
+  const asked = previous
+    ? `Previous question: ${previous}\nFollow-up question: ${question}`
+    : question;
+  const search = ctx.searchQuestion?.trim();
+  return search && search !== question ? `${asked}\nSearched as: ${search}` : asked;
 }
 
 function buildFallbackChunks(ctx: RagContext, limit: number): RagChunk[] {
@@ -132,7 +136,7 @@ export function createRerankStep(
   reranker: Reranker | null | undefined,
   options?: RerankStepOptions,
 ): RagStep {
-  const limit = Math.max(0, options?.limit ?? MERGED_CONTEXT_LIMIT);
+  const limit = Math.max(0, options?.limit ?? RERANKED_CONTEXT_LIMIT);
   const timeoutMs = options?.timeoutMs ?? RERANK_TIMEOUT_MS;
 
   return {
@@ -195,6 +199,17 @@ export function createRerankStep(
         return { ...ctx, chunks: fallbackChunks };
       }
 
+      if (Array.isArray(outcome.value) && outcome.value.length === 0) {
+        // The reranker ran and found no fitting passage: normal for a question the documents do not answer.
+        logger.info("chat.rerank", {
+          ran: true,
+          outcome: "none" satisfies RerankOutcome,
+          candidates: pool.length,
+          kept: fallbackChunks.length,
+        });
+        return { ...ctx, chunks: fallbackChunks };
+      }
+
       const reordered = reorderCandidates(pool, outcome.value, limit);
       if (!reordered) {
         logger.warn("chat.rerank_fallback", {
@@ -217,5 +232,3 @@ export function createRerankStep(
     },
   };
 }
-
-export const rerankStep: RagStep = createRerankStep(null);

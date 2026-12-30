@@ -481,7 +481,7 @@ export async function runEvaluation(
         expectedAnswer,
         expectedFacts,
         rewritten: ctx.rewritten !== undefined,
-        rewrittenQuestion: ctx.rewritten ?? null,
+        rewrittenQuestion: ctx.rewritten ?? ctx.searchQuestion ?? null,
         modelCalls,
         rewriteModelCalls: currentRewriteCalls,
         generateModelCalls: currentGenerateCalls,

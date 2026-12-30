@@ -95,6 +95,8 @@ interface FailureDetail {
   kind: "timeout" | "failure";
   status?: number;
   error?: string;
+  /** Streams only: a second attempt on the same model can help (a timeout, network, 429 or 5xx). */
+  retryable?: boolean;
 }
 
 interface RetryOptions {
@@ -260,7 +262,7 @@ function stripJsonFence(raw: string): string {
 /**
  * Reads the model's `{"top":[i1,i2,...]}` (a Markdown fence around it is allowed): distinct 0-based
  * indexes, best first. Listed candidates score from 1 down by position; the rest follow with 0, in
- * their original order. Anything else is a ProviderError, so the step falls back to RRF order.
+ * their original order. An empty list is an answer too (no passage fits) and gives []. Anything else is a ProviderError, so the step falls back to RRF order.
  */
 function parseRerankOutput(rawText: string, count: number): { index: number; score: number }[] {
   let parsed: unknown;
@@ -271,9 +273,10 @@ function parseRerankOutput(rawText: string, count: number): { index: number; sco
   }
 
   const top = parsed && typeof parsed === "object" ? (parsed as { top?: unknown }).top : undefined;
-  if (!Array.isArray(top) || top.length === 0) {
+  if (!Array.isArray(top)) {
     throw new ProviderError("failure", "AI rerank returned no top list");
   }
+  if (top.length === 0) return [];
   const seen = new Set<number>();
   const ranked: { index: number; score: number }[] = [];
   for (const [position, index] of top.entries()) {
@@ -495,7 +498,12 @@ async function* streamWithModel(
         error: errorName,
       });
     }
-    options?.onFailure?.({ kind, status: apiError?.statusCode, error: errorName });
+    options?.onFailure?.({
+      kind,
+      status: apiError?.statusCode,
+      error: errorName,
+      retryable: timedOut || apiError?.isRetryable === true,
+    });
     throw new ProviderError(kind, `AI stream ${kind} on ${modelId}`);
   } finally {
     clearTimeout(timer);
@@ -537,11 +545,8 @@ export const gatewayLanguageModel: LanguageModel = {
   async *stream(input) {
     const env = getEnv();
     const primaryModel = env.AI_CHAT_MODEL;
-    const fallbackModel = env.AI_CHAT_FALLBACK_MODEL;
-    if (!fallbackModel) {
-      yield* streamWithModel(primaryModel, input);
-      return;
-    }
+    // Without a fallback model the same model gets the second attempt, as in `generate`.
+    const fallbackModel = env.AI_CHAT_FALLBACK_MODEL ?? primaryModel;
     let emittedAny = false;
     let failure: FailureDetail | undefined;
     try {
@@ -556,9 +561,10 @@ export const gatewayLanguageModel: LanguageModel = {
       }
       return;
     } catch (caught) {
-      // Never splice two models mid-sentence; only switch to the fallback if nothing was streamed yet.
-      if (emittedAny || input.signal?.aborted) {
-        if (emittedAny && !input.signal?.aborted) {
+      // Never splice two answers mid-sentence; only try again if nothing was streamed yet.
+      const pointless = fallbackModel === primaryModel && !failure?.retryable;
+      if (emittedAny || pointless || input.signal?.aborted) {
+        if (!input.signal?.aborted) {
           logger.warn("ai call failed", {
             operation: "stream",
             model: primaryModel,
@@ -578,6 +584,9 @@ export const gatewayLanguageModel: LanguageModel = {
         ...(failure?.status !== undefined ? { status: failure.status } : {}),
         ...(errorName ? { error: errorName } : {}),
       });
+      if (fallbackModel === primaryModel && failure?.kind === "failure") {
+        await new Promise((resolve) => setTimeout(resolve, AI_RETRY_DELAY_MS));
+      }
       yield* streamWithModel(fallbackModel, input);
     }
   },

@@ -49,7 +49,7 @@ export const SEARCH_REWRITE_TIMEOUT_MS = 5000;
 export const SEARCH_REWRITE_OUTPUT_TOKENS = 256;
 export const DEFAULT_CHAT_MODEL: AiModelId = "google:gemini-3.5-flash-lite";
 export const DEFAULT_RERANK_MODEL: AiModelId = DEFAULT_CHAT_MODEL;
-export const RERANK_CALL_TIMEOUT_MS = 3_000;
+export const RERANK_CALL_TIMEOUT_MS = 5_000;
 export const RERANK_OUTPUT_TOKENS = 128;
 export const RERANK_SNIPPET_CHARS = 1_200;
 

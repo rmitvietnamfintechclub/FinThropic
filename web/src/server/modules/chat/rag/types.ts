@@ -66,6 +66,8 @@ export interface RagContext {
   accessLevel?: AccessLevel;
   /** Caller-owned question only, for resolving a reference in bilingual chat. */
   previousQuestion?: string;
+  /** The standalone wording the bilingual search used (ADR 0048). Guides the reranker, never replaces the question. */
+  searchQuestion?: string;
   rewritten?: string;
   /** True after a single informal-question rewrite attempt (#416) so no request pays twice. */
   informalRewriteAttempted?: boolean;

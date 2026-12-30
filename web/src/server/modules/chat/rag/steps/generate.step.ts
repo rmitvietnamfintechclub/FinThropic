@@ -4,7 +4,7 @@ import type { LanguageModel } from "@/server/ai/ports";
 import { FALLBACK_REPLY, FALLBACK_REPLY_VI } from "../../constants/chat.constants";
 import { citationsForText, type CitationChunkInput } from "../citations";
 import { fallbackReplyFor, questionLanguage } from "../language";
-import { buildPrompt, SYSTEM_PROMPT } from "../prompt";
+import { buildPrompt, systemPromptFor } from "../prompt";
 import type { RagContext, RagStep } from "../types";
 import { canAttemptInformalRewrite } from "./rewriteInformal.step";
 import { bareFallbackSentence, CitationStreamFilter } from "./stream.step";
@@ -36,17 +36,18 @@ export function createGenerateStep(
   return {
     name: "generate",
     async run(ctx: RagContext): Promise<RagContext> {
+      const system = systemPromptFor(ctx.accessLevel);
       const prompt = buildPrompt(ctx.rewritten ?? ctx.question, ctx.chunks, ctx.previousQuestion);
       const text =
         ctx.onDelta && model.stream
           ? await streamModel(model.stream.bind(model), {
-              system: SYSTEM_PROMPT,
+              system,
               prompt,
               signal: ctx.signal,
               chunks: ctx.chunks,
               onDelta: ctx.onDelta,
             })
-          : (await callModel(model, { system: SYSTEM_PROMPT, prompt })).text;
+          : (await callModel(model, { system, prompt })).text;
       if (text.trim() === "") {
         throw new ProviderError("failure", "language model returned no text");
       }
@@ -66,7 +67,7 @@ export function createGenerateStep(
               const retryText =
                 retried.onDelta && model.stream
                   ? await streamModel(model.stream.bind(model), {
-                      system: SYSTEM_PROMPT,
+                      system,
                       prompt: retryPrompt,
                       signal: retried.signal,
                       chunks: retried.chunks,
@@ -75,7 +76,7 @@ export function createGenerateStep(
                         retried.onDelta?.(delta);
                       },
                     })
-                  : (await callModel(model, { system: SYSTEM_PROMPT, prompt: retryPrompt })).text;
+                  : (await callModel(model, { system, prompt: retryPrompt })).text;
               if (retryText.trim() !== "" && !isFallback(retryText)) {
                 return {
                   ...retried,

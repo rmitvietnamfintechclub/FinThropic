@@ -29,7 +29,7 @@ called a document older without a date for it.
 ## Evidence
 
 Offline replay with stored vectors and hand-written rewrites, so it shows what a correct rewrite gives, not how often the
-model writes one. Position of the first passage with the answer among the 30 candidates of the reranker:
+model writes one. For the email it is a stored Vietnamese wording that names the club. Position of the first passage with the answer among the 30 candidates of the reranker:
 
 | Short question about | 51 / 29 | 29 / 51 |
 | -------------------- | ------- | ------- |

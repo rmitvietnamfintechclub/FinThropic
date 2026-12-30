@@ -26,10 +26,6 @@ vi.mock("@/server/modules/auth", async () => ({
   FORGOT_PASSWORD_LIMITS: { perIpAndEmail: limit, perIp: limit },
   SET_PASSWORD_LIMITS: { perIp: limit },
 }));
-vi.mock("@/server/mock/config", () => ({
-  mockEnabled: () => false,
-  mockChatEnabled: () => false,
-}));
 
 vi.mock("@/server/modules/health", () => ({ healthController: record("health") }));
 vi.mock("@/server/modules/audit", () => ({ auditController: { list: record("audit.list") } }));
@@ -96,11 +92,9 @@ const SIGNED_IN: Caller[] = ["member", "ebmb", "admin"];
 
 const ADMIN: Caller[] = ["admin"];
 const ANYONE = CALLERS;
-/** Only the local mock answers so far: 404 for everybody in production (ADR 0020). */
-const NOT_BUILT = "not built";
 
 interface Rule {
-  who: readonly Caller[] | typeof NOT_BUILT;
+  who: readonly Caller[];
   body?: unknown;
   /** Also refused with 403 consent_required until the privacy notice is accepted. */
   needsConsent?: true;
@@ -147,8 +141,6 @@ const rules: Record<string, Rule> = {
   "POST /api/documents/batches": { who: ADMIN, body: { files: [] } },
   "GET /api/documents/batches/[id]": { who: ADMIN },
   "POST /api/documents/batches/[id]/uploaded": { who: ADMIN },
-
-  "GET /api/mock/reset": { who: NOT_BUILT },
 };
 
 /** The route called as `caller`, with a real id where the path has one. */
@@ -169,11 +161,6 @@ it("has a rule for every route and method, and no rule without a route", () => {
 describe.each(Object.entries(rules))("%s", (name, { who }) => {
   it.each(CALLERS)("as %s", async (caller) => {
     const response = await call(name, caller);
-    if (who === NOT_BUILT) {
-      expect(response.status).toBe(404);
-      expect(calls.made).toEqual([]);
-      return;
-    }
     const want = expectedFor(caller, who);
     if (want.status === "allowed") {
       expect(response.status).toBe(200);

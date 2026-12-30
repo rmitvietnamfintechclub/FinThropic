@@ -85,7 +85,7 @@ export const batchCreatedDtoSchema = z.object({
       name: z.string(),
       /** Null for a duplicate: the first copy is kept and this one is not uploaded. */
       documentId: z.uuid().nullable(),
-      /** Where the file itself goes (Storage). Null: there is nothing to send (the mock). */
+      /** Where the file itself goes (Storage). Null for a duplicate: there is nothing to send. */
       uploadUrl: z.url().nullable(),
       duplicateOf: z.string().nullable(),
     }),

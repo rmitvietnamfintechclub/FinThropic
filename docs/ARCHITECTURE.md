@@ -48,10 +48,6 @@ Groups and packages: `chat/` (ChatWindow, ChatHistory, CitationViewer), `documen
 
 TypeScript types are erased at build time, so a cast such as `data as Health` checks nothing. Every service parses its response with the contract schema (`getJson(path, schema)`). Never spread a response into props and never use `dangerouslySetInnerHTML` (an ESLint rule fails on it). See ADR 0011.
 
-## Local mock (temporary, ADR 0020)
-
-Until the real routes exist, `web/src/server/mock/` answers them on a developer's machine, the mock block of `web/src/proxy.ts` guards the pages in place of the route-group layouts (#126), which step aside while the mock is on, and the mocked route files under `app/api/` call a mock handler instead of a module controller. It is off unless `MOCK_AUTH_ENABLED=true`, and always off in production, where the mocked routes answer 404. Each real route replaces its mock; the last one removes `server/mock/`, the mock block of `proxy.ts`, the `MOCK_*` settings and this section. None may remain when the pilot starts. `docs/ENDPOINTS.md` lists what is mocked.
-
 ## Backend: six modules, five layers each
 
 Route, Controller, Service, Repository, Model, plus DTO, validator, interface, constants. `index.ts` is the module's only door.

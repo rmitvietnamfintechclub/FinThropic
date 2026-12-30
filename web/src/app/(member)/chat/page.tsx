@@ -7,8 +7,8 @@ import { CitationViewer } from "@/components/chat/CitationViewer";
 
 export const metadata: Metadata = { title: "Chat | FinThropic" };
 
-// Member area. The layout of this route group will check the role on the server (PBI-042.2;
-// locally the temporary mock in proxy.ts). The page fills the screen: only the lists scroll.
+// Member area. The layout of this route group checks the role on the server (PBI-042.2). The page
+// fills the screen: only the lists scroll.
 export default function ChatPage() {
   return (
     <div className="flex h-svh flex-col overflow-hidden bg-surface text-ink lg:flex-row">

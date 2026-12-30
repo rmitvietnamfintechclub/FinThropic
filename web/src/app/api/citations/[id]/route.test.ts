@@ -3,7 +3,7 @@ import type { Session } from "@/server/modules/auth";
 
 // Permission test for GET /api/citations/:id (#108: a passage is part of using the chat, so it needs
 // the privacy notice accepted), through the real route file and its real wrappers. Only the doors
-// behind them are faked: who is signed in (auth), the citation controller, and the local mock (off).
+// behind them are faked: who is signed in (auth) and the citation controller.
 const fakes = vi.hoisted(() => ({
   session: null as Session | null,
   reached: 0,
@@ -11,11 +11,6 @@ const fakes = vi.hoisted(() => ({
 
 vi.mock("@/server/modules/auth", () => ({
   authService: { getSession: async () => fakes.session },
-}));
-
-vi.mock("@/server/mock/chatHandlers", () => ({
-  mockOr: (_mock: unknown, real: unknown) => real,
-  mockCitation: async () => new Response("the mock must not answer", { status: 500 }),
 }));
 
 vi.mock("@/server/modules/documents", () => ({

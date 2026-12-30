@@ -2,9 +2,8 @@ import { z } from "zod";
 import { chatAnswerDtoSchema } from "./chat.dto";
 import { pageQueryShape } from "./paging";
 
-// Chat history (#401) and ratings. Listing, opening, renaming and deleting a conversation are real
-// routes (docs/ENDPOINTS.md). Rating is still a proposal made for the chat screen (PBI-019), served
-// only by the local mock.
+// Chat history (#401) and ratings (#495): listing, opening, renaming and deleting a conversation, and
+// rating an answer (docs/ENDPOINTS.md).
 
 /** GET /api/conversations?page&pageSize: paged like every list (20 by default, at most 100). */
 export const conversationQueryDtoSchema = z.object(pageQueryShape);

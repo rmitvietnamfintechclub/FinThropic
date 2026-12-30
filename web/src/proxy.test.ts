@@ -6,12 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CookieToSet, SessionCookies } from "@/server/modules/auth";
 import nextConfig from "../next.config";
 
-// What the fake refresher writes, the redirect the fake mock guard answers with (undefined: the real
-// guard answers), and the areas the cookie check sent a guest away from.
+// What the fake refresher writes, and the areas the cookie check sent a guest away from.
 const fakes = vi.hoisted(() => ({
   written: [] as CookieToSet[],
   headers: {} as Record<string, string>,
-  redirect: undefined as string | null | undefined,
   refreshed: 0,
   turnedAway: [] as string[],
 }));
@@ -19,8 +17,6 @@ const fakes = vi.hoisted(() => ({
 const env = vi.hoisted(() => ({
   NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
   NODE_ENV: "production",
-  MOCK_AUTH_ENABLED: false,
-  MOCK_AUTH_ACCOUNTS: "",
 }));
 vi.mock("@/server/config/env", () => ({ getEnv: () => env }));
 
@@ -41,16 +37,6 @@ vi.mock("@/server/modules/auth", () => ({
     return "/sign-in";
   },
 }));
-// A redirect set by a test wins; otherwise the real guard answers, driven by the fake env above.
-vi.mock("@/server/mock/guard", async (importOriginal) => {
-  const actual = await importOriginal<{
-    mockRedirect: (path: string, cookie: string | null) => string | null;
-  }>();
-  return {
-    mockRedirect: (path: string, cookie: string | null) =>
-      fakes.redirect !== undefined ? fakes.redirect : actual.mockRedirect(path, cookie),
-  };
-});
 
 const { config, proxy } = await import("./proxy");
 
@@ -77,12 +63,6 @@ function guest(path: string) {
   return new NextRequest(`http://localhost${path}`, { headers: { cookie: "theme=dark" } });
 }
 
-/** TEMPORARY (ADR 0020): turns the mock on, which never happens in a production build. */
-function mockOn() {
-  env.NODE_ENV = "development";
-  env.MOCK_AUTH_ENABLED = true;
-}
-
 /** The Cookie header the page or route of this request will see. */
 function forwardedCookie(response: Response) {
   return response.headers.get("x-middleware-request-cookie") ?? "";
@@ -94,11 +74,9 @@ const nonceOf = (policy: string) => /'nonce-([^']+)'/.exec(policy)?.[1];
 beforeEach(() => {
   fakes.written = [];
   fakes.headers = {};
-  fakes.redirect = undefined;
   fakes.refreshed = 0;
   fakes.turnedAway = [];
   env.NODE_ENV = "production";
-  env.MOCK_AUTH_ENABLED = false;
 });
 
 describe("proxy: session refresh", () => {
@@ -143,27 +121,6 @@ describe("proxy: session refresh", () => {
       expect(response.headers.get("set-cookie")).toBeNull();
     },
   );
-
-  it("keeps the refreshed cookies on a mock redirect", async () => {
-    mockOn();
-    fakes.written = [NEW];
-    fakes.redirect = "/consent";
-    const response = await proxy(request("/chat"));
-    expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe("http://localhost/consent");
-    expect(response.headers.getSetCookie().join("\n")).toContain("finthropic-session=base64-new");
-  });
-
-  it("asks the mock guard only about the pages it guards", async () => {
-    mockOn();
-    fakes.redirect = "/sign-in";
-    expect((await proxy(request("/"))).status).toBe(200);
-    expect((await proxy(request("/api/users"))).status).toBe(200);
-    expect((await proxy(request("/chatter"))).status).toBe(200);
-    expect((await proxy(request("/admin/users"))).status).toBe(307);
-    expect((await proxy(request("/chat"))).status).toBe(307);
-    expect((await proxy(request("/consent"))).status).toBe(307);
-  });
 });
 
 describe("proxy: Content Security Policy", () => {
@@ -209,14 +166,6 @@ describe("proxy: Content Security Policy", () => {
     expect(policy).toContain("style-src-elem 'self' 'unsafe-inline'");
     // Scripts keep the nonce in development too.
     expect(policy).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
-  });
-
-  it("keeps the policy on a mock redirect", async () => {
-    mockOn();
-    fakes.redirect = "/sign-in";
-    const response = await proxy(request("/chat"));
-    expect(response.status).toBe(307);
-    expect(policyOf(response)).toContain("'strict-dynamic'");
   });
 
   it("gives API routes no policy from the proxy and no nonce (next.config.ts sets theirs)", async () => {
@@ -277,34 +226,6 @@ describe("proxy: guests on the guarded pages (#126, option b)", () => {
     // The browser is still told to drop the old cookies.
     const removed = response.headers.getSetCookie().filter((line) => /Max-Age=0/i.test(line));
     expect(removed).toHaveLength(2);
-  });
-
-  it("steps aside while the mock is on: the mock guard decides", async () => {
-    mockOn();
-    fakes.redirect = null;
-    const shown = await proxy(guest("/chat"));
-    expect(shown.status).toBe(200);
-    fakes.redirect = "/consent";
-    const sent = await proxy(guest("/admin"));
-    expect(sent.headers.get("location")).toBe("http://localhost/consent");
-    expect(fakes.turnedAway).toEqual([]);
-  });
-});
-
-describe("proxy: TEMPORARY mock guard (ADR 0020)", () => {
-  it("does nothing to the page when the mock is off", async () => {
-    const response = await proxy(request("/chat"));
-    expect(response.headers.get("location")).toBeNull();
-    expect(policyOf(response)).toContain("'strict-dynamic'");
-  });
-
-  it("never redirects a page outside the mock's paths, even with the mock on", async () => {
-    mockOn();
-    expect((await proxy(request("/"))).headers.get("location")).toBeNull();
-    expect((await proxy(request("/sign-in"))).headers.get("location")).toBeNull();
-    expect((await proxy(request("/chat"))).headers.get("location")).toBe(
-      "http://localhost/sign-in",
-    );
   });
 });
 

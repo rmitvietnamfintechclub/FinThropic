@@ -61,7 +61,7 @@ export const chatAnswerDtoSchema = z
     requestId: z.string().min(1),
     /**
      * The conversation the question and answer were saved in (#400); send it with the next
-     * question to continue. The real route always sets it; the local chat mock leaves it out.
+     * question to continue. The route always sets it.
      */
     conversationId: z.uuid().optional(),
   })

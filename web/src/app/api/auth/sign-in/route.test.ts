@@ -4,15 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as AuthModule from "@/server/modules/auth";
 
 // The real route file, with fakes behind it: the password "right" signs in, anything else is refused.
-const fakes = vi.hoisted(() => ({ mock: false, mockCalls: 0, realCalls: 0 }));
+const fakes = vi.hoisted(() => ({ realCalls: 0 }));
 
-vi.mock("@/server/mock/config", () => ({ mockEnabled: () => fakes.mock }));
-vi.mock("@/server/mock/handlers", () => ({
-  mockSignIn: async () => {
-    fakes.mockCalls += 1;
-    return Response.json({ role: "member" });
-  },
-}));
 vi.mock("@/server/modules/auth", async (importActual) => {
   const real = await importActual<typeof AuthModule>();
   return {
@@ -46,8 +39,6 @@ function attempt(ip: string, email: string, password = "wrong") {
 }
 
 beforeEach(() => {
-  fakes.mock = false;
-  fakes.mockCalls = 0;
   fakes.realCalls = 0;
 });
 
@@ -103,15 +94,5 @@ describe("POST /api/auth/sign-in limits", () => {
       );
     }
     expect((await attempt(ip, "c@example.com", "right")).status).toBe(429);
-  });
-});
-
-describe("POST /api/auth/sign-in mock switch", () => {
-  it("answers from the mock while MOCK_AUTH_ENABLED is on, without limits", async () => {
-    fakes.mock = true;
-    const ip = freshIp();
-    for (let i = 0; i < 10; i += 1) expect((await attempt(ip, "a@example.com")).status).toBe(200);
-    expect(fakes.mockCalls).toBe(10);
-    expect(fakes.realCalls).toBe(0);
   });
 });

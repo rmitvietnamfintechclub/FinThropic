@@ -13,8 +13,6 @@ vi.mock("@/server/modules/auth", () => ({
   authService: { getSession: async () => fakes.session },
 }));
 
-vi.mock("@/server/mock/config", () => ({ mockEnabled: () => false }));
-
 vi.mock("@/server/modules/documents", () => ({
   uploadController: {
     createBatch: async (request: Request) => {

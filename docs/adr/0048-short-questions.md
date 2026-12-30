@@ -22,8 +22,9 @@ called a document older without a date for it.
 - The search prompt names the club when the question and the conversation do not say who or what is meant. Questions on
   finance or technology topics stay as asked.
 - For a question of up to 3 words the weights are 29 for the original vector and 51 for the rewrite.
+- When any rewrite came back, the original vector's first hit stays within the first 11 passages.
 - The reranker sees the search wording next to the question. The answer step still gets the question as typed.
-- Prompt `answer-v6`: read a question without an owner as one about this club, give every different value, and call a
+- Prompt `answer-v6` (replaced by `answer-v8`, ADR 0049): read a question without an owner as one about this club, give every different value, and call a
   document older or newer only when a date shows it.
 
 ## Evidence
@@ -44,5 +45,5 @@ The profit question (5 words) keeps 51 / 29, where its passage is already among 
 
 - No extra AI call: these questions were already rewritten. The prompts grow by about 200 tokens in total.
 - A short question on a study topic could be read as one about the club. The prompt excludes finance and technology.
-- The effect on answers is not measured yet: it needs a paid run.
+- Measured on 30 December 2026 with `answer-v8` on 140 questions: ADR 0049.
 - Two failures stay: documents that give different lists for one report, and one that names two filming procedures.

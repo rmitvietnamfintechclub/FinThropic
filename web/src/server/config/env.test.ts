@@ -22,6 +22,14 @@ describe("readEnv", () => {
     expect(() => readEnv({ ...valid, GEMINI_API_KEY: undefined })).toThrow("GEMINI_API_KEY");
   });
 
+  it("keeps the answer telemetry off unless it is switched on (ADR 0046)", () => {
+    expect(readEnv(valid).CHAT_TELEMETRY_ENABLED).toBe(false);
+    expect(readEnv({ ...valid, CHAT_TELEMETRY_ENABLED: "true" }).CHAT_TELEMETRY_ENABLED).toBe(true);
+    expect(() => readEnv({ ...valid, CHAT_TELEMETRY_ENABLED: "yes" })).toThrow(
+      "CHAT_TELEMETRY_ENABLED",
+    );
+  });
+
   it("keeps the chat API off unless it is switched on", () => {
     expect(readEnv(valid).CHAT_API_ENABLED).toBe(false);
     expect(readEnv({ ...valid, CHAT_API_ENABLED: "true" }).CHAT_API_ENABLED).toBe(true);

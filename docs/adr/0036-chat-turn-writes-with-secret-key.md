@@ -29,6 +29,8 @@ The cases:
 - `create_document_request` (migration `20261228105934_document_requests.sql`, #390): creates a member's request for a
   missing document from their own unanswered message, called from `POST /api/requests` (#391). An insert policy on
   `document_requests` would let a member make up the question and skip the audit log.
+- `save_answer_telemetry` (migration `20261230020000_answer_telemetry.sql`, ADR 0046): saves numbers about one answer,
+  called after the reply of `POST /api/chat`. It stores no user id, so it takes none.
 - The audit log, the same idea: `audit_logs` has no policy at all, so no token can write or read it, and the server
   writes each event with the secret key and the actor from the verified session. It inserts into the table rather
   than calling a function, and today only Admin requests write it (ADR 0005 already allows those).

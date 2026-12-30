@@ -253,7 +253,9 @@ describe("generate step", () => {
   });
 
   it("asks for steps in order for a how-to question and forbids a gap a passage fills", () => {
-    expect(SYSTEM_PROMPT).toContain("gets the steps in their order as a short numbered list");
+    expect(SYSTEM_PROMPT).toContain(
+      "gets the steps as a short numbered list, in the order the passages give.",
+    );
     expect(SYSTEM_PROMPT).toContain("Never add a step, deadline or form that no passage gives.");
     expect(SYSTEM_PROMPT).toContain(
       "never say the documents do not state something that a passage states",

@@ -54,6 +54,7 @@ export interface MetricInputs {
   citations: { number: number; chunkId: string; matchesGold: boolean }[];
   manualCorrect?: boolean | null;
   faithfulnessReview?: FaithfulnessReview;
+  tags?: string[];
 }
 
 export interface LanguageScore {
@@ -343,14 +344,34 @@ function scorePairs(items: readonly MetricInputs[]): PairScore {
   return score;
 }
 
+/** A question with this tag is judged by a person: its facts alone cannot tell a right reply. */
+export const READ_BY_HAND_TAG = "read_by_hand";
+
+export type Verdict = "passed" | "failed" | "toRead";
+
+/** The one pass rule for a question: a person reads it, or its facts and citations decide. */
+export function verdictOf(item: MetricInputs): Verdict {
+  const byHand = item.tags?.includes(READ_BY_HAND_TAG) || item.category === "clarification";
+  if (byHand) {
+    if (typeof item.manualCorrect !== "boolean") return "toRead";
+    return item.manualCorrect ? "passed" : "failed";
+  }
+  // A cited answer with no expected facts is not yet known to be right.
+  const unknown =
+    item.answerable && scoreCitations(item).correct && scoreAnswerCorrectness(item) === null;
+  if (unknown) return "toRead";
+  return passes(item) ? "passed" : "failed";
+}
+
 function scoreCategories(items: readonly MetricInputs[]): EvalMetricsReport["byCategory"] {
   const scores: NonNullable<EvalMetricsReport["byCategory"]> = {};
   for (const item of items) {
     if (item.category === undefined) continue;
     const score = (scores[item.category] ??= { total: 0, passed: 0, needsReview: 0 });
     score.total += 1;
-    if (item.category === "clarification") score.needsReview += 1;
-    else if (passes(item)) score.passed += 1;
+    const verdict = verdictOf(item);
+    if (verdict === "toRead") score.needsReview += 1;
+    else if (verdict === "passed") score.passed += 1;
   }
   return scores;
 }

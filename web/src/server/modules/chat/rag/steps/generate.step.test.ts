@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ProviderError } from "@/server/ai/errors";
 import type { LanguageModel } from "@/server/ai/ports";
 import { FALLBACK_REPLY, FALLBACK_REPLY_VI } from "../../constants/chat.constants";
-import { buildPrompt, PROMPT_VERSION, SYSTEM_PROMPT } from "../prompt";
+import { BOARD_SYSTEM_PROMPT, buildPrompt, PROMPT_VERSION, SYSTEM_PROMPT } from "../prompt";
 import type { RagContext } from "../types";
 import { createGenerateStep } from "./generate.step";
 
@@ -229,11 +229,34 @@ describe("generate step", () => {
     );
   });
 
-  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v6)", () => {
-    expect(PROMPT_VERSION).toBe("answer-v6");
+  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v7)", () => {
+    expect(PROMPT_VERSION).toBe("answer-v7");
     expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY);
     expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY_VI);
     expect(SYSTEM_PROMPT).toContain("language of the Question");
+  });
+
+  it("words the rules for who asks: a member checks with EBMB, the board with Student Life", async () => {
+    const member = modelReplying("Answer [1].");
+    await createGenerateStep(member.model).run({ ...contextFor("q"), accessLevel: "member" });
+    expect(member.inputs[0].system).toBe(SYSTEM_PROMPT);
+    expect(SYSTEM_PROMPT).toContain("The asker is a club member.");
+    expect(SYSTEM_PROMPT).toContain("check with the club's EBMB which one applies");
+
+    const board = modelReplying("Answer [1].");
+    await createGenerateStep(board.model).run({ ...contextFor("q"), accessLevel: "ebmb" });
+    expect(board.inputs[0].system).toBe(BOARD_SYSTEM_PROMPT);
+    expect(BOARD_SYSTEM_PROMPT).toContain("The asker is on the club's board (EBMB).");
+    expect(BOARD_SYSTEM_PROMPT).toContain("check with Student Life which one applies");
+  });
+
+  it("asks for steps in order for a how-to question and forbids a gap a passage fills", () => {
+    expect(SYSTEM_PROMPT).toContain("gets the steps in their order as a short numbered list");
+    expect(SYSTEM_PROMPT).toContain("Never add a step, deadline or form that no passage gives.");
+    expect(SYSTEM_PROMPT).toContain(
+      "never say the documents do not state something that a passage states",
+    );
+    expect(SYSTEM_PROMPT).toContain("give a passage only the year it shows itself");
   });
 
   it("gives a passage its document's date and says how to use it, only when a passage has one (#135)", () => {

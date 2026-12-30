@@ -2,26 +2,22 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { z } from "zod";
+import type { AiModelId } from "@/server/ai/constants/gateway.constants";
+import { MODEL_PRICES, VND_PER_USD } from "@/server/ai/constants/prices.constants";
 
-/** USD per million tokens, read 2026-12-30. Input is the cache-write price, the highest one. */
-const MODELS: Record<
-  string,
-  { host: string; input: number; output: number; maxOutputTokens: number }
-> = {
+/** The models a run may call: the host each one must be called on, and its largest reply. */
+const METERED: Record<string, { id: AiModelId; host: string; maxOutputTokens: number }> = {
   "gpt-6-luna": {
+    id: "openai-compatible:gpt-6-luna",
     host: "api.openai.com",
-    input: 0.125,
-    output: 0.5,
     maxOutputTokens: 128_000,
   },
   "gemini-embedding-001": {
+    id: "google:gemini-embedding-001",
     host: "generativelanguage.googleapis.com",
-    input: 0.15,
-    output: 0,
     maxOutputTokens: 0,
   },
 };
-const VND_PER_USD = 26_500;
 
 const STAGES = ["embed", "rewrite", "rerank", "answer", "other"] as const;
 export type CallStage = (typeof STAGES)[number];
@@ -140,8 +136,9 @@ export class CallMeter {
       /^models\//,
       "",
     );
-    const price = MODELS[model];
-    if (price?.host !== url.hostname) {
+    const metered = METERED[model];
+    const price = metered === undefined ? undefined : MODEL_PRICES[metered.id];
+    if (metered?.host !== url.hostname || price === undefined) {
       return this.refuse(`no known price for ${model} on ${url.hostname}`);
     }
     if (init.body.includes("RETRIEVAL_DOCUMENT")) {
@@ -152,7 +149,7 @@ export class CallMeter {
     // A token stands for at least one byte of text, so the size of the request is never too low.
     const inputLimit = Buffer.byteLength(init.body);
     const outputLimit = Number(
-      body?.max_completion_tokens ?? body?.max_tokens ?? price.maxOutputTokens,
+      body?.max_completion_tokens ?? body?.max_tokens ?? metered.maxOutputTokens,
     );
     return { model, toVnd, inputLimit, outputLimit, reservedVnd: toVnd(inputLimit, outputLimit) };
   }

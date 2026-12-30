@@ -1,8 +1,6 @@
 import { serializeCookieHeader } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getEnv } from "@/server/config/env";
-import { mockEnabled } from "@/server/mock/config";
-import { mockRedirect } from "@/server/mock/guard";
 import {
   type CookieToSet,
   hasSessionCookie,
@@ -12,7 +10,7 @@ import {
 } from "@/server/modules/auth";
 import { buildPagePolicy, createNonce, CSP_HEADER, NONCE_HEADER } from "@/server/security/csp";
 
-// Runs before every page and API route (see the matcher below). Four jobs:
+// Runs before every page and API route (see the matcher below). Three jobs:
 // 1. Keep the session cookie fresh (#107). Access tokens last an hour, and a page cannot write
 //    cookies, so the refresh has to happen here. It only refreshes: who may see what is still
 //    decided by withAuth and withRole in each route, and by the route-group layouts of #126 for
@@ -25,9 +23,6 @@ import { buildPagePolicy, createNonce, CSP_HEADER, NONCE_HEADER } from "@/server
 //    revoked session, a deactivated account and the role (a Member on /admin) are theirs.
 // 3. Content Security Policy with a fresh nonce (PBI-011.3), on pages only. Permanent. API routes
 //    keep the policy from next.config.ts.
-// 4. TEMPORARY: the mock redirects (ADR 0020, see server/mock/config.ts). The mock signs people in
-//    with its own cookie, not a Supabase session, so while it is on, job 2 and the layouts of #126
-//    step aside and this decides. It is off by default and always off in production.
 
 /** The guarded pages and the route group each belongs to, as in app/(member), (admin) and (consent). */
 function guardedArea(pathname: string): PageArea | null {
@@ -80,10 +75,7 @@ export async function proxy(request: NextRequest) {
 
   const area = guardedArea(pathname);
   let target: string | null = null;
-  // TEMPORARY (ADR 0020): while the mock is on, its guard decides. Delete this branch with server/mock/.
-  if (area && mockEnabled()) {
-    target = mockRedirect(pathname, request.headers.get("cookie"));
-  } else if (area && !hasSessionCookie(request.cookies.getAll())) {
+  if (area && !hasSessionCookie(request.cookies.getAll())) {
     // After the refresh: request.cookies now holds what the page would see, so a refresh that
     // removed an expired session sends the guest to /sign-in here too.
     target = pageRedirect(area, null);

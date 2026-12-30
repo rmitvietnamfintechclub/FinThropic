@@ -3,8 +3,8 @@ import type { Session } from "@/server/modules/auth";
 
 // Permission test for POST /api/chat (#108 AC2: no chat before the privacy notice is accepted),
 // through the real route file and its real wrappers. Only the doors behind them are faked: who is
-// signed in (auth), the chat controller (so a test can see whether it ran), the CHAT_API_ENABLED
-// gate (on here) and the local mock (off here).
+// signed in (auth), the chat controller (so a test can see whether it ran) and the CHAT_API_ENABLED
+// gate (on here).
 const fakes = vi.hoisted(() => ({
   session: null as Session | null,
   reached: 0,
@@ -12,11 +12,6 @@ const fakes = vi.hoisted(() => ({
 
 vi.mock("@/server/modules/auth", () => ({
   authService: { getSession: async () => fakes.session },
-}));
-
-vi.mock("@/server/mock/chatHandlers", () => ({
-  mockOr: (_mock: unknown, real: unknown) => real,
-  mockChat: async () => new Response("the mock must not answer", { status: 500 }),
 }));
 
 vi.mock("@/server/modules/chat", () => ({

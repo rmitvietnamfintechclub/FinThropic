@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/server/modules/auth";
 
 // Permission test for the history routes (#401), through the real route files and their real
-// wrappers. Only the doors behind the wrappers are faked: who is signed in (auth), the chat module's
-// controller (so a test can see whether it ran), and the local mock, which is off here.
+// wrappers. Only the doors behind the wrappers are faked: who is signed in (auth) and the chat module's
+// controller (so a test can see whether it ran).
 const fakes = vi.hoisted(() => ({
   session: null as Session | null,
   reached: [] as string[],
@@ -12,17 +12,6 @@ const fakes = vi.hoisted(() => ({
 vi.mock("@/server/modules/auth", () => ({
   authService: { getSession: async () => fakes.session },
 }));
-
-vi.mock("@/server/mock/chatHandlers", () => {
-  const unused = async () => new Response("the mock must not answer", { status: 500 });
-  return {
-    mockOr: (_mock: unknown, real: unknown) => real,
-    mockListConversations: unused,
-    mockGetConversation: unused,
-    mockRenameConversation: unused,
-    mockDeleteConversation: unused,
-  };
-});
 
 vi.mock("@/server/modules/chat", () => {
   const reach = (name: string) => async () => (

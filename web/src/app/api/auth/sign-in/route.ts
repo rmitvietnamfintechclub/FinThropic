@@ -1,8 +1,6 @@
 import { signInRequestDtoSchema } from "@/contracts/auth.dto";
 import { withErrorHandler } from "@/server/middlewares/withErrorHandler";
 import { clientIp, type RateLimitRule, withRateLimit } from "@/server/middlewares/withRateLimit";
-import { mockEnabled } from "@/server/mock/config";
-import { mockSignIn } from "@/server/mock/handlers";
 import { authController, SIGN_IN_LIMITS } from "@/server/modules/auth";
 
 // POST /api/auth/sign-in (#107). Anyone may call it; the attempts are limited.
@@ -36,8 +34,4 @@ const signIn = withRateLimit(limits, authController.signIn, {
   refundWhen: (response) => response.ok,
 });
 
-// TEMPORARY (ADR 0020): with MOCK_AUTH_ENABLED=true outside production, the mock answers instead, so
-// the screens keep working without Supabase. Off, the default and always in production: the real one.
-export const POST = withErrorHandler((request, context) =>
-  mockEnabled() ? mockSignIn(request, context) : signIn(request, context),
-);
+export const POST = withErrorHandler(signIn);

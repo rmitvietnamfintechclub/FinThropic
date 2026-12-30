@@ -1,7 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { mockEnabled } from "@/server/mock/config";
 import { type AuthService, authService, type PageArea, pageRedirect } from "@/server/modules/auth";
 
 // The page guard of each route group (#126). Owner: Backend 1 (PBI-042, PBI-015).
@@ -17,21 +16,13 @@ import { type AuthService, authService, type PageArea, pageRedirect } from "@/se
 // another page's shell. Every API route checks the session itself (withAuth, withRole), so that
 // page loads no data.
 
-/** Built from an auth service and a mock switch, so tests can pass fakes. Layouts use guardPage. */
-export function createGuardPage(
-  auth: Pick<AuthService, "getSession">,
-  isMockOn: () => boolean = mockEnabled,
-) {
+/** Built from an auth service, so tests can pass a fake. Layouts use guardPage. */
+export function createGuardPage(auth: Pick<AuthService, "getSession">) {
   return async function guardPage(area: PageArea): Promise<void> {
     // Read the request first. Until a layout reads it, next build treats the page as one it can
     // prerender, so anything before this line runs at build time, where there are no secrets and
-    // the env check in isMockOn() throws.
+    // the env check behind getSession() throws.
     const requestHeaders = await headers();
-
-    // TEMPORARY (ADR 0020): the mock signs people in with its own cookie, not a Supabase
-    // session, so while it is on, the mock guard in proxy.ts decides instead. It is never on in a
-    // production build.
-    if (isMockOn()) return;
 
     const session = await auth.getSession({ headers: requestHeaders });
     const target = pageRedirect(area, session);

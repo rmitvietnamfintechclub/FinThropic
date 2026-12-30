@@ -8,7 +8,7 @@ import GuestAreaLayout from "./(guest)/layout";
 import MemberAreaLayout from "./(member)/layout";
 
 // The route-group layouts of #126 and #108, run through the real guard and the real page rules. Only
-// Next.js (headers, redirect), the session lookup and the mock switch are faked.
+// Next.js (headers, redirect) and the session lookup are faked.
 
 const fakes = vi.hoisted(() => ({
   session: null as Session | null,
@@ -18,7 +18,6 @@ const fakes = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ redirect: fakes.redirect }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("@/server/mock/config", () => ({ mockEnabled: () => false }));
 vi.mock("@/server/modules/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof AuthModule>()),
   authService: { getSession: async () => fakes.session },

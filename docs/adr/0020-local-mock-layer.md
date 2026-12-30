@@ -1,6 +1,6 @@
 # 0020 A temporary local mock for screens whose routes are not built
 
-Status: accepted
+Status: accepted; the mock was removed on 2026-12-30, when every mocked route had its real one
 Date: 2026-12-01   Decided by: Quoc Khanh (2 Dec 2026)
 
 ## Context

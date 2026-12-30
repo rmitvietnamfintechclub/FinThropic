@@ -13,7 +13,7 @@ Reusable UI lives in `src/common/ui/` (shadcn/ui, ADR 0006): no business logic, 
 Do not work around a rule. If it is wrong, open an ADR.
 
 ## API conventions
-- **Route:** `web/src/app/api/<resource>/route.ts`, plural nouns (`/api/documents`, `/api/users/:id`), actions only where a noun does not fit (`/api/documents/:id/retry`). The route file only wraps and calls the module's controller. Until a route is built, it may call a handler of the temporary local mock instead (ADR 0020).
+- **Route:** `web/src/app/api/<resource>/route.ts`, plural nouns (`/api/documents`, `/api/users/:id`), actions only where a noun does not fit (`/api/documents/:id/retry`). The route file only wraps and calls the module's controller.
 - **Wrappers:** every route uses `withErrorHandler`, plus `withAuth`, `withRole` and `withRateLimit` as needed. The server decides who the caller is and what level they have; never trust a role or level sent by the browser.
 - **Input:** validated with zod in the module's validator before the service runs. Unknown or wrong input is a 400.
 - **Output:** shaped by the module's DTO, typed from the contract in `src/contracts/<module>.dto.ts`. Never return a database row as it is.

@@ -35,12 +35,10 @@ const accountsService = new DefaultAccountsService(
 );
 export const usersController = createUsersController(accountsService);
 
-// POST /api/users/import/preview and POST /api/users/import (#497). The local mock reads a file with the
-// same function.
+// POST /api/users/import/preview and POST /api/users/import (#497).
 export const rosterController = createRosterController(
   new DefaultRosterService(accountsService, new SupabaseAccountReader()),
 );
-export { readRosterFile } from "./services/rosterFile";
 
 // GET /api/users (#246): the account list on the Admin screen.
 export const userListController = createUserListController(

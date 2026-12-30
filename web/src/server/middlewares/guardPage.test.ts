@@ -22,17 +22,14 @@ const sessionOf = (role: Role): Session => ({
 });
 
 /** A guard whose auth service answers with `session` and records what it was asked with. */
-function guardWith(session: Session | null, mockOn = false) {
+function guardWith(session: Session | null) {
   const asked: SessionSource[] = [];
-  const guard = createGuardPage(
-    {
-      getSession: async (source) => {
-        asked.push(source);
-        return session;
-      },
+  const guard = createGuardPage({
+    getSession: async (source) => {
+      asked.push(source);
+      return session;
     },
-    () => mockOn,
-  );
+  });
   return { guard, asked };
 }
 
@@ -76,36 +73,28 @@ describe("guardPage", () => {
     expect(asked[0]?.headers.get("cookie")).toBe("finthropic-session=base64-abc");
   });
 
-  it("steps aside while the mock is on: no session lookup, no redirect (ADR 0020)", async () => {
-    const { guard, asked } = guardWith(null, true);
-    await expect(guard("admin")).resolves.toBeUndefined();
-    expect(asked).toEqual([]);
-    expect(next.redirect).not.toHaveBeenCalled();
-  });
-
-  it("reads the request before asking about the mock, so next build never runs the env check", async () => {
+  it("reads the request before the session lookup, so next build never runs the env check", async () => {
     const order: string[] = [];
     next.headers.mockImplementationOnce(async () => {
       order.push("headers");
       return new Headers();
     });
-    const guard = createGuardPage({ getSession: async () => null }, () => {
-      order.push("mock");
-      return true;
+    const guard = createGuardPage({
+      getSession: async () => {
+        order.push("session");
+        return sessionOf("member");
+      },
     });
     await guard("member");
-    expect(order).toEqual(["headers", "mock"]);
+    expect(order).toEqual(["headers", "session"]);
   });
 
   it("fails closed when the session lookup throws: the page is not shown", async () => {
-    const guard = createGuardPage(
-      {
-        getSession: async () => {
-          throw new Error("Supabase Auth unreachable");
-        },
+    const guard = createGuardPage({
+      getSession: async () => {
+        throw new Error("Supabase Auth unreachable");
       },
-      () => false,
-    );
+    });
     await expect(guard("admin")).rejects.toThrow("Supabase Auth unreachable");
     expect(next.redirect).not.toHaveBeenCalled();
   });

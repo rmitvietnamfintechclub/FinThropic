@@ -137,6 +137,7 @@ The database runs these itself with Supabase Cron (the `pg_cron` extension, enab
 | --- | --- | --- |
 | `delete-expired-chat-history` | `0 20 * * *` (03:00 in Vietnam) | deletes chat messages older than 6 months, and conversations left empty, as the privacy notice says (#328, `docs/MODELS.md`) |
 | `delete-expired-document-requests` | `10 20 * * *` | deletes requests for a missing document 6 months after they were sent (#390, `docs/MODELS.md`) |
+| `delete-expired-answer-telemetry` | `20 20 * * *` | deletes the numbers about each answer after 6 months (ADR 0046, `docs/MODELS.md`) |
 | `delete-old-cron-run-history` | `30 20 * * *` | deletes run history older than 30 days: pg_cron never deletes its own |
 
 To check the last runs, use the SQL editor (Studio locally, the dashboard on a hosted project):
@@ -148,6 +149,33 @@ select j.jobname, r.status, r.start_time, r.return_message
 ```
 
 Each job's last run should show `succeeded`. A `failed` run gives the error in `return_message`. Fix the cause with a new migration in a pull request; the job tries again the next night.
+
+## Answer telemetry
+
+Off by default. It saves ids, counts, scores, times, tokens and an estimated cost for each question, never the text (ADR 0046).
+
+- **Turn on:** apply the migration first, then set `CHAT_TELEMETRY_ENABLED=true` in Vercel and redeploy. Without the table, answers still work and the log shows `chat.telemetry_not_saved`.
+- **Turn off:** set it to `false` or remove it, and redeploy. This is the rollback: answers do not depend on the table.
+- **Remove the table:** turn it off first, then ship this as a new migration. It deletes every saved number.
+
+```sql
+select cron.unschedule('delete-expired-answer-telemetry');
+drop function public.delete_expired_answer_telemetry();
+drop function public.save_answer_telemetry(jsonb, jsonb);
+drop table public.answer_telemetry_calls, public.answer_telemetry;
+```
+
+To see where slow or failed questions lost their time, in the SQL editor:
+
+```sql
+select outcome, failed_step, error_kind, count(*),
+       percentile_cont(0.5) within group (order by search_ms) as search_ms,
+       percentile_cont(0.5) within group (order by rerank_ms) as rerank_ms,
+       percentile_cont(0.5) within group (order by answer_ms) as answer_ms
+  from public.answer_telemetry
+ where created_at > now() - interval '7 days'
+ group by 1, 2, 3 order by 4 desc;
+```
 
 ## Roll back production
 

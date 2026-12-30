@@ -66,3 +66,6 @@ export const RETRIEVAL_WEIGHTS = {
   bilingual: [70, 0, 22.5, 7.5],
   rewritten: [51, 29, 15, 5],
 } as const;
+
+/** How long saving the telemetry of one answer may take, after the reply was sent (ADR 0046). */
+export const TELEMETRY_SAVE_TIMEOUT_MS = 3_000;

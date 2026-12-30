@@ -7,6 +7,7 @@ import {
   AI_TIMEOUT_MS,
   EMBEDDING_DIMENSIONS,
 } from "../constants/gateway.constants";
+import type { AiCall } from "../callObserver";
 import type { ProviderError as ProviderErrorClass } from "../errors";
 import type * as GatewayModule from "./gateway";
 
@@ -1013,5 +1014,102 @@ describe("gatewayReranker", () => {
     callerAbort.abort();
     await expect(reranker.rerank("q", ["a", "b"], callerAbort.signal)).rejects.toThrow();
     expect(mocks.google.doGenerate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AI call observation (ADR 0046)", () => {
+  const openAiEnv = {
+    ...googleOnlyEnv,
+    AI_CHAT_MODEL: "openai-compatible:gpt-6-luna",
+    OPENAI_COMPATIBLE_BASE_URL: "https://api.openai.com/v1",
+    OPENAI_COMPATIBLE_API_KEY: FAKE_COMPAT_KEY,
+  };
+
+  async function observe(task: (gateway: typeof GatewayModule) => Promise<unknown>) {
+    // The gateway was reloaded, so the observer must come from the same module registry.
+    const { observeAiCalls } = await import("../callObserver");
+    const gateway = await import("./gateway");
+    const calls: AiCall[] = [];
+    await observeAiCalls(calls, () => task(gateway).catch(() => undefined));
+    return calls;
+  }
+
+  const drain = async (stream: AsyncIterable<string>) => {
+    for await (const delta of stream) void delta;
+  };
+
+  function streamed(text: string) {
+    const { usage, finishReason } = generateResult(text, 101);
+    return {
+      stream: new ReadableStream({
+        start(controller) {
+          controller.enqueue({ type: "stream-start", warnings: [] });
+          controller.enqueue({ type: "text-start", id: "t" });
+          controller.enqueue({ type: "text-delta", id: "t", delta: text });
+          controller.enqueue({ type: "text-end", id: "t" });
+          controller.enqueue({ type: "finish", finishReason, usage });
+          controller.close();
+        },
+      }),
+    };
+  }
+
+  it("reports the model, status and tokens of each kind of call, and no text", async () => {
+    mocks.google.doEmbed.mockResolvedValue({ ...embedResult(rawVector(1)), usage: { tokens: 7 } });
+    mocks.google.doGenerate
+      .mockResolvedValueOnce(generateResult(ANSWER, 21))
+      .mockResolvedValueOnce(generateResult('{"top":[1,0]}', 31));
+    mocks.google.doStream.mockResolvedValueOnce(streamed(ANSWER));
+
+    const calls = await observe(async (gateway) => {
+      await gateway.gatewayEmbedder.embed([QUESTION], "query");
+      await gateway.gatewayQueryRewriter.generate({ system: SYSTEM, prompt: QUESTION });
+      await gateway.gatewayReranker.rerank(QUESTION, [ANSWER, ANSWER, ANSWER]);
+      await drain(gateway.gatewayLanguageModel.stream!({ system: SYSTEM, prompt: QUESTION }));
+    });
+
+    expect(calls).toMatchObject([
+      { operation: "embed", status: "ok", inputTokens: 7 },
+      { operation: "rewrite", status: "ok", inputTokens: 20, outputTokens: 1 },
+      { operation: "rerank", status: "ok", inputTokens: 30, rankScores: [1, 0.6667, 0] },
+      { operation: "answer", status: "ok", inputTokens: 100, outputTokens: 1 },
+    ]);
+    expect(JSON.stringify(calls)).not.toMatch(/budget|treasurer|club documents/);
+  });
+
+  it("keeps the tokens of a rerank whose output was unusable", async () => {
+    mocks.google.doGenerate.mockResolvedValueOnce(generateResult("not json", 31));
+    const calls = await observe((gateway) => gateway.gatewayReranker.rerank(QUESTION, ["a", "b"]));
+    expect(calls).toMatchObject([{ status: "failed", inputTokens: 30, outputTokens: 1 }]);
+  });
+
+  it("shows the fallback model as a second answer call", async () => {
+    mocks.getEnv.mockReturnValue(compatWithFallbackEnv);
+    await reloadGateway();
+    mocks.compat.doStream.mockRejectedValueOnce(apiError(500));
+    mocks.google.doStream.mockResolvedValueOnce(streamed(ANSWER));
+    const calls = await observe((gateway) =>
+      drain(gateway.gatewayLanguageModel.stream!({ system: SYSTEM, prompt: QUESTION })),
+    );
+    expect(calls).toMatchObject([
+      { operation: "answer", model: compatWithFallbackEnv.AI_CHAT_MODEL, status: "failed" },
+      { operation: "answer", model: compatWithFallbackEnv.AI_CHAT_FALLBACK_MODEL, status: "ok" },
+    ]);
+  });
+
+  it("asks OpenAI for stream usage only while the telemetry is on", async () => {
+    mocks.compat.doGenerate.mockResolvedValue(generateResult("ok", 2));
+    for (const [enabled, includeUsage] of [
+      [false, undefined],
+      [true, true],
+    ]) {
+      mocks.compat.settings.length = 0;
+      mocks.getEnv.mockReturnValue({ ...openAiEnv, CHAT_TELEMETRY_ENABLED: enabled });
+      await reloadGateway();
+      await gatewayLanguageModel.generate({ system: SYSTEM, prompt: QUESTION });
+      expect((mocks.compat.settings[0] as { includeUsage?: boolean }).includeUsage).toBe(
+        includeUsage,
+      );
+    }
   });
 });

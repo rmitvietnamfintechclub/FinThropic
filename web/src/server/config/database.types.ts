@@ -23,6 +23,133 @@ export type Database = {
   };
   public: {
     Tables: {
+      answer_telemetry: {
+        Row: {
+          answer_ms: number | null;
+          candidate_chunk_ids: string[];
+          candidate_count: number;
+          candidate_document_ids: string[];
+          candidate_scores: number[];
+          citation_count: number;
+          created_at: string;
+          error_kind: string | null;
+          failed_step: string | null;
+          id: string;
+          outcome: string;
+          pipeline_version: string;
+          prompt_version: string;
+          request_id: string;
+          rerank_ms: number | null;
+          retrieved_count: number;
+          search_ms: number | null;
+          top_score: number | null;
+          total_ms: number;
+          used_chunk_ids: string[];
+          used_count: number;
+          used_document_ids: string[];
+          used_rerank_scores: number[] | null;
+          used_scores: number[];
+        };
+        ComputedFields: never;
+        Insert: {
+          answer_ms?: number | null;
+          candidate_chunk_ids?: string[];
+          candidate_count: number;
+          candidate_document_ids?: string[];
+          candidate_scores?: number[];
+          citation_count: number;
+          created_at?: string;
+          error_kind?: string | null;
+          failed_step?: string | null;
+          id?: string;
+          outcome: string;
+          pipeline_version: string;
+          prompt_version: string;
+          request_id: string;
+          rerank_ms?: number | null;
+          retrieved_count: number;
+          search_ms?: number | null;
+          top_score?: number | null;
+          total_ms: number;
+          used_chunk_ids?: string[];
+          used_count: number;
+          used_document_ids?: string[];
+          used_rerank_scores?: number[] | null;
+          used_scores?: number[];
+        };
+        Update: {
+          answer_ms?: number | null;
+          candidate_chunk_ids?: string[];
+          candidate_count?: number;
+          candidate_document_ids?: string[];
+          candidate_scores?: number[];
+          citation_count?: number;
+          created_at?: string;
+          error_kind?: string | null;
+          failed_step?: string | null;
+          id?: string;
+          outcome?: string;
+          pipeline_version?: string;
+          prompt_version?: string;
+          request_id?: string;
+          rerank_ms?: number | null;
+          retrieved_count?: number;
+          search_ms?: number | null;
+          top_score?: number | null;
+          total_ms?: number;
+          used_chunk_ids?: string[];
+          used_count?: number;
+          used_document_ids?: string[];
+          used_rerank_scores?: number[] | null;
+          used_scores?: number[];
+        };
+        Relationships: [];
+      };
+      answer_telemetry_calls: {
+        Row: {
+          cost_usd: number | null;
+          duration_ms: number;
+          input_tokens: number | null;
+          model: string;
+          operation: string;
+          output_tokens: number | null;
+          position: number;
+          status: string;
+          telemetry_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          cost_usd?: number | null;
+          duration_ms: number;
+          input_tokens?: number | null;
+          model: string;
+          operation: string;
+          output_tokens?: number | null;
+          position: number;
+          status: string;
+          telemetry_id: string;
+        };
+        Update: {
+          cost_usd?: number | null;
+          duration_ms?: number;
+          input_tokens?: number | null;
+          model?: string;
+          operation?: string;
+          output_tokens?: number | null;
+          position?: number;
+          status?: string;
+          telemetry_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "answer_telemetry_calls_telemetry_id_fkey";
+            columns: ["telemetry_id"];
+            isOneToOne: false;
+            referencedRelation: "answer_telemetry";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       audit_logs: {
         Row: {
           action: string;
@@ -513,6 +640,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      save_answer_telemetry: { Args: { p_calls: Json; p_row: Json }; Returns: undefined };
       save_chat_turn: {
         Args: {
           p_answer: string;

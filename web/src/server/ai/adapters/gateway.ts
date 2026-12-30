@@ -20,6 +20,7 @@ import {
   EMBEDDING_DIMENSIONS,
   parseAiEmbeddingModelId,
 } from "../constants/gateway.constants";
+import { startAiCall } from "../callObserver";
 import { ProviderError } from "../errors";
 import type { EmbedTask, Embedder, LanguageModel, Reranker } from "../ports";
 
@@ -53,7 +54,11 @@ const PROVIDERS: Record<AiProvider, (env: Env) => Provider | undefined> = {
           baseURL: env.OPENAI_COMPATIBLE_BASE_URL,
           apiKey: env.OPENAI_COMPATIBLE_API_KEY,
           ...(new URL(env.OPENAI_COMPATIBLE_BASE_URL).hostname === OPENAI_API_HOST
-            ? { transformRequestBody: withOpenAiTokenLimit }
+            ? {
+                transformRequestBody: withOpenAiTokenLimit,
+                // A streamed answer reports its tokens only when asked to (ADR 0046).
+                ...(env.CHAT_TELEMETRY_ENABLED ? { includeUsage: true } : {}),
+              }
             : {}),
         })
       : undefined,
@@ -98,6 +103,14 @@ interface RetryOptions {
   onExhausted?: (detail: FailureDetail) => void;
 }
 
+/** Token counts of a finished call. An embedding call reports one `tokens` number, all of it input. */
+function usageOf({ usage }: { usage?: unknown }): { inputTokens?: number; outputTokens?: number } {
+  const { inputTokens, outputTokens, tokens } = (usage ?? {}) as Record<string, number | undefined>;
+  // An embedding provider that says nothing gives NaN, not undefined.
+  const input = inputTokens ?? tokens;
+  return { inputTokens: Number.isFinite(input) ? input : undefined, outputTokens };
+}
+
 /**
  * Runs `call` with a timeout per attempt and up to `maxAttempts` total attempts. The SDK's own retries are off
  * (`maxRetries: 0`): they never retry a hang and they wait 2 s first. A retry happens after a timeout, or
@@ -105,12 +118,13 @@ interface RetryOptions {
  * a bad key, a malformed response) fails at once. Throws ProviderError when attempts are exhausted. The race is
  * on purpose: it is a hard deadline even if a provider package or fetch ignores the abort signal.
  */
-async function withRetry<T>(
-  operation: string,
+async function withRetry<T extends { usage?: unknown }>(
+  operation: "embed" | "generate",
   model: AiModelId,
   call: (signal: AbortSignal) => Promise<T>,
   options?: RetryOptions,
 ): Promise<T> {
+  const observedCall = startAiCall(operation === "embed" ? "embed" : "answer", model);
   const maxAttempts = options?.maxAttempts ?? AI_ATTEMPTS;
   const logFailure = options?.logFailure ?? true;
   for (let attempt = 1; ; attempt += 1) {
@@ -123,7 +137,10 @@ async function withRetry<T>(
       }, AI_TIMEOUT_MS);
     });
     try {
-      return await Promise.race([call(controller.signal), timeout]);
+      const result = await Promise.race([call(controller.signal), timeout]);
+      observedCall.usage(usageOf(result));
+      observedCall.end("ok");
+      return result;
     } catch (error) {
       const apiError = APICallError.isInstance(error) ? error : undefined;
       const kind = error === TIMED_OUT ? "timeout" : "failure";
@@ -141,6 +158,7 @@ async function withRetry<T>(
       }
       const retryable = kind === "timeout" || apiError?.isRetryable === true;
       if (!retryable || attempt >= maxAttempts) {
+        observedCall.end(kind === "timeout" ? "timeout" : "failed");
         options?.onExhausted?.({ kind, status: apiError?.statusCode, error: errorName });
         throw new ProviderError(kind, `AI ${operation} ${kind} on ${model}`);
       }
@@ -191,16 +209,25 @@ function answerSettings(modelId: AiModelId): { providerOptions?: ProviderOptions
 export const gatewayQueryRewriter: LanguageModel = {
   async generate({ system, prompt }) {
     const modelId = getEnv().AI_REWRITE_MODEL;
-    const result = await generateText({
-      model: providers().languageModel(modelId),
-      instructions: system,
-      prompt,
-      maxOutputTokens: SEARCH_REWRITE_OUTPUT_TOKENS,
-      maxRetries: 0,
-      abortSignal: AbortSignal.timeout(SEARCH_REWRITE_TIMEOUT_MS),
-      ...shortStepSettings(modelId),
-    });
-    return { text: result.text, tokens: result.usage.totalTokens ?? 0 };
+    const abortSignal = AbortSignal.timeout(SEARCH_REWRITE_TIMEOUT_MS);
+    const call = startAiCall("rewrite", modelId);
+    try {
+      const result = await generateText({
+        model: providers().languageModel(modelId),
+        instructions: system,
+        prompt,
+        maxOutputTokens: SEARCH_REWRITE_OUTPUT_TOKENS,
+        maxRetries: 0,
+        abortSignal,
+        ...shortStepSettings(modelId),
+      });
+      call.usage(result.usage);
+      call.end("ok");
+      return { text: result.text, tokens: result.usage.totalTokens ?? 0 };
+    } catch (error) {
+      call.end(abortSignal.aborted ? "timeout" : "failed");
+      throw error;
+    }
   },
 };
 
@@ -281,6 +308,7 @@ export function createGatewayReranker(
       const modelId = model ?? getEnv().AI_RERANK_MODEL;
       const timeoutSignal = AbortSignal.timeout(timeoutMs);
       const abortSignal = signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal;
+      const call = startAiCall("rerank", modelId);
       try {
         const result = await generateText({
           model: providers().languageModel(modelId),
@@ -291,11 +319,18 @@ export function createGatewayReranker(
           abortSignal,
           ...shortStepSettings(modelId),
         });
-        return parseRerankOutput(result.text, passages.length);
+        call.usage(result.usage);
+        const ranked = parseRerankOutput(result.text, passages.length);
+        call.rankScores(ranked.map(({ score }) => score));
+        call.end("ok");
+        return ranked;
       } catch (error) {
+        const timedOut =
+          timeoutSignal.aborted || (error instanceof Error && error.name === "TimeoutError");
+        call.end(signal?.aborted ? "cancelled" : timedOut ? "timeout" : "failed");
         if (error instanceof ProviderError) throw error;
         if (signal?.aborted) throw error;
-        if (timeoutSignal.aborted || (error instanceof Error && error.name === "TimeoutError")) {
+        if (timedOut) {
           throw new ProviderError("timeout", `AI rerank timeout on ${modelId}`);
         }
         throw new ProviderError("failure", `AI rerank failure on ${modelId}`);
@@ -393,6 +428,7 @@ async function* streamWithModel(
 
   let hasNonWhitespace = false;
   let pendingLeadingWhitespace = "";
+  const call = startAiCall("answer", modelId);
   try {
     const result = streamText({
       model,
@@ -414,6 +450,7 @@ async function* streamWithModel(
         abortError.name = "AbortError";
         throw abortError;
       }
+      if (part.type === "finish") call.usage(part.totalUsage);
       if (part.type !== "text-delta") continue;
       const delta = part.text;
       if (delta.length === 0) continue;
@@ -438,7 +475,9 @@ async function* streamWithModel(
       options?.onFailure?.({ kind: "failure", error: "EmptyResponse" });
       throw new ProviderError("failure", "AI stream returned no text");
     }
+    call.end("ok");
   } catch (error) {
+    call.end(timedOut ? "timeout" : input.signal?.aborted ? "cancelled" : "failed");
     if (error instanceof ProviderError) throw error;
     if (input.signal?.aborted && !timedOut) {
       throw error;

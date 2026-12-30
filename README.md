@@ -11,7 +11,6 @@ Answers grounded in club documents, with traceable citations.
 [![Explore FinThropic](https://img.shields.io/badge/EXPLORE_FINTHROPIC-FF9838?style=for-the-badge&logo=vercel&logoColor=061E5C)](https://finthropic.vercel.app)
 
 </div>
-<img src="web/src/app/icon.svg" width="84" alt="FinThropic Logo" />
 
 # FinThropic
 

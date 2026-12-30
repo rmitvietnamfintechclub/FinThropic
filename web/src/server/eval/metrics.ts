@@ -310,7 +310,7 @@ export function scoreAnswerLanguage(
 }
 
 /** One verdict per question: cites the gold and states no wrong fact, or refuses when it should. */
-function passes(item: MetricInputs): boolean {
+export function passes(item: MetricInputs): boolean {
   return item.answerable
     ? scoreCitations(item).correct && scoreAnswerCorrectness(item) !== false
     : scoreFallback(item) === true;

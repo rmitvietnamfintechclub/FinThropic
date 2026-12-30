@@ -28,6 +28,8 @@ const nonEmptyText = z.string().trim().min(1);
 export const evalChunkRowSchema = z.object({
   chunkId: z.string().min(1),
   documentName: z.string().min(1),
+  /** Tells apart two documents with the same name. Without it the name is the id. */
+  documentId: z.uuid().optional(),
   text: nonEmptyText,
   embedText: nonEmptyText.optional(),
   page: positiveInt.nullable().optional(),
@@ -37,6 +39,10 @@ export const evalChunkRowSchema = z.object({
   rowEnd: positiveInt.nullable().optional(),
   /** Who may read the document. Needed only for questions that name an `audience`. */
   accessLevel: accessLevel.optional(),
+  /** The stored fingerprint that marks copies of one passage. Without it, the SQL rule computes it. */
+  textHash: nonEmptyText.optional(),
+  /** The vector stored for this passage. When every chunk has one, no chunk is embedded again. */
+  embedding: z.array(z.number()).min(1).optional(),
 });
 
 /**
@@ -74,7 +80,9 @@ export const evalQuestionRowSchema = z.object({
   question: nonEmptyText,
   history: z.array(evalHistoryTurnSchema).optional(),
   category: z.enum(EVAL_CATEGORIES).optional(),
-  /** Who asks it. A member question must have its gold in a document members can read. */
+  /** Free labels, such as the set a question comes from. The report gives each its own score. */
+  tags: z.array(nonEmptyText).optional(),
+  /** Who asks it: the search returns only what this level may read. Without it, EBMB asks. */
   audience: accessLevel.optional(),
   /** null marks a no-answer question where only FALLBACK_REPLY passes, or a clarification question. */
   gold: evalGoldSchema.nullable(),

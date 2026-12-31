@@ -229,11 +229,11 @@ describe("generate step", () => {
     );
   });
 
-  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v8)", () => {
-    expect(PROMPT_VERSION).toBe("answer-v8");
+  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v11)", () => {
+    expect(PROMPT_VERSION).toBe("answer-v11");
     expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY);
     expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY_VI);
-    expect(SYSTEM_PROMPT).toContain("language of the Question");
+    expect(SYSTEM_PROMPT).toContain("Answer in the language of the question");
   });
 
   it("words the rules for who asks: a member checks with EBMB, the board with Student Life", async () => {
@@ -252,40 +252,33 @@ describe("generate step", () => {
     );
   });
 
-  it("asks for steps in order for a how-to question and forbids a gap a passage fills", () => {
-    expect(SYSTEM_PROMPT).toContain(
-      "gets the steps as a short numbered list, in the order the passages give.",
-    );
-    expect(SYSTEM_PROMPT).toContain("Never add a step, deadline or form that no passage gives.");
-    expect(SYSTEM_PROMPT).toContain(
-      "never say the documents do not state something that a passage states",
-    );
-    expect(SYSTEM_PROMPT).toContain("give a passage only the year it shows itself");
+  it("asks for steps in order for a how-to question and names only a real gap", () => {
+    expect(SYSTEM_PROMPT).toContain("short numbered steps in the order the passages give");
+    expect(SYSTEM_PROMPT).toContain("Add no step of your own.");
+    expect(SYSTEM_PROMPT).toContain("name the missing part in one short sentence");
+    expect(SYSTEM_PROMPT).toContain("Give a passage only the year that it");
   });
 
   it("keeps the check-with sentence for a real disagreement and lists every side of it", () => {
     for (const prompt of [SYSTEM_PROMPT, BOARD_SYSTEM_PROMPT]) {
-      expect(prompt).toContain("sort what they give into one of three kinds");
       expect(prompt).toContain(
-        "Never end with that sentence after separate things or one thing that changed.",
+        "First use the passages that match the document, event, department or year in the question.",
       );
-      expect(prompt).toContain("such as 2 weeks and 14 days");
-      expect(prompt).toContain(
-        "When the question names a document, training, department, event or year, answer from the passages that match it",
-      );
-      expect(prompt).toContain(
-        "Two versions or years of a rule, guideline, handbook or slide that give different values for the same item are a disagreement",
-      );
-      expect(prompt).toContain(
-        "also when a single passage gives a value against several that agree",
-      );
-      expect(prompt).toContain("A value shown in a slide, table, timeline or calendar counts");
+      expect(prompt).toContain("even when one document is newer or only one passage differs");
+      expect(prompt).toContain("give every value with its document name");
+      expect(prompt).toContain("Use that sentence only in this case.");
     }
   });
 
+  it("sends the board to itself, never to EBMB, in the made-up disagreement", () => {
+    expect(SYSTEM_PROMPT).toContain("Please check which one applies now with the club's EBMB.");
+    expect(BOARD_SYSTEM_PROMPT).toContain("Please check which one applies now within the board.");
+    expect(BOARD_SYSTEM_PROMPT).not.toContain("with the club's EBMB");
+  });
+
   it("asks for the stated total and the sum of the lines a money question names", () => {
-    expect(SYSTEM_PROMPT).toContain("give the total the bill or sheet states");
-    expect(SYSTEM_PROMPT).toContain("give those lines, their sum and the bill's stated total");
+    expect(SYSTEM_PROMPT).toContain("give the stated total");
+    expect(SYSTEM_PROMPT).toContain("give those lines, their sum and the stated total");
   });
 
   it("gives a passage its document's date and says how to use it, only when a passage has one (#135)", () => {

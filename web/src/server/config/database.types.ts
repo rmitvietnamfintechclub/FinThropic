@@ -581,6 +581,10 @@ export type Database = {
           reclaimed: boolean;
         }[];
       };
+      ai_spend: {
+        Args: { p_month_start: string };
+        Returns: { month_usd: number; total_usd: number }[];
+      };
       chunk_text_hash: { Args: { input: string }; Returns: string };
       current_user_level: { Args: Record<PropertyKey, never>; Returns: string };
       change_account_role: {

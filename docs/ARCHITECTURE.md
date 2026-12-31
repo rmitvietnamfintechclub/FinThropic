@@ -63,7 +63,7 @@ Route, Controller, Service, Repository, Model, plus DTO, validator, interface, c
 | documents | batches, signed URLs, status, delete, reclassify, search over chunks | documents, upload_batches, chunks |
 | chat | conversations and the answering pipeline | conversations, messages |
 | audit | writes and lists audit events | audit_logs |
-| admin | dashboard numbers, orchestration only | none |
+| admin | dashboard numbers, AI spend, orchestration only | none |
 
 SQL only in a repository. HTTP only in a route or controller. Business rules only in a service.
 A module writes only its own tables and uses other modules only through their `index.ts`.
@@ -156,7 +156,7 @@ Owners follow the sub-issues; reviewers follow CODEOWNERS. Review rule: Quoc Kha
 | `web/src/server/modules/accounts` | Accounts, consent, roster import | Dang Khoa (Backend 1) | PBI-015, PBI-016, PBI-031 | Quoc Khanh |
 | `web/src/server/modules/documents` | Batches, signed URLs, status, delete, reclassify, versions, search | Trong Giap (Backend 2) | PBI-014, PBI-021, PBI-022 | Dang Khoa |
 | `web/src/server/modules/audit` | Audit events | Kim Danh (Backend 3) | PBI-022 | Quoc Khanh |
-| `web/src/server/modules/admin` | Dashboard numbers | Trong Giap (Backend 2) | PBI-036 | Dang Khoa |
+| `web/src/server/modules/admin` | Dashboard numbers, AI spend | Trong Giap (Backend 2) | PBI-036, PBI-053 | Dang Khoa |
 | `web/src/server/middlewares` | Request wrappers: error handler, auth, role, rate limit | Dang Khoa (Backend 1) | PBI-015, PBI-017, PBI-018, PBI-044 | Quoc Khanh |
 | `web/src/server/config`, `utils` | Environment check, Supabase clients, logger | Quoc Khanh (Project Leader) | PBI-044 | Khoa Đỗ only when Khanh asks, otherwise none |
 | `supabase/migrations` | Schema, Row Level Security, search functions | Dang Khoa (Backend 1) | PBI-002, PBI-009, PBI-021, PBI-022 | Quoc Khanh |

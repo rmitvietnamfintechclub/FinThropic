@@ -10,6 +10,15 @@ import { useCitationViewer } from "./hooks/useCitationViewer.hook";
 const CLOSE =
   "inline-grid size-11 cursor-pointer place-items-center rounded-full outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-ink";
 const HEADER = "flex items-center justify-between border-b border-neutral-200 py-2 pr-2 pl-4";
+/** The part that scrolls. It takes the focus, so a long page can be read with the keyboard. */
+const PANEL = {
+  role: "region",
+  "aria-label": "Source text",
+  tabIndex: 0,
+  "data-source-panel": "",
+  className:
+    "min-h-0 flex-1 overflow-y-auto p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink",
+};
 
 // Package entry: view only. Owner: Frontend 3. PBI-019, wireframe screen 5 (#210).
 // From 1024 px the source sits beside the chat; below, it lies over it, full screen on a phone.
@@ -52,7 +61,7 @@ export function CitationViewer() {
             <X aria-hidden className="size-5" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div {...PANEL}>
           <SourceContent viewer={viewer} />
         </div>
       </aside>
@@ -70,7 +79,7 @@ export function CitationViewer() {
               <X aria-hidden className="size-5" />
             </Dialog.Close>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <div {...PANEL}>
             <SourceContent viewer={viewer} />
           </div>
         </Dialog.Popup>

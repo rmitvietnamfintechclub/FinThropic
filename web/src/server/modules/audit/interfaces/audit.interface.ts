@@ -14,6 +14,7 @@ export interface AuditEvent {
    * - an account (`account.*`): its user id; the log shows the account's email while it exists.
    * - one document: its file name, since a deleted document leaves no row to look up.
    * - a batch upload: a summary such as "6 files", with every file name in `metadata.files`.
+   * - a request for a missing document (`request.*`): its id, never the question.
    */
   target: string;
   /**

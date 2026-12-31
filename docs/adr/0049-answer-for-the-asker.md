@@ -1,6 +1,6 @@
 # 0049 Fit the answer to the asker's role and situation
 
-Status: proposed
+Status: accepted, prompt wording replaced by [0050](0050-shorter-answer-prompt.md)
 Date: 2026-12-30   Decided by:
 
 Builds on [0047](0047-answer-context.md).

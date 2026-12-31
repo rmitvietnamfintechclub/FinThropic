@@ -100,24 +100,24 @@ Also design loading, empty and error states wherever a page fetches data.
 
 Use shadcn/ui (`base-nova`) from `web/src/common/ui/` (ADR 0006). To change one for a single screen, wrap it or pass classes inside the package. Do not edit `common/ui` for one screen.
 
-| Element                  | Style                                                                                                          |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Primary button           | Navy fill, white text. One per view or form                                                                    |
-| Welcome page buttons     | React Bits Specular Button. Sign in stays a real link                                                          |
-| Secondary button         | White fill, ink text, control border                                                                           |
-| Destructive button       | Error fill, white text, always followed by a confirm dialog                                                    |
-| Link                     | Ink, underlined                                                                                                |
-| Card or panel            | Gold fill with ink text for short content; white with a divider border for long content                        |
-| Citation chip            | Navy button, white text, gold document icon: `[1] document name, page 3`. A gold ring while its source is open |
-| Selected navigation item | Gold fill, ink text, plus `aria-current`                                                                       |
-| Input                    | White, control border, visible label above. A placeholder is never the label                                   |
-| Table                    | White, divider lines, ink text                                                                                 |
-| Status badge             | Icon and word together: Uploading, Processing, Ready, Failed; Active, Deactivated                              |
-| Access level badge       | Word: Member or EBMB                                                                                           |
-| Message after an action  | **Swipe Toast** (every page): see "Toasts" below                                                               |
-| Field in error           | Red border, with a description for screen readers, and the focus moves to it; the words are in a toast         |
-| Lasting page state       | In the page, where it belongs: empty lists, "not available" answers, refused sources, loading                  |
-| Dialog and sheet         | White, with shadow; focus stays inside and returns on close                                                    |
+| Element                  | Style                                                                                                                                                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Primary button           | Navy fill, white text. One per view or form                                                                                                                                                                                                       |
+| Welcome page buttons     | React Bits Specular Button. Sign in stays a real link                                                                                                                                                                                             |
+| Secondary button         | White fill, ink text, control border                                                                                                                                                                                                              |
+| Destructive button       | Error fill, white text, always followed by a confirm dialog                                                                                                                                                                                       |
+| Link                     | Ink, underlined                                                                                                                                                                                                                                   |
+| Card or panel            | Gold fill with ink text for short content; white with a divider border for long content                                                                                                                                                           |
+| Citation chip            | One line per document (its PDF and Word copies share it) with a small grey pill per place, `[1] page 3`; 44 px to press. The pill turns gold while its source is open. Above them, "N sources" folds the list; more than 3 documents start folded |
+| Selected navigation item | Gold fill, ink text, plus `aria-current`                                                                                                                                                                                                          |
+| Input                    | White, control border, visible label above. A placeholder is never the label                                                                                                                                                                      |
+| Table                    | White, divider lines, ink text                                                                                                                                                                                                                    |
+| Status badge             | Icon and word together: Uploading, Processing, Ready, Failed; Active, Deactivated                                                                                                                                                                 |
+| Access level badge       | Word: Member or EBMB                                                                                                                                                                                                                              |
+| Message after an action  | **Swipe Toast** (every page): see "Toasts" below                                                                                                                                                                                                  |
+| Field in error           | Red border, with a description for screen readers, and the focus moves to it; the words are in a toast                                                                                                                                            |
+| Lasting page state       | In the page, where it belongs: empty lists, "not available" answers, refused sources, loading                                                                                                                                                     |
+| Dialog and sheet         | White, with shadow; focus stays inside and returns on close                                                                                                                                                                                       |
 
 ## Toasts
 
@@ -139,7 +139,7 @@ Use shadcn/ui (`base-nova`) from `web/src/common/ui/` (ADR 0006). To change one 
 ## Answers and citations
 
 - Citation numbers `[n]` in the text match the chips below the answer.
-- The chip names the place by file type: page (PDF), section (DOCX), sheet and row (XLSX), row (CSV).
+- The pill names the place by file type: page (PDF), section (DOCX), sheet and row (XLSX), row (CSV).
 - The current API contract carries only `page`. Section, sheet and row come with later work; mark such frames as later.
 - The "not available" reply is not an error and has no citations.
 - A service error never uses the "not found in the documents" wording.
@@ -380,7 +380,7 @@ This answers the #210 open point with its recommendation (overlay below 1024 px)
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | New chat             | "Ask a question about your club documents.", that answers come only from them, and a Vietnamese line                                                                                                                                                                                                                                                     |
 | Waiting              | Thought Line; the send button stops the request                                                                                                                                                                                                                                                                                                          |
-| Cited answer         | `[n]` markers in the text and navy chips with a document icon, `[n] document name, page` (or section, sheet and row, row)                                                                                                                                                                                                                                |
+| Cited answer         | `[n]` markers in the text and the sources list: one line per document, a pill per place, `[n] page` (or section, sheet and row, row)                                                                                                                                                                                                                     |
 | Markdown, wide table | the table scrolls inside its own box, never the page; under it a quiet "Copy as CSV" button copies the cells as shown (header row first, markers as `[n]`), with a success or error toast. A cell that starts with `=`, `+`, `-` or `@` (and is not a plain number) gets a `'` in front in the copied CSV, so a spreadsheet does not run it as a formula |
 | Code block           | scrolls sideways in its own box; a copy icon ("Copy code") in its top-right corner copies only that code, with a tick for 2 seconds and the toast "Code copied."; without clipboard access an error toast asks to select and copy instead; a long line ends before the icon                                                                              |
 | Not available        | grey note with the reply and "Try rephrasing your question or contact a club administrator."; no chips                                                                                                                                                                                                                                                   |

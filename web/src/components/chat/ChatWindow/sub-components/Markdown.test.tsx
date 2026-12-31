@@ -121,6 +121,33 @@ describe("Markdown citations", () => {
   });
 });
 
+describe("Markdown while streaming", () => {
+  it("keeps the elements of a finished block while the next one arrives", () => {
+    const { container, rerender } = render(<Markdown source={"# Fees\n\nMembers"} streaming />);
+    const heading = screen.getByRole("heading", { name: "Fees" });
+    const text = heading.firstChild;
+
+    rerender(<Markdown source={"# Fees\n\nMembers pay monthly.\n\n- one"} streaming />);
+    const paragraph = container.querySelector("p");
+    rerender(<Markdown source={"# Fees\n\nMembers pay monthly.\n\n- one\n- two"} streaming />);
+
+    // The same nodes, not new ones that look alike: a new node would fade in again.
+    expect(screen.getByRole("heading", { name: "Fees" })).toBe(heading);
+    expect(heading.firstChild).toBe(text);
+    expect(container.querySelector("p")).toBe(paragraph);
+    expect(paragraph?.textContent).toBe("Members pay monthly.");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("does not read a finished block again when more text arrives", () => {
+    const cite = vi.fn((_number: number) => null);
+    const { rerender } = render(<Markdown source={"Done [1].\n\nNext"} cite={cite} streaming />);
+    rerender(<Markdown source={"Done [1].\n\nNext block"} cite={cite} streaming />);
+    rerender(<Markdown source={"Done [1].\n\nNext block grows"} cite={cite} streaming />);
+    expect(cite).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("Markdown ordered lists", () => {
   it("joins numbered items across blank lines into one list (CommonMark)", () => {
     const { container } = render(<Markdown source={"1. one\n\n2. two\n\n3. three"} />);

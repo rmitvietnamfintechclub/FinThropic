@@ -34,6 +34,19 @@ const stream = (...events: object[]) =>
     headers: { "Content-Type": "application/x-ndjson" },
   });
 
+/** A reply whose lines arrive when the test sends them, so the screen in between can be checked. */
+function openStream() {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({ start: (opened) => void (controller = opened) });
+  const encoder = new TextEncoder();
+  return {
+    response: new Response(body, { headers: { "Content-Type": "application/x-ndjson" } }),
+    send: (event: object) =>
+      act(async () => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))),
+    end: () => act(async () => controller.close()),
+  };
+}
+
 const field = () => screen.getByLabelText("Your question");
 
 function ask(question: string) {
@@ -128,6 +141,47 @@ describe("ChatWindow", () => {
     render(<ChatWindow />);
     ask("Hi");
     await screen.findByText("Something went wrong. Try again.");
+  });
+
+  it("shows the text as it grows, then the final answer with its sources (#404, TC1)", async () => {
+    const live = openStream();
+    reply(() => live.response);
+    const { container } = render(<ChatWindow />);
+    ask("What does the team do?");
+    const shown = () => container.querySelector(".chat-markdown")?.textContent;
+
+    await live.send({ type: "delta", text: "First draft" });
+    await waitFor(() => expect(shown()).toBe("First draft"));
+    expect(screen.getByText("Writing the answer…")).toBeInTheDocument();
+
+    await live.send({ type: "delta", text: " that grows" });
+    await waitFor(() => expect(shown()).toBe("First draft that grows"));
+    // Not checked yet: no sources, nothing to rate and nothing to copy.
+    expect(screen.queryByRole("list", { name: "Sources" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Helpful answer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy answer" })).toBeNull();
+
+    await live.send({ type: "done", answer: ANSWER });
+    await screen.findByRole("list", { name: "Sources" });
+    expect(shown()).toBe(ANSWER.text);
+    expect(screen.queryByText(/First draft/)).toBeNull();
+    expect(screen.queryByText("Writing the answer…")).toBeNull();
+    expect(container.querySelector("[data-streaming]")).toBeNull();
+  });
+
+  it("offers a retry when the stream ends after some text (#404, TC2)", async () => {
+    const live = openStream();
+    reply(() => live.response);
+    render(<ChatWindow />);
+    ask("Hi");
+    await live.send({ type: "delta", text: "Half an answer" });
+    await screen.findByText("Half an answer");
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+
+    await live.end();
+    await screen.findByRole("button", { name: "Retry" });
+    expect(screen.getByText("Half an answer")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Sources" })).toBeNull();
   });
 
   it("keeps the partial text of a broken stream and retries", async () => {

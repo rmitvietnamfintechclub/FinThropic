@@ -1,15 +1,9 @@
-import { Check, Copy, FileText, SearchX, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, Copy, SearchX, ThumbsDown, ThumbsUp } from "lucide-react";
 import type { ChatAnswerDto, ChatCitationDto } from "@/contracts/chat.dto";
 import type { RatingDto } from "@/contracts/conversations.dto";
-import { citationPlace } from "../citationPlace";
 import { useCopyAnswer } from "../hooks/useCopyAnswer.hook";
 import { Markdown } from "./Markdown";
-
-/** ", page 3", ", section 4 Budget", or nothing when the reply does not say where. */
-const placeOf = (citation: ChatCitationDto) => {
-  const place = citationPlace(citation);
-  return place ? `, ${place}` : "";
-};
+import { Sources } from "./Sources";
 
 const FOCUS =
   "outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2";
@@ -121,26 +115,7 @@ export function AnswerView({
         <Markdown source={answer.text} cite={marker} />
       )}
       {answer.citations.length > 0 ? (
-        <ul aria-label="Sources" className="flex flex-wrap gap-2">
-          {answer.citations.map((citation) => (
-            <li key={citation.number} className="max-w-full">
-              <button
-                type="button"
-                onClick={() => onCite(citation)}
-                aria-expanded={openNumber === citation.number}
-                // Navy marks it as something to press, apart from the gold question. While its
-                // source is open it has a gold ring.
-                className={`flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-2xl bg-brand-navy px-3.5 py-2 text-left text-sm font-medium text-on-navy hover:brightness-150 aria-expanded:shadow-[0_0_0_3px_var(--color-brand-gold)] ${FOCUS}`}
-              >
-                <FileText aria-hidden className="size-4 flex-none text-brand-gold" />
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  [{citation.number}] {citation.documentName}
-                  {placeOf(citation)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <Sources citations={answer.citations} openNumber={openNumber} onCite={onCite} />
       ) : null}
       <div className="flex items-center gap-1">
         <CopyButton answer={answer} />

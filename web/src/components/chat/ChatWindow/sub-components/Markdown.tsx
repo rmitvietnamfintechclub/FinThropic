@@ -61,7 +61,8 @@ const heading = ({ children }: { children?: ReactNode }) => (
 
 /** Shows an address as text after its label, unless it is empty or the same as the label. */
 function withAddress(label: ReactNode, address: string | undefined) {
-  if (!address || address === label) return label;
+  // An email written out in the answer becomes a mailto: link: its address adds nothing.
+  if (!address || address === label || address === `mailto:${String(label)}`) return label;
   return (
     <>
       {label} ({address})

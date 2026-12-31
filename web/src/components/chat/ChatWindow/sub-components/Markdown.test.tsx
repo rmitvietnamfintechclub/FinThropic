@@ -89,6 +89,11 @@ describe("Markdown safety", () => {
     expect(container.querySelector("a")).toBeNull();
     expect(container.textContent).toBe("See the rules (https://example.com/rules).");
   });
+
+  it("an email written out shows once, without its mailto: address", () => {
+    const { container } = render(<Markdown source={"Write to club@example.com today."} />);
+    expect(container.textContent).toBe("Write to club@example.com today.");
+  });
 });
 
 describe("Markdown citations", () => {

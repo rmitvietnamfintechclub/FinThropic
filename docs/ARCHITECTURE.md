@@ -9,7 +9,7 @@ One Next.js app (frontend and backend together), one Supabase project, one Pytho
 | Area | Folders | Owners (roles confirmed at sprint planning) |
 | --- | --- | --- |
 | **Frontend** | `web/src/app/` (pages), `web/src/components/<group>/` (feature packages), `common/`, `hooks/`, `stores/`, `utils/`, `config/` | Frontend 1 (Markdown rendering, audit log screen, shared hooks), Frontend 2 (sign-in, privacy notice, shared UI), Frontend 3 (chat and citation screens, admin screens) |
-| **Backend** | `web/src/server/modules/` (six modules), `middlewares/`, `config/`, `supabase/` | Backend 1 (auth, accounts, middlewares, database), Backend 2 (documents, admin, CI), Backend 3 (audit, Row Level Security tests, deploy) |
+| **Backend** | `web/src/server/modules/` (seven modules), `middlewares/`, `config/`, `supabase/` | Backend 1 (auth, accounts, middlewares, database), Backend 2 (documents, admin, requests, CI), Backend 3 (audit, Row Level Security tests, deploy) |
 | **AI** | answering: `web/src/server/modules/chat/rag/` and `web/src/server/ai/`; indexing: `ingest/`; measuring: runner in `web/src/server/eval/`, real data in `fixtures/private/eval/` (git-ignored), shared outputs in `eval/` | AI/RAG 1 (chat module, gateway; AI/RAG 3 while AI/RAG 1 is away until 14/12), AI/RAG 2 (indexing, citations, access level in search), AI/RAG 3 (retrieval quality, reranking, follow-up rewrite, eval and benchmarks) |
 | **Shared** | `web/src/contracts/` (wire shapes), `.github/`, `docs/` | Project Leader |
 
@@ -20,7 +20,7 @@ flowchart LR
   B["Browser<br/>sign-in, chat, admin"] --> A
   subgraph A["Vercel: one Next.js app"]
     direction TB
-    F["Frontend<br/>app, components"] --> S["Backend modules<br/>auth, accounts, documents, chat, audit, admin"]
+    F["Frontend<br/>app, components"] --> S["Backend modules<br/>auth, accounts, documents, chat, audit, admin, requests"]
     S --> R["Answering pipeline<br/>chat/rag + ai/ports"]
   end
   A --> D[("Supabase<br/>Postgres + pgvector, Auth, Storage, RLS")]
@@ -52,7 +52,7 @@ TypeScript types are erased at build time, so a cast such as `data as Health` ch
 
 Until the real routes exist, `web/src/server/mock/` answers them on a developer's machine, the mock block of `web/src/proxy.ts` guards the pages in place of the route-group layouts (#126), which step aside while the mock is on, and the mocked route files under `app/api/` call a mock handler instead of a module controller. It is off unless `MOCK_AUTH_ENABLED=true`, and always off in production, where the mocked routes answer 404. Each real route replaces its mock; the last one removes `server/mock/`, the mock block of `proxy.ts`, the `MOCK_*` settings and this section. None may remain when the pilot starts. `docs/ENDPOINTS.md` lists what is mocked.
 
-## Backend: six modules, five layers each
+## Backend: seven modules, five layers each
 
 Route, Controller, Service, Repository, Model, plus DTO, validator, interface, constants. `index.ts` is the module's only door.
 
@@ -64,6 +64,7 @@ Route, Controller, Service, Repository, Model, plus DTO, validator, interface, c
 | chat | conversations and the answering pipeline | conversations, messages |
 | audit | writes and lists audit events | audit_logs |
 | admin | dashboard numbers, orchestration only | none |
+| requests | requests for a missing document: send, list, take, close (PBI-050) | document_requests |
 
 SQL only in a repository. HTTP only in a route or controller. Business rules only in a service.
 A module writes only its own tables and uses other modules only through their `index.ts`.
@@ -157,6 +158,7 @@ Owners follow the sub-issues; reviewers follow CODEOWNERS. Review rule: Quoc Kha
 | `web/src/server/modules/documents` | Batches, signed URLs, status, delete, reclassify, versions, search | Trong Giap (Backend 2) | PBI-014, PBI-021, PBI-022 | Dang Khoa |
 | `web/src/server/modules/audit` | Audit events | Kim Danh (Backend 3) | PBI-022 | Quoc Khanh |
 | `web/src/server/modules/admin` | Dashboard numbers | Trong Giap (Backend 2) | PBI-036 | Dang Khoa |
+| `web/src/server/modules/requests` | Requests for a missing document: send, list, take, close | Trong Giap (Backend 2) | PBI-050 | Dang Khoa |
 | `web/src/server/middlewares` | Request wrappers: error handler, auth, role, rate limit | Dang Khoa (Backend 1) | PBI-015, PBI-017, PBI-018, PBI-044 | Quoc Khanh |
 | `web/src/server/config`, `utils` | Environment check, Supabase clients, logger | Quoc Khanh (Project Leader) | PBI-044 | Khoa Đỗ only when Khanh asks, otherwise none |
 | `supabase/migrations` | Schema, Row Level Security, search functions | Dang Khoa (Backend 1) | PBI-002, PBI-009, PBI-021, PBI-022 | Quoc Khanh |

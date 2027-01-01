@@ -76,6 +76,16 @@ vi.mock("@/server/modules/documents", () => ({
   citationController: record("citations.open"),
 }));
 
+vi.mock("@/server/modules/requests", () => ({
+  REQUEST_ALLOWED_ROLES: ["member", "ebmb", "admin"],
+  requestController: {
+    send: record("requests.send"),
+    list: record("requests.list"),
+    take: record("requests.take"),
+    close: record("requests.close"),
+  },
+}));
+
 // Every route file of the app. A new one is loaded here by itself, so it cannot be forgotten.
 const routeFiles = import.meta.glob<Record<string, Route>>("../app/api/**/route.ts", {
   eager: true,
@@ -147,6 +157,11 @@ const rules: Record<string, Rule> = {
   "POST /api/documents/batches": { who: ADMIN, body: { files: [] } },
   "GET /api/documents/batches/[id]": { who: ADMIN },
   "POST /api/documents/batches/[id]/uploaded": { who: ADMIN },
+
+  "POST /api/requests": { who: SIGNED_IN, body: { requestId: "r" }, needsConsent: true },
+  "GET /api/requests": { who: SIGNED_IN },
+  "POST /api/requests/[id]/take": { who: ADMIN },
+  "POST /api/requests/[id]/close": { who: ADMIN, body: { outcome: "rejected", reason: "R" } },
 
   "GET /api/mock/reset": { who: NOT_BUILT },
 };

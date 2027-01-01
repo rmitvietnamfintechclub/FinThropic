@@ -15,6 +15,10 @@ export const AUDIT_ACTIONS = [
   "reactivated",
   "resend invitation",
   "password changed",
+  "request sent",
+  "request taken",
+  "request answered",
+  "request rejected",
 ] as const;
 
 /** The roles an event can be filtered by; "system" is an event with no actor. */

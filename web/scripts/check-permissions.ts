@@ -111,6 +111,8 @@ const ADMIN_ROUTES: [route: string, body?: unknown][] = [
   ["POST /api/documents/batches", {}],
   [`GET /api/documents/batches/${UNKNOWN_ID}`],
   [`POST /api/documents/batches/${UNKNOWN_ID}/uploaded`],
+  [`POST /api/requests/${UNKNOWN_ID}/take`],
+  [`POST /api/requests/${UNKNOWN_ID}/close`, {}],
 ];
 const SIGNED_IN_ROUTES: [route: string, body?: unknown][] = [
   ["GET /api/account"],
@@ -120,10 +122,12 @@ const SIGNED_IN_ROUTES: [route: string, body?: unknown][] = [
   [`GET /api/conversations/${UNKNOWN_ID}`],
   [`PATCH /api/conversations/${UNKNOWN_ID}`, {}],
   [`DELETE /api/conversations/${UNKNOWN_ID}`],
-  // The next three also need the privacy notice, which the accounts must have accepted.
+  ["GET /api/requests"],
+  // The next four also need the privacy notice, which the accounts must have accepted.
   ["POST /api/chat", {}],
   ["POST /api/ratings", {}],
   [`GET /api/citations/${UNKNOWN_ID}`],
+  ["POST /api/requests", {}],
 ];
 const ADMIN_PAGES = ["", "/accounts", "/documents", "/upload", "/audit", "/unanswered"];
 

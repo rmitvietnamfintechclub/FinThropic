@@ -99,6 +99,7 @@ async function signIn(account: Account): Promise<Person> {
 
 const ADMIN_ROUTES: [route: string, body?: unknown][] = [
   ["GET /api/audit"],
+  ["GET /api/admin/ai-spend"],
   ["GET /api/users"],
   ["POST /api/users", {}],
   [`PATCH /api/users/${UNKNOWN_ID}`, {}],

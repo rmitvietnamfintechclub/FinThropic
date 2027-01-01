@@ -76,6 +76,10 @@ vi.mock("@/server/modules/documents", () => ({
   citationController: record("citations.open"),
 }));
 
+vi.mock("@/server/modules/admin", () => ({
+  spendController: { show: record("admin.spend") },
+}));
+
 // Every route file of the app. A new one is loaded here by itself, so it cannot be forgotten.
 const routeFiles = import.meta.glob<Record<string, Route>>("../app/api/**/route.ts", {
   eager: true,
@@ -133,6 +137,7 @@ const rules: Record<string, Rule> = {
   "DELETE /api/conversations/[id]": { who: SIGNED_IN },
 
   "GET /api/audit": { who: ADMIN },
+  "GET /api/admin/ai-spend": { who: ADMIN },
   "GET /api/users": { who: ADMIN },
   "POST /api/users": { who: ADMIN, body: {} },
   "PATCH /api/users/[id]": { who: ADMIN, body: { status: "deactivated" } },

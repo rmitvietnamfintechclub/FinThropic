@@ -1,18 +1,18 @@
 # Permission review of the pilot site
 
-Every rule of [PERMISSIONS.md](PERMISSIONS.md), checked for PBI-026 with `bun run check:permissions`. Site https://finthropic.vercel.app at commit `a5ec4a0`, on the production database, 24 Dec 2026.
+Every rule of [PERMISSIONS.md](PERMISSIONS.md), checked for PBI-026 with `bun run check:permissions`. Site https://finthropic.rmitvietnamfintechclub.com at commit `755eed1`, on the production database, 28 Dec 2026.
 
-**Result so far: no rule fails. The pilot does not start until the two open rows below pass and the review is signed.**
+**Result: no permission rule fails, so the permission review does not block the pilot.** Three Admin searches timed out in the full run and passed when repeated (below).
 
 ## Results
 
-| Caller              | Where                                             | Checks | Failed |
-| ------------------- | ------------------------------------------------- | ------ | ------ |
-| Guest               | live site                                         | 37     | 0      |
-| Member              | live site                                         | 46     | 0      |
-| EBMB                | live site                                         | 46     | 0      |
-| Admin               | local production build, same commit, made-up data | 47     | 0      |
-| Deactivated account | local production build, same commit, made-up data | 39     | 0      |
+| Caller              | Checks | Failed                            |
+| ------------------- | ------ | --------------------------------- |
+| Guest               | 37     | 0                                 |
+| Member              | 46     | 0                                 |
+| EBMB                | 46     | 0                                 |
+| Admin               | 47     | 3 timed out, passed when repeated |
+| Deactivated account | 39     | 0                                 |
 
 | Rule                                                  | Guest      | Member                | EBMB    | Admin   | Deactivated |
 | ----------------------------------------------------- | ---------- | --------------------- | ------- | ------- | ----------- |
@@ -27,23 +27,23 @@ Every rule of [PERMISSIONS.md](PERMISSIONS.md), checked for PBI-026 with `bun ru
 | Changes a document or the own role in the database    | not tried  | refused               | refused | refused | not tried   |
 | Lists the stored files                                | refused    | refused               | refused | refused | refused     |
 
-The deactivated account was signed in when the Admin deactivated it. Its next request was refused, signing in again gave 403, and its conversation was still in the database.
+The deactivated account was signed in when the Admin deactivated it. Its next request was refused, and signing in again gave 403.
+
+The three Admin searches (keyword, BM25, vector) answered 500, `canceling statement due to statement timeout`: the database stops a query after 8 s. Repeated directly minutes later, each returned as many EBMB passages as for the EBMB account (37 of 50, 68 of 100, 34 of 50). The slowness is tracked in #556.
 
 Request ids from the live site, to find the calls in the logs:
 
-| Call                                    | Guest                                  | Member                                 | EBMB                                   |
-| --------------------------------------- | -------------------------------------- | -------------------------------------- | -------------------------------------- |
-| GET /api/documents                      | `596506e0-d9f0-44ff-be1b-b69937b6e6ac` | `5ce22739-3688-409c-acb1-cea9d903c468` | `7b182629-4047-4c30-af40-3c69b43282c4` |
-| GET /api/users                          | `4ac9bda9-6605-4bb2-bcdc-b718afd6c32b` | `4766635b-2395-4238-83fc-553a26946b3a` | `4029256d-3d6d-4e28-be87-8ae80ad51880` |
-| GET /api/audit                          | `64cd0390-3a0a-4f51-bbb9-393ac9a8d51b` | `868e8dd1-9469-4f7d-a9df-d458d383e939` | `1db6523d-6627-43a8-8e1c-eaa2a1588f4c` |
-| GET /api/conversations                  | `e76216ad-242b-4ffb-9235-22075d2ca36e` | `01710a65-0fd7-4488-8fad-ba10717f82a0` | `125fb05a-4c9b-47f0-8e80-3cfc428112d4` |
-| GET /api/citations/:id, an EBMB passage | not tried                              | `b005acf8-619e-4d67-ba88-8efdc50a9c29` | `f4bf2467-016a-4ea9-b049-368c79ecbddf` |
+| Call                                    | Guest                                  | Member                                 | EBMB                                   | Admin                                  | Deactivated                            |
+| --------------------------------------- | -------------------------------------- | -------------------------------------- | -------------------------------------- | -------------------------------------- | -------------------------------------- |
+| GET /api/documents                      | `b66b8f6f-19a0-4022-963e-e4cff974c31a` | `d6fc1c61-600a-481f-a98b-1e67bc1b4292` | `c4a80ea7-7f65-47a2-9185-025ca171f4bc` | `a06dbdd4-b848-4c2c-8b4e-1956a607afe0` | `05b794f3-fe37-45e0-888a-a3778a9b5bc4` |
+| GET /api/users                          | `fc92e8c9-0107-4ab2-927f-54d57bebb11b` | `26e7ab8a-41ff-44b7-afbb-4c6d1eaedd4c` | `a58303ac-56ca-45b7-b8a4-29673f4d63f2` | `4d3318f8-6b7a-42a7-a02a-080f5ca368f8` | `15d41e5a-49bc-4959-81ae-8aa911546d7a` |
+| GET /api/audit                          | `d238f18a-10e2-4699-8cd0-a5a07cae4a67` | `c15ff8d2-2435-474a-a62d-31b2d2818502` | `77915ca1-2ffb-4137-ae15-349807b314a8` | `f7b5c66a-5bf7-4018-a722-9d5c1dd7c642` | `6f8e10ef-7cc5-4521-8dad-51d8d34784d6` |
+| GET /api/conversations                  | `1a66d8a1-5ed2-418f-bec9-dd948f9f98ce` | `0a019b73-b8d6-421e-b2e3-38a4f3e4a250` | `efc66864-9141-47ee-b77e-36abd3b4494d` | `8dca1f21-5644-4b1f-8425-54165dce9dd5` | `2ad65197-fa2d-4d7f-bd3c-ea4effb4c1a3` |
+| GET /api/citations/:id, an EBMB passage | not tried                              | `4d1526ef-0f11-4b52-a8c0-f746132e2b5c` | `c7f2a7e9-2a0c-459a-bab3-ca97894e9c21` | `7b469d02-64cd-4462-b90d-8208ede0ffbf` | not tried                              |
 
-## Still open
+## Sign-off
 
-- [ ] Admin on the live site: sign in and open Accounts, Documents and Audit log.
-- [ ] Deactivated account on the live site: with the test Member signed in on a second browser, deactivate it on the Accounts screen. Its next click must lead to sign-in, and signing in again must be refused.
-- [ ] Signed by the Project Leader: name and date.
+Signed by the Project Leader: Nguyen Quoc Khanh, 28 Dec 2026.
 
 ## Not covered
 

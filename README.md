@@ -1,14 +1,11 @@
+
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:061E5C,50:0F172A,100:2563EB&height=280&section=header&text=FinThropic&fontSize=70&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=AI-Powered%20Knowledge%20Assistant&descAlignY=58&descSize=18" width="100%" />
-
-<img src="web/src/app/icon.svg" width="84" alt="FinThropic Logo" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:061E5C,50:0F172A,100:2563EB&height=220&section=header&text=FinThropic&fontSize=70&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=AI-Powered%20Knowledge%20Assistant&descAlignY=58&descSize=18" width="100%" />
 
 **Ask in English or Vietnamese.**
 
 Answers grounded in club documents, with traceable citations.
-
-</div>
 
 [![Explore FinThropic](https://img.shields.io/badge/EXPLORE_FINTHROPIC-FF9838?style=for-the-badge&logo=vercel&logoColor=061E5C)](https://finthropic.rmitvietnamfintechclub.com)
 [![Contributing](https://img.shields.io/badge/Contributing-061E5C?style=for-the-badge&logo=github)](CONTRIBUTING.md)
@@ -25,24 +22,6 @@ Answers grounded in club documents, with traceable citations.
 </div>
 
 ---
-
-## Table of Contents
-
-- [About](#about)
-- [Features](#features)
-- [Tech Stack](#tech-stack)
-- [Architecture](#architecture)
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Project Structure](#project-structure)
-- [Development](#development)
-- [Contributing](#contributing)
-- [Roadmap](#roadmap)
-- [Security](#security)
-- [Credits](#credits)
-- [License](#license)
-- [Contact](#contact)
 
 ## About
 
@@ -61,6 +40,29 @@ The project is developed by RMIT Vietnam FinTech Club.
 - **Authentication and access control:** Manage access through Supabase.
 - **Administrative tools:** Support document and system management.
 - **Automated quality checks:** Enforce code quality, architecture, testing and security rules through CI.
+
+## Product Demo
+
+> Product screenshots or a demo GIF will be added here.
+
+## Table of Contents
+
+- [About](#about)
+- [Features](#features)
+- [Product Demo](#product-demo)
+- [Tech Stack](#tech-stack)
+- [Architecture](#architecture)
+- [Prerequisites](#prerequisites)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Project Structure](#project-structure)
+- [Development](#development)
+- [Contributing](#contributing)
+- [Roadmap](#roadmap)
+- [Security](#security)
+- [Credits](#credits)
+- [License](#license)
+- [Contact](#contact)
 
 ## Tech Stack
 

@@ -1,6 +1,6 @@
 # 0050 Shorter answer prompt with sections and examples
 
-Status: accepted
+Status: accepted, prompt wording replaced by [0051](0051-measured-answer-prompt.md)
 Date: 2026-12-31 Decided by: Quoc Khanh
 
 Replaces the prompt wording of [0049](0049-answer-for-the-asker.md). Its behaviour, 12 passages and asker roles stay.

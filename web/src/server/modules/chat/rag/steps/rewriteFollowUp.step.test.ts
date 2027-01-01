@@ -234,7 +234,7 @@ describe("rewriteFollowUp step (PBI-030.1, #146)", () => {
       { chunkId: "c1", documentName: "handbook.pdf", text: "Budget rules.", page: 1, score: 0.9 },
     ]);
     expect(answerPrompt).toContain(
-      "Question: And the R&amp;D &quot;deadline&quot; for O'Brien 'team'?",
+      "<question>And the R&amp;D &quot;deadline&quot; for O'Brien 'team'?</question>",
     );
     expect(answerPrompt).not.toContain("&amp;amp;");
     expect(answerPrompt).not.toContain("&amp;quot;");

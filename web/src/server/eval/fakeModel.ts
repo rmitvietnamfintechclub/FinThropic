@@ -22,7 +22,7 @@ function queryTerms(text: string): Set<string> {
  */
 export const extractiveFakeLanguageModel: LanguageModel = {
   async generate({ prompt }) {
-    const questionMatch = /\nQuestion:\s*([\s\S]+)$/.exec(prompt);
+    const questionMatch = /<question>([\s\S]*)<\/question>/.exec(prompt);
     const questionText = unescapePassageMarkup(questionMatch?.[1] ?? "");
     const passageMatches = [
       ...prompt.matchAll(/<passage number="(\d+)"[^>]*>\n([\s\S]*?)\n<\/passage>/g),

@@ -101,7 +101,7 @@ describe("selective bilingual retrieval", () => {
     expect(t.searchBm25).toHaveBeenCalledWith(expanded.en, expanded.vi, 20);
     expect(result.chunks.map((c) => c.chunkId)).toEqual(["first", "second"]);
     expect(result.searchQuestion).toBe(expanded.semantic);
-    expect(t.answer.mock.calls[0][0].prompt).toContain("Question: " + query);
+    expect(t.answer.mock.calls[0][0].prompt).toContain(`<question>${query}</question>`);
     expect(t.generate).toHaveBeenCalledTimes(1);
   });
   it("lets the rewrite lead for a question of up to three words, not for a longer one", async () => {

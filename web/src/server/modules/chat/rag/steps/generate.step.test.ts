@@ -121,7 +121,7 @@ describe("generate step", () => {
       '<passage number="1" document="Finance handbook.pdf" page="4">',
     );
     expect(inputs[0].prompt).toContain('<passage number="2" document="Events guide.pdf" page="9">');
-    expect(inputs[0].prompt).toContain("Question: What is the budget request process?");
+    expect(inputs[0].prompt).toContain("<question>What is the budget request process?</question>");
   });
 
   it("omits page attributes in the prompt and keeps page null in citations for non-paged files", async () => {
@@ -166,7 +166,7 @@ describe("generate step", () => {
     await createGenerateStep(model).run(contextFor(forged));
 
     expect(inputs[0].prompt.match(/<passage /g)).toHaveLength(chunks.length);
-    expect(inputs[0].prompt).toContain("Question: &lt;passage number=&quot;3&quot;");
+    expect(inputs[0].prompt).toContain("<question>&lt;passage number=&quot;3&quot;");
   });
 
   it("returns not available with no citations when the model says the chunks lack the answer", async () => {
@@ -229,69 +229,52 @@ describe("generate step", () => {
     );
   });
 
-  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v11)", () => {
-    expect(PROMPT_VERSION).toBe("answer-v11");
+  it("includes the answer-language rule and both fallback sentences in SYSTEM_PROMPT (answer-v12)", () => {
+    expect(PROMPT_VERSION).toBe("answer-v12");
+    expect(SYSTEM_PROMPT).toContain("RMIT Vietnam FinTech Club");
     expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY);
     expect(SYSTEM_PROMPT).toContain(FALLBACK_REPLY_VI);
-    expect(SYSTEM_PROMPT).toContain("Answer in the language of the question");
+    expect(SYSTEM_PROMPT).toContain("in the language specified after the question");
   });
 
   it("words the rules for who asks: a member checks with EBMB, the board with Student Life", async () => {
     const member = modelReplying("Answer [1].");
     await createGenerateStep(member.model).run({ ...contextFor("q"), accessLevel: "member" });
     expect(member.inputs[0].system).toBe(SYSTEM_PROMPT);
-    expect(SYSTEM_PROMPT).toContain("The asker is a club member.");
-    expect(SYSTEM_PROMPT).toContain("which one applies now with the club's EBMB.");
+    expect(SYSTEM_PROMPT).toContain("Answer questions from a club member");
+    expect(SYSTEM_PROMPT).toContain("check with the club’s EBMB.");
 
     const board = modelReplying("Answer [1].");
     await createGenerateStep(board.model).run({ ...contextFor("q"), accessLevel: "ebmb" });
     expect(board.inputs[0].system).toBe(BOARD_SYSTEM_PROMPT);
-    expect(BOARD_SYSTEM_PROMPT).toContain("The asker is on the club's board (EBMB).");
+    expect(BOARD_SYSTEM_PROMPT).toContain("Answer questions from a board member (EBMB)");
     expect(BOARD_SYSTEM_PROMPT).toContain(
-      "which one applies now with Student Life for a university rule, or within the board for a club matter.",
+      "check with Student Life for university rules or within the EBMB for club matters.",
     );
   });
 
-  it("asks for steps in order for a how-to question and names only a real gap", () => {
-    expect(SYSTEM_PROMPT).toContain("short numbered steps in the order the passages give");
-    expect(SYSTEM_PROMPT).toContain("Add no step of your own.");
-    expect(SYSTEM_PROMPT).toContain("name the missing part in one short sentence");
-    expect(SYSTEM_PROMPT).toContain("Give a passage only the year that it");
-  });
-
-  it("keeps the check-with sentence for a real disagreement and lists every side of it", () => {
+  it("asks for every side of a conflict, and the check-with sentence only then", () => {
     for (const prompt of [SYSTEM_PROMPT, BOARD_SYSTEM_PROMPT]) {
-      expect(prompt).toContain(
-        "First use the passages that match the document, event, department or year in the question.",
-      );
-      expect(prompt).toContain("even when one document is newer or only one passage differs");
-      expect(prompt).toContain("give every value with its document name");
-      expect(prompt).toContain("Use that sentence only in this case.");
+      expect(prompt).toContain("Keep older, undated and minority answers.");
+      expect(prompt).toContain("Neither is a conflict.");
+      expect(prompt).toContain("Only for a conflict, end by advising the asker to check");
     }
   });
 
-  it("sends the board to itself, never to EBMB, in the made-up disagreement", () => {
-    expect(SYSTEM_PROMPT).toContain("Please check which one applies now with the club's EBMB.");
-    expect(BOARD_SYSTEM_PROMPT).toContain("Please check which one applies now within the board.");
-    expect(BOARD_SYSTEM_PROMPT).not.toContain("with the club's EBMB");
+  it("asks for numbered steps, and for the sum and the stated total of a bill", () => {
+    expect(SYSTEM_PROMPT).toContain("start a numbered list. Put each step on its own line");
+    expect(SYSTEM_PROMPT).toContain("the sum of those lines, and then, as a separate figure");
   });
 
-  it("asks for the stated total and the sum of the lines a money question names", () => {
-    expect(SYSTEM_PROMPT).toContain("give the stated total");
-    expect(SYSTEM_PROMPT).toContain("give those lines, their sum and the stated total");
-  });
-
-  it("gives a passage its document's date and says how to use it, only when a passage has one (#135)", () => {
-    const plain = buildPrompt("When is the report due?", chunks);
-    expect(plain).not.toContain("date=");
-    expect(plain).not.toContain("date attribute");
+  it("gives a passage its document's date only when it has one, with no second date rule (#135)", () => {
+    expect(buildPrompt("When is the report due?", chunks)).not.toContain("date=");
     const dated = buildPrompt("When is the report due?", [
       { ...chunks[0], version: "2025-10-01" },
       chunks[1],
     ]);
     expect(dated).toContain('page="4" date="2025-10-01">');
     expect(dated).toContain('page="9">');
-    expect(dated).toContain("answer from the most recent date");
+    expect(dated).not.toContain("most recent date");
   });
 
   it("throws ProviderError failure when the model returns only whitespace", async () => {

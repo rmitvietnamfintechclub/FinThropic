@@ -8,7 +8,7 @@ How the app is deployed, rolled back and protected. Owner: Backend 2 (runbook), 
 | --- | --- | --- | --- | --- |
 | Local | `bun run dev` on a laptop | working copy | test project, or local `supabase start` | `web/.env.local` (git-ignored), copied from `.env.example` |
 | Preview | none by default; the club account can deploy a branch by hand when a reviewer needs it | a branch, on request | **test** project | Preview variables in Vercel: test URL, test anon key, test secret key, a separate Gemini key with a low quota |
-| Production | https://finthropic.vercel.app (custom domain `finthropic.rmitvietnamfintechclub.com` later, PBI-025) | `main`, deployed after every green merge (below) | **production** project | Production variables in Vercel; the production secret key exists only here |
+| Production | https://finthropic.rmitvietnamfintechclub.com (`finthropic.vercel.app` still opens the same site) | `main`, deployed after every green merge (below) | **production** project | Production variables in Vercel; the production secret key exists only here |
 
 Rules:
 - Preview and Production variables are separate in Vercel. A preview never holds a production key.
@@ -84,7 +84,7 @@ Project `finthropic` in the club's Vercel account (team "rmitvietnamfintechclub'
 | Function region | `sin1` (Singapore), set in `web/vercel.json` | next to both Supabase projects (`ap-southeast-1`); in `iad1`, the Vercel default, every database call crosses the Pacific, and a chat answer took 5.6 to 11.1 s instead of 1.8 to 4.5 s (measured 18 Dec 2026) |
 | Git fork protection | on | a fork PR cannot read our variables |
 | Deployment protection | Vercel Authentication on preview and deployment URLs; the production URL is public | a preview link opens only for someone signed in to the club's Vercel account; share one with a Shareable Link |
-| Custom domain | none yet (PBI-025) | |
+| Custom domain | `finthropic.rmitvietnamfintechclub.com` | the club's own address (PBI-025); `http://` redirects to HTTPS |
 
 HTTPS is forced by Vercel (308 redirect). `*.vercel.app` sends `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`; a custom domain gets `max-age=63072000` for its own host. The app adds the other security headers itself (`web/next.config.ts`, ADR 0010). The Content Security Policy of pages has a fresh nonce per request and is set in `web/src/proxy.ts`; API routes get a fixed one from `web/next.config.ts` (ADR 0032). Check with `curl -sI <url>/ | grep -i content-security-policy`.
 
@@ -92,7 +92,7 @@ HTTPS is forced by Vercel (308 redirect). `*.vercel.app` sends `Strict-Transport
 
 Automatic (ADR 0039). When CI passes on `main`, `.github/workflows/deploy.yml` calls the Vercel deploy hook, which builds the newest `main` for production. If the merge adds a migration, or a `db-deploy` run is still waiting or running, it waits: the deploy starts when `db-deploy` succeeds, after a production reviewer approves it (below). Nothing is deployed while CI on `main` is red or `db-deploy` fails.
 
-After a merge: Actions, **deploy**, check the run is green, then run the checks below on https://finthropic.vercel.app. A skipped deploy says why in its log.
+After a merge: Actions, **deploy**, check the run is green, then run the checks below on https://finthropic.rmitvietnamfintechclub.com. A skipped deploy says why in its log.
 
 By hand, only when the workflow cannot run (the club account): Vercel dashboard, project `finthropic`, Deployments, **Create Deployment**, branch `main`. A branch can be deployed the same way as a preview (with Preview variables) when a reviewer needs to click through a change.
 

@@ -9,6 +9,8 @@ export class HttpError extends Error {
     readonly retryAfterSeconds?: number,
     /** The id a member can quote when reporting a problem. */
     readonly requestId?: string,
+    /** The code in the body, such as `password_refused` (docs/ENDPOINTS.md). Set by getJson. */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -18,6 +20,11 @@ export class ContractError extends Error {
   constructor(readonly path: string) {
     super(`Response from ${path} does not match its contract`);
   }
+}
+
+function errorCode(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null || !("error" in body)) return undefined;
+  return typeof body.error === "string" ? body.error : undefined;
 }
 
 // TypeScript types are erased at build time, so a cast checks nothing. Every response is parsed with
@@ -41,6 +48,7 @@ export async function getJson<S extends z.ZodType>(
       `Request to ${path} failed`,
       retryAfter > 0 ? retryAfter : undefined,
       response.headers.get("x-request-id") ?? undefined,
+      errorCode(body),
     );
   }
   const parsed = schema.safeParse(body);

@@ -1,5 +1,6 @@
 import { NEW_PASSWORD_MAX_BYTES, NEW_PASSWORD_MIN_LENGTH } from "@/contracts/accounts.dto";
 import { HttpError } from "@/utils/http";
+import { waitMessage } from "@/utils/waitMessage";
 
 // The words on the forgot password and set password screens. The server sends status codes; the
 // screen chooses the words (docs/ENDPOINTS.md).
@@ -20,12 +21,6 @@ export type ProblemKind = "locked" | "link" | "refused" | "down";
 export interface ResetProblem {
   kind: ProblemKind;
   message: string;
-}
-
-function waitMessage(start: string, seconds: number | undefined): string {
-  if (seconds === undefined) return `${start} Try again in a few minutes.`;
-  const minutes = Math.ceil(seconds / 60);
-  return `${start} Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
 }
 
 /** Asking for a link. Any answer but 429 or a failure is the same "check your email". */

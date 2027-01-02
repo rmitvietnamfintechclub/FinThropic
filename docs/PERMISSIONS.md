@@ -51,7 +51,7 @@ expect(response.status).toBe(403);
 2. From `web/`:
 
 ```bash
-CHECK_SITE_URL=https://finthropic.vercel.app \
+CHECK_SITE_URL=https://finthropic.rmitvietnamfintechclub.com \
 CHECK_SUPABASE_URL=https://<project>.supabase.co \
 CHECK_SUPABASE_ANON_KEY=<anon key> \
 CHECK_ACCOUNTS_FILE=/path/outside/the/repo/accounts.json \

@@ -197,7 +197,7 @@ pytest -q
 
 ### Ask questions
 
-Open the [live application](https://finthropic.vercel.app) and submit a question in English or Vietnamese.
+Open the [live application](https://finthropic.rmitvietnamfintechclub.com) and submit a question in English or Vietnamese.
 
 Example questions:
 
@@ -411,7 +411,7 @@ The project license has not been specified in this README. See the repository's 
 
 - [GitHub Organisation](https://github.com/rmitvietnamfintechclub)
 - [FinThropic Repository](https://github.com/rmitvietnamfintechclub/FinThropic)
-- [Live Application](https://finthropic.vercel.app)
+- [Live Application](https://finthropic.rmitvietnamfintechclub.com)
 
 ---
 
